@@ -1,0 +1,1445 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Traps and drainage areas</title>
+<link rel="canonical" href="https://RomainGiboreau.github.io/My_Website/drainage/">
+<meta name="description" content="Traps and drainage areas from a depth grid (ZMAP+): spill-point analysis with nested closures (crest, spill point, column, area, GRV), drainage area of each trap, steepest-slope migration lines, optional fill-spill chain, probabilistic GRV of a trap (Monte Carlo on contact, tilt, thickness, net-to-gross). Runs entirely in your browser.">
+<link rel="stylesheet" href="../stylesheets/fonts.css">
+<style>
+
+:root{--bg:#eeece6;--card:#f5f3ed;--alt:#e2ded3;--fg:#232220;--mut:#5c5a52;--line:#c9c4b6;--acc:#4a5a4e;--acc2:#a8623a}
+html{color-scheme:light only}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,sans-serif}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;margin:0}
+.top{background:var(--acc);color:#f5f3ed;display:flex;gap:6px 24px;flex-wrap:wrap;align-items:baseline;justify-content:space-between;padding:12px 18px}
+.top h1{font-size:1.15rem;font-weight:700}
+.top a{color:#f5f3ed;opacity:.88;font-size:.85rem;text-decoration:none;border-bottom:1px solid rgba(245,243,237,.45)}
+.layout{display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px;padding:14px 16px 32px}
+.side{display:flex;flex-direction:column;gap:12px;min-width:0}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.panel h2{font-size:.95rem;font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:8px}
+.panel h2 .n{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--acc);color:#f5f3ed;font-size:.72rem}
+.hint{color:var(--mut);font-size:.78rem;margin:2px 0 8px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
+button,select,input[type=text],input[type=number]{font:inherit;font-size:.85rem;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:4px;padding:.3rem .55rem}
+button{cursor:pointer;background:var(--card)}
+button:hover{border-color:var(--acc)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#f5f3ed}
+button.on{background:var(--alt);border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+button:disabled{opacity:.5;cursor:default}
+.grid2{display:grid;grid-template-columns:auto 1fr 90px;gap:4px 8px;align-items:center;font-size:.82rem}
+.grid2 input{width:100%}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--line)}
+.dot.ok{background:var(--acc)}
+.stage{position:relative;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;height:max(430px,64vh);touch-action:none}
+canvas#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tools{position:absolute;left:8px;top:8px;display:flex;gap:6px;z-index:2}
+.tools button{background:rgba(245,243,237,.94)}
+#loupe{position:absolute;right:8px;top:8px;width:150px;height:150px;border:2px solid var(--acc);border-radius:6px;background:#fff;z-index:2;display:none;image-rendering:pixelated}
+.ro{position:absolute;left:8px;bottom:8px;background:rgba(245,243,237,.94);border:1px solid var(--line);border-radius:4px;padding:2px 8px;font-size:.78rem;color:var(--mut);z-index:2;font-variant-numeric:tabular-nums}
+.drop{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--mut);pointer-events:none;padding:24px}
+.drop b{font-family:"Space Grotesk",Inter,sans-serif;font-size:1.1rem;color:var(--fg)}
+.msg{font-size:.8rem;color:var(--mut);min-height:1.2em}
+.msg.err{color:var(--acc2)}
+.dpanel{margin-top:12px}
+.tw{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:6px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:.8rem;font-variant-numeric:tabular-nums}
+th,td{padding:3px 8px;text-align:right;border-bottom:1px solid var(--line)}
+th{position:sticky;top:0;background:#d6d1c2;font-family:"Space Grotesk",Inter,sans-serif;font-weight:600}
+tbody tr{cursor:pointer}tbody tr.sel{background:rgba(74,90,78,.16)}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.sw{display:inline-block;width:22px;height:22px;border-radius:4px;border:1px solid var(--line);vertical-align:middle;background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/8px 8px}
+label.inl{display:flex;gap:6px;align-items:center;font-size:.82rem}
+.note{color:var(--mut);font-size:.74rem;line-height:1.4;margin-top:10px}
+.panel h2{cursor:pointer;user-select:none;margin-bottom:0}
+.panel h2 .tt{margin-left:auto}
+.panel h2 .chev{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--mut);transition:transform .15s}
+.panel.collapsed h2 .chev{transform:rotate(-90deg)}
+.panel .body{margin-top:6px}
+.panel.collapsed .body{display:none}
+.tt{position:relative;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--mut);font:600 .68rem Inter,sans-serif;cursor:help;flex:none}
+.tt:hover,.tt:focus{border-color:var(--acc);color:var(--acc);outline:none}
+.tt::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);right:-6px;width:260px;padding:8px 10px;background:var(--fg);color:#f5f3ed;border-radius:6px;font:400 .76rem/1.4 Inter,sans-serif;text-align:left;white-space:normal;box-shadow:0 4px 14px rgba(0,0,0,.22);z-index:20;opacity:0;visibility:hidden;transition:opacity .12s;pointer-events:none}
+.tt:hover::after,.tt:focus::after{opacity:1;visibility:visible}
+.top .tt{background:transparent;border-color:rgba(245,243,237,.55);color:#f5f3ed}
+.top .tt:hover,.top .tt:focus{border-color:#fff;color:#fff}
+.top .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.top .bar select,.top .bar button{padding:.2rem .5rem;font-size:.8rem}
+.top .bar button.pri{background:#f5f3ed;color:var(--acc);border-color:#f5f3ed}
+.top .bar label{display:flex;gap:4px;align-items:center;font-size:.8rem}
+.top .bar .msg{color:#f5f3ed;opacity:.9;min-height:0;font-size:.78rem}
+.top{align-items:center}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+
+.stage{position:relative;height:max(520px,76vh)}
+.banner{pointer-events:none;position:absolute;left:50%;top:10px;transform:translateX(-50%);max-width:80%;z-index:3;background:var(--fg);color:#f5f3ed;border-radius:6px;padding:7px 14px;font-size:.84rem;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.banner.err{background:var(--acc2)}
+.panel h2{cursor:pointer;user-select:none;margin-bottom:0}
+.panel h2 .tt{margin-left:auto}
+.panel h2 .chev{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--mut);transition:transform .15s}
+.panel.collapsed h2 .chev{transform:rotate(-90deg)}
+.panel .body{margin-top:6px}.panel.collapsed .body{display:none}
+.tt{position:relative;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--mut);font:600 .68rem Inter,sans-serif;cursor:help;flex:none}
+.tt:hover,.tt:focus{border-color:var(--acc);color:var(--acc);outline:none}
+.tt::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);right:-6px;width:280px;padding:8px 10px;background:var(--fg);color:#f5f3ed;border-radius:6px;font:400 .76rem/1.4 Inter,sans-serif;text-align:left;white-space:normal;box-shadow:0 4px 14px rgba(0,0,0,.22);z-index:20;opacity:0;visibility:hidden;transition:opacity .12s;pointer-events:none}
+.tt:hover::after,.tt:focus::after{opacity:1;visibility:visible}
+.top .tt{background:transparent;border-color:rgba(245,243,237,.55);color:#f5f3ed}
+.top .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.top .bar button{padding:.2rem .5rem;font-size:.8rem}
+.top .bar button.pri{background:#f5f3ed;color:var(--acc);border-color:#f5f3ed}
+.top .bar label{display:flex;gap:4px;align-items:center;font-size:.8rem}
+.top .bar .msg{color:#f5f3ed;opacity:.9;min-height:0;font-size:.78rem}
+.top{align-items:center}
+.side{position:sticky;top:8px;align-self:start;max-height:calc(100vh - 16px);overflow-y:auto;padding-right:2px}
+textarea{width:100%;font:12px/1.35 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:4px;padding:6px;resize:vertical;white-space:pre}
+.pg{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:center;font-size:.82rem;margin:4px 0}.pg input,.pg select{width:100%}
+.g3{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:4px 8px;align-items:center;font-size:.82rem}.g3 input{width:100%}
+canvas.v{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:4px;margin-top:6px}
+table.cvt{width:100%;font-size:.76rem;margin-top:6px}table.cvt th,table.cvt td{padding:2px 5px;text-align:right}table.cvt th:first-child,table.cvt td:first-child{text-align:left}
+table.cvt tr.best td{background:rgba(74,90,78,.18);font-weight:600}table.cvt .err{color:var(--acc2);text-align:left}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}.side{position:static;max-height:none}}
+
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tabs button{padding:.35rem .9rem}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:12px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px 8px 8px;position:relative;min-width:0}
+.card h3{font:600 .86rem "Space Grotesk",Inter,sans-serif;margin:2px 4px 2px;display:flex;align-items:center;gap:6px}
+.card h3 .sp{margin-left:auto}
+.card h3 button{padding:.05rem .4rem;font-size:.72rem}
+.card canvas{width:100%;height:340px;display:block}
+.card.wide{grid-column:1/-1}.card.wide canvas{height:460px}
+.legend{display:flex;gap:4px 14px;flex-wrap:wrap;font-size:.8rem;margin:0 0 10px;color:var(--mut)}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;border:1px solid #232220;vertical-align:-1px;margin-right:4px}
+.legend i.x{border:none;background:none;width:auto;height:auto;font-style:normal;color:#9a968a;font-weight:700;margin-right:3px}
+#tip{position:fixed;z-index:50;pointer-events:none;background:var(--fg);color:#f5f3ed;border-radius:6px;padding:5px 9px;font-size:.76rem;line-height:1.35;display:none;max-width:300px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.chip{display:inline-block;padding:0 7px;border-radius:9px;font-size:.72rem;font-weight:600}
+.chip.ok{background:rgba(74,90,78,.2);color:#3a4a3e}.chip.warn{background:rgba(168,98,58,.2);color:#8a4e2c}.chip.masked{background:#e3dfd2;color:#5c5a52}.chip.excluded{background:#d8c9c2;color:#7a3a2a}
+.rules{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:start;font-size:.8rem}
+.rules .r{display:contents}.rules input[type=number]{width:62px;padding:.1rem .3rem}.rules select{padding:.1rem .2rem;font-size:.76rem}
+.rules .act{display:block;margin-top:2px}
+.sum{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 10px}.sum div{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:.8rem}.sum b{font:700 1.2rem "Space Grotesk",Inter,sans-serif;display:block}
+.tw.tall{max-height:62vh}
+td.l,th.l{text-align:left}
+.pane{display:none}.pane.on{display:block}
+.empty{padding:40px 16px;text-align:center;color:var(--mut)}
+
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:0 0 12px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-width:0}
+.tile small{display:block;color:var(--mut);font-size:.74rem}
+.tile b{font:700 1.5rem "Space Grotesk",Inter,sans-serif;font-variant-numeric:tabular-nums}
+.tile.key{border-left:6px solid var(--acc)}.tile.key2{border-left:6px solid var(--acc2)}
+.seg{display:inline-flex;border:1px solid rgba(245,243,237,.55);border-radius:5px;overflow:hidden}
+.top .bar .seg button{border:0;border-radius:0;background:transparent;color:#f5f3ed;padding:.2rem .7rem}
+.top .bar .seg button.on{background:#f5f3ed;color:var(--acc)}
+.top .bar>button{background:transparent;color:#f5f3ed;border-color:rgba(245,243,237,.55)}
+.top .bar>button:hover{background:#f5f3ed;color:var(--acc)}
+.banner-err{background:var(--acc2);color:#f5f3ed;border-radius:8px;padding:8px 12px;margin:0 0 12px;font-size:.84rem}
+.banner-err ul{margin:4px 0 0 18px;padding:0}
+.cards{grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr))}
+.card canvas{height:300px}
+.svgw{overflow:auto;max-height:960px;padding:4px}
+.svgw svg{display:block}
+.svgw svg .nd{cursor:pointer}
+table.cm{width:auto;margin:6px 0}table.cm th,table.cm td{padding:2px 4px;border:0;text-align:center;background:none;position:static;font:500 .8rem Inter,sans-serif}
+table.cm th{color:var(--mut)}table.cm input{width:64px}
+table.ed{font-size:.8rem}table.ed th,table.ed td{padding:2px 4px;text-align:left;white-space:nowrap}
+table.ed td input,table.ed td select{font-size:.8rem;padding:.12rem .3rem}
+table.ed td input.nm{width:150px}table.ed td input.fx{width:110px}table.ed td input.sm{width:64px}
+table.ed td.num{text-align:right;font-variant-numeric:tabular-nums;color:var(--mut)}
+table.ed td.act button{padding:0 .35rem;font-size:.74rem;margin-left:1px}
+table.ed tr.sel td{background:rgba(42,120,214,.12)}
+table.ed tbody tr{cursor:default}
+table.ed td.bad input{border-color:var(--acc2);box-shadow:inset 0 0 0 1px var(--acc2)}
+.ind{display:inline-block}
+.tsym{display:inline-block;width:14px;text-align:center;color:var(--mut)}
+.mut{color:var(--mut);font-size:.76rem;font-weight:400}
+.pol{font-size:.84rem}.pol ol{margin:4px 0 4px 18px;padding:0}.pol li{margin:3px 0}.pol .alt{color:var(--mut);font-size:.78rem}
+.vt td,.vt th{text-align:right}.vt td:first-child,.vt th:first-child{text-align:left}
+.ok{color:#3a4a3e}.warn{color:#8a4e2c}
+.hint .tt::after,.pg .tt::after{right:auto;left:-6px}
+.pg>span{display:flex;align-items:center;gap:4px}
+main{min-width:0}
+.layout[hidden],[hidden]{display:none!important}
+
+canvas.map{width:100%;height:min(66vh,620px);display:block;cursor:crosshair}
+canvas.map.sm{height:300px}
+h3.sec{font:600 .95rem "Space Grotesk",Inter,sans-serif;margin:16px 2px 8px}
+.card h3 select{font:600 .84rem "Space Grotesk",Inter,sans-serif;padding:.15rem .4rem}
+.el{border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin:0 0 8px;background:var(--bg)}
+.elh{display:flex;gap:6px;align-items:center}.elh input.nm{flex:1;min-width:0;font-weight:600}.elh button{padding:0 .45rem}
+.el .sw{width:12px;height:12px;border-radius:50%;flex:none;border:1px solid #232220}
+.card h3 .sw{width:11px;height:11px;border-radius:50%;border:1px solid #232220}
+table.ct{margin:4px 0;width:100%}table.ct td input.sm{width:62px}table.ct td input.cn{width:100%;min-width:90px}
+input.bad,input.badc{border-color:var(--acc2)!important;box-shadow:inset 0 0 0 1px var(--acc2)}
+.msg.err{color:#a8462a}
+table.pt td input.sm{width:72px;padding:.1rem .3rem}
+table.pt td,table.pt th{white-space:nowrap}
+table.pt tbody tr{cursor:pointer}table.pt tr.sel td{background:rgba(42,120,214,.12)}
+.pg .tt::after{right:auto;left:-6px}
+.vt td.l,.vt th.l{text-align:left}
+.side .tt::after{width:240px}
+/* Hints: the sticky sidebar scrolls (overflow-y:auto also clips x) and some "?" sit near the window edges, so the tt-fix script places every hint in fixed position inside the window */
+.tt.ttfix::after{position:fixed!important;left:var(--ttx)!important;right:auto!important;top:var(--tty)!important;bottom:auto!important;width:var(--ttw)!important;margin:0!important;z-index:60}
+/* drainage page */
+.mapw{position:relative}
+.mapw canvas.map{height:min(70vh,680px)}
+.lay{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;margin-top:6px}
+.legend .sq{display:inline-block;width:12px;height:12px;border:1px solid #232220;border-radius:2px;vertical-align:-2px;margin-right:5px}
+.legend .sq.hatch{background:repeating-linear-gradient(45deg,rgba(35,34,32,.45) 0 2px,transparent 2px 5px)}
+.legend .ramp{display:inline-block;width:120px;height:10px;vertical-align:-1px;border:1px solid var(--line);margin:0 4px}
+.legend .ln{display:inline-block;width:20px;height:0;border-top:2px solid #232220;vertical-align:3px;margin-right:5px}
+.legend .ln.thin{border-top:1px solid rgba(35,34,32,.6)}.legend .ln.dash{border-top:2px dashed #232220}
+.legend{margin:8px 4px 2px}
+td .sw{width:10px;height:10px;border-radius:2px;border:1px solid #232220;vertical-align:-1px}
+#drop{position:fixed;inset:0;z-index:90;background:rgba(74,90,78,.55);display:grid;place-items:center;color:#f5f3ed;font:600 1.3rem "Space Grotesk",Inter,sans-serif;pointer-events:none}
+#drop[hidden]{display:none!important}
+.ro{position:absolute;left:8px;bottom:8px}
+td .sw.nob{background:none;border-color:transparent}
+</style><script data-goatcounter="https://romaingiboreau.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+<style id="rgm-start-css">
+/* Shared start screen and example menu (scripts/shared/start.css, synced into every tool page by scripts/sync_start.mjs). Do not edit inside a page. */
+.rgm-wrap{position:absolute;inset:0;z-index:20;background:var(--bg);overflow:auto;padding:0 0 12px}
+.rgm-empty{position:relative}
+.intro{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:28px 30px;max-width:900px}
+.intro h2{font:700 1.7rem/1.2 "Space Grotesk",Inter,sans-serif;margin:0 0 8px}
+.intro p{color:var(--mut);max-width:62ch;margin:0 0 18px}
+.intro .dz{border:2px dashed var(--line);border-radius:10px;padding:26px 18px;text-align:center;margin-bottom:22px}
+.intro .dz b{font:600 .95rem "Space Grotesk",Inter,sans-serif;color:var(--fg)}
+.intro .dz .dzn{color:var(--mut);font-size:.84rem}
+.intro .dz .row{justify-content:center;margin-top:10px}
+.intro .dz button{padding:.45rem 1rem;font-size:.9rem}
+.intro dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px 26px;margin:0}
+.intro dt{font:600 .9rem "Space Grotesk",Inter,sans-serif;margin-bottom:2px}
+.intro dd{margin:0;color:var(--mut);font-size:.82rem}
+body.dragging .intro .dz{border-color:var(--acc);background:rgba(74,90,78,.08)}
+.exsplit{display:inline-flex;vertical-align:middle}
+.exsplit>button:first-child{border-top-right-radius:0;border-bottom-right-radius:0}
+.exsplit>.excar{border-top-left-radius:0;border-bottom-left-radius:0;border-left-width:0;padding-left:.45rem;padding-right:.45rem;font-size:.7rem;line-height:1}
+.exmenu{position:fixed;z-index:1000;min-width:240px;max-width:340px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 22px rgba(0,0,0,.18);padding:4px;display:flex;flex-direction:column;text-align:left}
+.exmenu[hidden]{display:none}
+.exmenu button.exitem{display:block;width:100%;text-align:left;background:transparent;border:0;border-radius:6px;padding:6px 9px;font:inherit;color:var(--fg);cursor:pointer}
+.exmenu button.exitem:hover,.exmenu button.exitem:focus{background:var(--alt);outline:0}
+.exmenu .exitem b{display:block;font-weight:600;font-size:.84rem}
+.exmenu .exitem small{display:block;color:var(--mut);font-size:.74rem;line-height:1.3;margin-top:1px}
+.exmenu .extag{display:inline-block;margin-left:6px;padding:0 .4rem;border:1px solid var(--line);border-radius:999px;font-size:.66rem;font-weight:500;color:var(--mut);vertical-align:1px}
+.exmenu .exsep{font-size:.68rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);padding:6px 9px 2px}
+</style><script id="rgm-start">
+// Shared start screen and example menu (scripts/shared/start.js, synced into every tool page by scripts/sync_start.mjs). Do not edit inside a page.
+// RGM.examples(button, list): one example -> the button runs it; several -> the same button runs list[0] (the default) and a caret opens the menu of all.
+//   list item: {label, desc, tag, run}.   RGM.startCard(cfg): the card as a DOM node.   RGM.start(cfg): card laid over the page's main area while cfg.has() is false.
+//   cfg: {title, lead, drop, note, choose (function, or id of an <input type=file>, or null), chooseLabel, examples, exLabel, blocks:[[title,text]], has, host, sideExample (button id)}
+(function(){
+  var W=window.RGM=window.RGM||{};
+  function el(t,c,h){var e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e}
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  var menu=null,menuFor=null;
+  function closeMenu(){if(menu){menu.hidden=true;menuFor=null}}
+  function openMenu(anchor,list){
+    if(!menu){menu=el('div','exmenu');menu.hidden=true;menu.setAttribute('role','menu');document.body.appendChild(menu)}
+    if(menuFor===anchor&&!menu.hidden){closeMenu();return}
+    menu.innerHTML='';var group=null;
+    list.forEach(function(it){
+      if(it.group&&it.group!==group){group=it.group;menu.appendChild(el('div','exsep',esc(group)))}
+      var b=el('button','exitem','<b>'+esc(it.label)+(it.tag?'<span class="extag">'+esc(it.tag)+'</span>':'')+'</b>'+(it.desc?'<small>'+esc(it.desc)+'</small>':''));
+      b.type='button';b.setAttribute('role','menuitem');b.onclick=function(){closeMenu();it.run()};menu.appendChild(b)});
+    menu.hidden=false;menuFor=anchor;
+    var r=anchor.getBoundingClientRect(),vw=document.documentElement.clientWidth,vh=window.innerHeight;
+    var w=menu.offsetWidth,h=menu.offsetHeight,x=Math.min(Math.max(8,r.left),vw-w-8),y=r.bottom+4;
+    if(y+h>vh-8)y=Math.max(8,r.top-4-h);
+    menu.style.left=x+'px';menu.style.top=y+'px';
+    var f=menu.querySelector('button');if(f)f.focus()}
+  document.addEventListener('click',function(e){if(menu&&!menu.hidden&&!menu.contains(e.target)&&!(e.target.closest&&e.target.closest('.exsplit')))closeMenu()});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')closeMenu()});
+  addEventListener('resize',closeMenu);
+  W.examples=function(btn,list){
+    if(typeof btn==='string')btn=document.getElementById(btn);
+    if(!btn||!list||!list.length)return btn;
+    btn.type='button';
+    btn.onclick=function(){closeMenu();list[0].run()};
+    if(list.length<2)return btn;
+    var wrap=el('span','exsplit');btn.parentNode.insertBefore(wrap,btn);wrap.appendChild(btn);
+    var car=el('button','excar','▾');car.type='button';car.title='Choose an example';car.setAttribute('aria-label','Choose an example');car.setAttribute('aria-haspopup','true');
+    car.onclick=function(e){e.stopPropagation();openMenu(wrap,list)};wrap.appendChild(car);
+    btn.title=(btn.title?btn.title+' — ':'')+'default example: '+list[0].label;
+    return wrap};
+  // Replaces a <select> of named examples (first option = placeholder) by the same button + menu; picking runs the page's own change handler.
+  W.examplesFromSelect=function(sel){
+    if(typeof sel==='string')sel=document.getElementById(sel);
+    if(!sel)return;
+    var list=[].slice.call(sel.options).filter(function(o){return o.value!==''}).map(function(o){return{label:o.textContent,run:function(){sel.value=o.value;sel.dispatchEvent(new Event('change'))}}});
+    var b=el('button','','Example');b.id=sel.id+'Btn';b.title='Load an example';sel.parentNode.insertBefore(b,sel);sel.hidden=true;sel.style.display='none';
+    return W.examples(b,list)};
+  function chooseFn(c){if(typeof c==='function')return c;if(typeof c==='string')return function(){var i=document.getElementById(c);if(i)i.click()};return null}
+  W.startCard=function(cfg){
+    var s=el('section','intro rgm-start');
+    s.appendChild(el('h2','',esc(cfg.title)));
+    if(cfg.lead)s.appendChild(el('p','',esc(cfg.lead)));
+    var dz=el('div','dz');
+    dz.appendChild(el('b','',esc(cfg.drop||'Drop files here')));
+    if(cfg.note)dz.appendChild(el('div','dzn',esc(cfg.note)));
+    var row=el('div','row'),ch=chooseFn(cfg.choose);
+    if(ch){var b=el('button','pri',esc(cfg.chooseLabel||'Choose files…'));b.type='button';b.onclick=ch;row.appendChild(b)}
+    if(cfg.examples&&cfg.examples.length){var e=el('button','',esc(cfg.exLabel||'Try the example'));row.appendChild(e);W.examples(e,cfg.examples)}
+    if(row.childNodes.length)dz.appendChild(row);
+    s.appendChild(dz);
+    if(cfg.blocks&&cfg.blocks.length){var dl=el('dl');cfg.blocks.forEach(function(b){dl.appendChild(el('div','','<dt>'+esc(b[0])+'</dt><dd>'+esc(b[1])+'</dd>'))});s.appendChild(dl)}
+    return s};
+  W.start=function(cfg){
+    var host=typeof cfg.host==='string'?document.querySelector(cfg.host):(cfg.host||document.querySelector('main'));
+    if(!host)return;
+    if(cfg.sideExample!==false&&cfg.examples){var sb=document.getElementById(cfg.sideExample||'bExample');if(sb){sb.textContent='Example';sb.classList.remove('pri');W.examples(sb,cfg.examples)}}
+    var wrap=el('div','rgm-wrap');wrap.appendChild(W.startCard(cfg));host.appendChild(wrap);
+    var last=null;
+    function sync(){var e=!cfg.has();if(e===last)return;last=e;wrap.hidden=!e;host.classList.toggle('rgm-empty',e);host.style.minHeight=e?(wrap.firstChild.offsetHeight+12)+'px':''}
+    var q=0;function later(){if(!q)q=requestAnimationFrame(function(){q=0;sync()})}
+    new MutationObserver(later).observe(document.body,{childList:true,subtree:true,characterData:true});
+    document.addEventListener('change',later,true);document.addEventListener('click',function(){setTimeout(sync,0);later()},true);
+    if(window.ResizeObserver)new ResizeObserver(function(){if(!wrap.hidden)host.style.minHeight=(wrap.firstChild.offsetHeight+12)+'px'}).observe(wrap.firstChild);
+    sync();W.startSync=sync;return wrap};
+  addEventListener('dragover',function(){document.body.classList.add('dragging')});
+  addEventListener('dragleave',function(e){if(!e.relatedTarget)document.body.classList.remove('dragging')});
+  addEventListener('drop',function(){document.body.classList.remove('dragging')});
+})();
+</script><script id="rgm-exchange">
+// SPDX-License-Identifier: GPL-3.0-or-later
+/* Exchange format between the tool pages: window.RGMX. Source of truth for the <script id="rgm-exchange"> block copied into every page by scripts/sync_exchange.mjs.
+   File = JSON object {format:'rgm-exchange', version:1, source:{tool, created}, name, blocks:[{type, ...}]}. Every number that has a unit is {value, unit}.
+   Documented in docs/exchange.md. Tested by scripts/exchange_test.mjs. No DOM access except in mount(), save() and the hand-off to another page. */
+(function(){
+const VERSION=1,FORMAT='rgm-exchange';
+// ---- units: name -> {dim, f: factor to the canonical unit of the dimension (value in canonical = value x f), off: offset added after the factor (temperature only)}
+// Standard conditions of the gas units: 15 degC and 1.01325 bar for the metric ones, 60 degF and 14.696 psia for the field ones (as in Gas volumetrics): 1 Gsm3 = 35.383 Bcf.
+const SM3_PER_STB=0.158987294928,SCF_PER_SM3=35.383,
+U={MMstb:['liq',1],Msm3:['liq',1],Bcf:['gas',1],Gsm3:['gas',SCF_PER_SM3],MMboe:['eq',1],
+ bar:['p',1],MPa:['p',10],kPa:['p',.01],psia:['p',1/14.503773773],
+ degC:['T',1,0],degF:['T',5/9,-32*5/9],K:['T',1,-273.15],
+ 'rm3/sm3':['fvf',1],'rb/STB':['fvf',1],'sm3/sm3':['gor',1],'scf/STB':['gor',1/5.614583],'rb/scf':['fvf',5.614583],
+ '%':['pct',1],fraction:['pct',100],'Mt/km2':['mass',1],'%wt':['wt',1],'mg/gTOC':['hi',1],degAPI:['api',1],'1':['num',1],
+ MMUSD:['usd',1],'USD/bbl':['price',1],'USD/boe':['price',1],yr:['time',1],'kboe/d':['rate',1],
+ // oil in barrels (bbl = STB here) and gas in scf, for Decline curve analysis whose volume unit is free text; M = thousand, MM = million, as in the oil field
+ bbl:['liq',1e-6],Mbbl:['liq',1e-3],Mstb:['liq',1e-3],MMbbl:['liq',1],scf:['gas',1e-9],Mscf:['gas',1e-6],MMscf:['gas',1e-3],Tcf:['gas',1000],
+ // activation energy (canonical kcal/mol; 1 kcal = 4.184 kJ) and frequency factor of the kinetics
+ m:['len',1],ft:['len',0.3048],
+ // rock volume (GRV), canonical 10^6 m3
+ Mm3:['rv',1],m3:['rv',1e-6],ft3:['rv',0.3048**3*1e-6],'acre-ft':['rv',1233.4818375e-6],
+ 'kcal/mol':['E',1],'kJ/mol':['E',1/4.184],'1/s':['freq',1]};
+// the liquid canonical unit is MMstb: 1 Msm3 (10^6 sm3) = 6.28981 MMstb. FVF canonical unit rm3/sm3 (= rb/STB); 1 rb/scf = 5.614583 rm3/sm3
+U.Msm3[1]=1/SM3_PER_STB;
+const UNITS={};for(const k in U)UNITS[k]={dim:U[k][0],f:U[k][1],off:U[k][2]||0};
+const VOLDIMS=['liq','gas','eq'];
+const isQ=q=>q&&typeof q==='object'&&typeof q.value==='number'&&isFinite(q.value)&&typeof q.unit==='string';
+const Q=(value,unit)=>({value:+(+value).toPrecision(8),unit});
+// conversion inside one dimension (volume units of different fluids are not interchangeable here: use toMMboe)
+function convert(q,to){const a=UNITS[q.unit],b=UNITS[to];if(!a||!b)throw new Error('unknown unit '+(a?to:q.unit));if(a.dim!==b.dim)throw new Error('cannot convert '+q.unit+' to '+to);
+  return((q.value*a.f+a.off)-b.off)/b.f}
+// any volume to MMboe: liquids 1 MMstb = 1 MMboe, gas at scfPerBoe (default 6000, i.e. 6 Bcf = 1 MMboe, same convention as Gas volumetrics and Prospect risking)
+function toMMboe(q,scfPerBoe){const u=UNITS[q.unit];if(!u||VOLDIMS.indexOf(u.dim)<0)throw new Error('not a volume unit: '+q.unit);const s=scfPerBoe>0?scfPerBoe:6000;
+  return u.dim==='gas'?q.value*u.f/(s/1000):q.value*u.f}
+// ---- schema: 'str' | 'num' | 'Q:<dim>[,<dim>]' | 'enum:a|b' | {object spec} | ['arr',itemSpec]; a trailing '?' makes a field optional
+const SCHEMA={
+ 'inplace-volumes':{fluid:'enum:oil|gas|oil+gas|unknown?',reservoirs:['arr',{name:'str',inPlace:'Q:liq,gas,eq',recoveryFactor:'Q:pct?',recoverable:'Q:liq,gas,eq?',note:'str?'}]},
+ 'recoverable-distribution':{fluid:'enum:oil|gas|oil+gas|unknown?',p90:'Q:liq,gas,eq',p50:'Q:liq,gas,eq',p10:'Q:liq,gas,eq',mean:'Q:liq,gas,eq?',note:'str?'},
+ 'grv-distribution':{name:'str?',trap:'str?',p90:'Q:rv',p50:'Q:rv',p10:'Q:rv',mean:'Q:rv?',basis:'str?',note:'str?'},
+ 'fluid-pvt':{fluid:'enum:oil|gas',reservoirPressure:'Q:p?',reservoirTemperature:'Q:T?',Bo:'Q:fvf?',Rs:'Q:gor?',bubblePoint:'Q:p?',Bg:'Q:fvf?',oilGravity:'Q:api?',gasGravity:'Q:num?',correlation:'str?',
+  // from the equation of state (PVT, Composition and Mixing tabs): fluid class, saturation, surface GOR and the range of Bo or Bg over the heavy-fraction sensitivity (Low <= value <= High)
+  fluidType:'str?',saturationType:'enum:bubble point|dew point?',saturationPressure:'Q:p?',saturationPressureLow:'Q:p?',saturationPressureHigh:'Q:p?',GOR:'Q:gor?',GORLow:'Q:gor?',GORHigh:'Q:gor?',BoLow:'Q:fvf?',BoHigh:'Q:fvf?',BgLow:'Q:fvf?',BgHigh:'Q:fvf?',heavySensitivity:'Q:pct?'},
+ 'charge-summary':{units:['arr',{name:'str',TOC:'Q:wt?',HI0:'Q:hi?',transformationRatio:'Q:num?',generated:'Q:mass?',expelled:'Q:mass?'}],note:'str?'},
+ 'production-profile':{oilPrice:'Q:price?',rows:['arr',{year:'num',oil:'Q:liq?',boe:'Q:eq?',gas:'Q:gas?',capex:'Q:usd?',opex:'Q:usd?',abex:'Q:usd?'}]},
+ 'economics-summary':{npv:'Q:usd',irr:'Q:pct?',payback:'Q:time?',breakevenPrice:'Q:price?',discountRate:'Q:pct?',governmentTake:'Q:pct?',regime:'str?'},
+ 'risk-summary':{name:'str?',gcos:'Q:pct',ecos:'Q:pct?',pPlay:'Q:pct?',pPros:'Q:pct?',pEconomic:'Q:pct?',mefv:'Q:eq?',emv:'Q:usd?',meanSuccess:'Q:eq?',riskedMean:'Q:eq?'},
+ 'portfolio-summary':{prospects:['arr',{name:'str',play:'str?',included:'str?',gcos:'Q:pct?',ecos:'Q:pct?',emv:'Q:usd?',wellCost:'Q:usd?',p50:'Q:eq?'}],sumEmv:'Q:usd?',capital:'Q:usd?',expectedNpv:'Q:usd?',note:'str?'},
+ 'kinetic-model':{name:'str',A:'Q:freq?',reactions:['arr',{E:'Q:E',fraction:'num',A:'Q:freq?'}],lumps:'any?',composition:'any?',source:'str?'},
+ 'well-forecast':{model:'str',fluid:'enum:oil|gas',eur:'Q:liq,gas',remaining:'Q:liq,gas?',cumulative:'Q:liq,gas?',economicLimit:'str?',note:'str?'},
+ 'decision-summary':{kind:'enum:voi|tree',name:'str?',chanceOfSuccess:'Q:pct?',valueWithoutTest:'Q:usd?',valueWithTest:'Q:usd?',voi:'Q:usd?',evpi:'Q:usd?',testCost:'Q:usd?',worthBuying:'str?',actionWithoutTest:'str?',treeValue:'Q:usd?',valueKind:'str?',firstChoice:'str?'},
+ // curves along depth (workflow page): depth in m or ft, one array per curve, null where there is no value; the unit of a curve is free text (LAS style: GAPI, G/CC, V/V)
+ 'well-logs':{well:'str?',depthUnit:'enum:m|ft',depth:'any',curves:['arr',{mnem:'str',unit:'str',v:'any'}],note:'str?'},
+ // samples along depth (Rock-Eval table of the geochemistry workflow): same layout as well-logs, one row per sample
+ 'core-data':{well:'str?',depthUnit:'enum:m|ft',depth:'any',curves:['arr',{mnem:'str',unit:'str',v:'any'}],note:'str?'},
+ 'log-interpretation':{well:'str?',depthUnit:'enum:m|ft',depth:'any',curves:['arr',{mnem:'str',unit:'str',v:'any'}],method:'str?',note:'str?'},
+ 'native':{tool:'str',format:'str',version:'num',data:'obj'}};
+function chk(spec,v,path,E){
+  if(typeof spec==='string'){const opt=spec.slice(-1)==='?',s=opt?spec.slice(0,-1):spec;
+    if(v===undefined||v===null){if(!opt)E.push(path+': missing');return}
+    if(s==='any'){}
+    else if(s==='str'){if(typeof v!=='string')E.push(path+': must be a string')}
+    else if(s==='num'){if(typeof v!=='number'||!isFinite(v))E.push(path+': must be a number')}
+    else if(s==='obj'){if(typeof v!=='object'||Array.isArray(v))E.push(path+': must be an object')}
+    else if(s.slice(0,5)==='enum:'){const o=s.slice(5).split('|');if(o.indexOf(v)<0)E.push(path+': "'+v+'" is not one of '+o.join(', '))}
+    else if(s.slice(0,2)==='Q:'){const dims=s.slice(2).split(',');
+      if(!isQ(v))E.push(path+': must be {"value": number, "unit": text}');
+      else if(!UNITS[v.unit])E.push(path+'.unit: unknown unit "'+v.unit+'"');
+      else if(dims.indexOf(UNITS[v.unit].dim)<0)E.push(path+'.unit: "'+v.unit+'" is a '+UNITS[v.unit].dim+' unit, expected '+dims.join(' / ')+' ('+Object.keys(UNITS).filter(k=>dims.indexOf(UNITS[k].dim)>=0).join(', ')+')')}
+    return}
+  if(Array.isArray(spec)){if(!Array.isArray(v)){E.push(path+': must be a list');return}if(!v.length)E.push(path+': the list is empty');v.forEach((x,i)=>chk(spec[1],x,path+'['+i+']',E));return}
+  if(!v||typeof v!=='object'||Array.isArray(v)){E.push(path+': must be an object');return}
+  for(const k in spec)chk(spec[k],v[k],path+'.'+k,E)}
+// depth and curves of a logs block: arrays of the same length, depth finite and increasing, curve values finite numbers or null
+function chkCurves(b,p,E){const d=b.depth;if(!Array.isArray(d)||d.length<2){E.push(p+'.depth: must be a list of at least 2 numbers');return}
+  for(let i=0;i<d.length;i++){if(typeof d[i]!=='number'||!isFinite(d[i])){E.push(p+'.depth['+i+']: not a finite number');return}if(i&&d[i]<=d[i-1]){E.push(p+'.depth['+i+']: depth must increase');return}}
+  b.curves.forEach((c,k)=>{const v=c.v;if(!Array.isArray(v)||v.length!==d.length){E.push(p+'.curves['+k+'].v: must be a list as long as depth ('+d.length+')');return}
+    for(let i=0;i<v.length;i++)if(v[i]!==null&&(typeof v[i]!=='number'||!isFinite(v[i]))){E.push(p+'.curves['+k+'].v['+i+']: must be a number or null');return}})}
+const LEGACY={gasvol:'Gas volumetrics',pvt:'PVT',burial:'Burial history','fdp-case':'Field development screening','fdp-link':'Field development screening','fiscal-case':'Fiscal regimes','prospect-risk':'Prospect risking',kinetics:'Source rock kinetics','kinetics-page':'Source rock kinetics','portfolio-risk':'Portfolio consolidation','dca-case':'Decline curve analysis','decision-tree':'Decision tree & value of information'};
+// validate(obj) -> {errors:[...], warnings:[...]}; messages name the path of the faulty field
+function validate(o){const E=[],W=[];
+  if(!o||typeof o!=='object'||Array.isArray(o))return{errors:['The file is not a JSON object.'],warnings:W};
+  if(o.format!==FORMAT){E.push(o.format&&LEGACY[o.format]?'This is a "'+o.format+'" file of '+LEGACY[o.format]+', not an exchange file: open it with the Open button of that tool.':'Not an exchange file: "format" is '+(o.format===undefined?'missing':'"'+o.format+'"')+', expected "'+FORMAT+'".');return{errors:E,warnings:W}}
+  if(!Number.isInteger(o.version))E.push('version: missing or not an integer');else if(o.version>VERSION)E.push('version: '+o.version+' is newer than this page understands ('+VERSION+'): update the page or re-export from an older tool');
+  if(!o.source||typeof o.source.tool!=='string')E.push('source.tool: missing (name of the tool that wrote the file)');
+  else if(typeof o.source.created!=='string'||isNaN(Date.parse(o.source.created)))W.push('source.created: missing or not an ISO date');
+  if(!Array.isArray(o.blocks)||!o.blocks.length){E.push('blocks: must be a non-empty list');return{errors:E,warnings:W}}
+  o.blocks.forEach((b,i)=>{const p='blocks['+i+']';if(!b||typeof b.type!=='string'){E.push(p+'.type: missing');return}
+    if(!SCHEMA[b.type]){W.push(p+': block type "'+b.type+'" is unknown to this page and is ignored');return}
+    const e0=E.length;chk(SCHEMA[b.type],b,p,E);if(E.length===e0&&(b.type==='well-logs'||b.type==='log-interpretation'||b.type==='core-data'))chkCurves(b,p,E)});
+  return{errors:E,warnings:W}}
+function make(tool,name,blocks){return{format:FORMAT,version:VERSION,source:{tool,created:new Date().toISOString()},name:name||'',blocks:blocks.filter(Boolean)}}
+const block=(o,type)=>(o.blocks||[]).find(b=>b.type===type)||null;
+const nativeOf=(o,tool,format)=>{const b=(o.blocks||[]).find(b=>b.type==='native'&&b.tool===tool&&(!format||b.format===format));return b?b.data:null};
+const native=(tool,format,version,data)=>({type:'native',tool,format,version,data});
+// parse(text) -> {obj, errors, warnings}
+function parse(text){let o;try{o=JSON.parse(text)}catch(e){return{obj:null,errors:['Cannot read the file as JSON: '+e.message],warnings:[]}}
+  const r=validate(o);return{obj:o,errors:r.errors,warnings:r.warnings}}
+function blockTypes(o){return(o.blocks||[]).map(b=>b.type).filter((t,i,a)=>a.indexOf(t)===i)}
+// ---- hand-off to another page of the site (localStorage, same origin): the target takes it once when it opens; 10 minutes of life
+const KEY=t=>'rgm-exchange-to-'+t;
+function sendTo(target,obj){try{localStorage.setItem(KEY(target),JSON.stringify({t:Date.now(),obj}));return true}catch(e){return false}}
+function take(target,maxAge){try{const s=localStorage.getItem(KEY(target));if(!s)return null;localStorage.removeItem(KEY(target));const h=JSON.parse(s);return Date.now()-h.t<(maxAge||6e5)?h.obj:null}catch(e){return null}}
+function fileName(o){return((o.name||o.source.tool).replace(/[^\w.-]+/g,'_')||'rgm')+'_'+o.source.tool+'_exchange.json'}
+function save(o){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o,null,1)],{type:'application/json'}));a.download=fileName(o);document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+// ---- same three buttons on every page. cfg: {tool, build():obj|{error}, apply(obj,validation):message|{error}, legacy(text):message|null, sends:[{to (key of the target page: fdp, fiscal), name (shown), label, href, build?}], say(msg,isError)}
+// legacy(text) gets the raw text first and returns a message when the file is one of the page's own older save formats (then nothing else is done).
+function mount(host,cfg){
+  const mk=(t,title,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.title=title;b.className='rgmx-b';b.onclick=fn;host.appendChild(b);return b};
+  const say=(m,e)=>cfg.say?cfg.say(m,!!e):0;
+  mk('Export JSON','Exchange file (format rgm-exchange): values with units, readable by the other tools of the site',()=>{const o=cfg.build();if(o.error)return say(o.error,true);save(o);say('Exchange file written ('+blockTypes(o).join(', ')+').')});
+  const f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.hidden=true;host.appendChild(f);
+  mk('Import JSON','Open an exchange file written by any tool of the site (or one of this page\'s own save files)',()=>f.click());
+  f.onchange=()=>{const file=f.files[0];f.value='';if(file)file.text().then(t=>importText(cfg,t,say))};
+  for(const s of cfg.sends||[])mk(s.label,'Opens '+s.name+' with the values of this page (exchange format, through the browser local storage; if blocked, the file is saved instead)',()=>{const o=(s.build||cfg.build)();if(o.error)return say(o.error,true);
+    if(sendTo(s.to,o)){window.open(s.href,'_blank');say('Sent to '+s.name+'.')}else{save(o);say('The browser blocks local storage: the exchange file was saved, open it in '+s.name+' with Import JSON.',true)}})}
+function importText(cfg,text,say){let m=cfg.legacy?cfg.legacy(text):null;if(m)return say(m.error||m,!!m.error);
+  const r=parse(text);if(r.errors.length)return say(r.errors.slice(0,4).join(' · ')+(r.errors.length>4?' · … ('+r.errors.length+' problems)':''),true);
+  m=cfg.apply(r.obj,r);if(m&&m.error)return say(m.error,true);say((m||'File imported.')+(r.warnings.length?' Note: '+r.warnings.join(' · '):''))}
+// at page opening: takes what another page sent, applies it, reports it
+function intake(cfg,tool){const o=take(tool);if(!o)return false;const r=validate(o);if(r.errors.length){cfg.say('Hand-off refused: '+r.errors[0],true);return true}
+  const m=cfg.apply(o,{obj:o,errors:[],warnings:r.warnings});cfg.say(m&&m.error?m.error:'Received from '+o.source.tool+': '+(m||'ok'),!!(m&&m.error));return true}
+window.RGMX={VERSION,FORMAT,UNITS,SCHEMA,Q,isQ,convert,toMMboe,validate,make,block,nativeOf,native,parse,blockTypes,sendTo,take,save,mount,importText,intake,SM3_PER_STB,SCF_PER_SM3};
+})();
+</script><style id="rgm-fit-css">
+/* Window-fit layout: on a desktop window the page itself never scrolls vertically. The header keeps its height, .layout takes the rest of the window, and each column (left, centre, right) scrolls inside itself when its content is taller than the window. Below 901 px wide (phones) the normal stacked layout is kept. */
+@media (min-width:901px) and (min-height:460px){
+html{overflow-y:hidden}
+.layout{height:calc(100vh - var(--fitTop,60px));min-height:0;overflow:hidden;align-items:stretch;grid-template-rows:minmax(0,1fr)}
+.layout>.side,.layout>.rside{position:static;max-height:none;height:100%;align-self:stretch;overflow-y:auto}
+.layout>.rsz{position:static;align-self:stretch}
+.layout>main{height:100%;min-height:0;align-self:stretch;overflow-y:auto}
+}
+</style><script id="rgm-fit">
+/* --fitTop = distance from the top of the window to the top of the visible .layout (header height, which wraps on narrow windows) */
+(function(){var d=document.documentElement;function f(){var l=[].slice.call(document.querySelectorAll('.layout')).filter(function(e){return e.offsetParent!==null})[0];if(l)d.style.setProperty('--fitTop',Math.round(l.getBoundingClientRect().top+(window.pageYOffset||0))+'px')}
+addEventListener('resize',f);addEventListener('load',f);
+document.addEventListener('DOMContentLoaded',function(){f();var t=document.querySelector('.top');if(t&&window.ResizeObserver)new ResizeObserver(f).observe(t)})})();
+</script><script id="rgm-a11y">
+// SPDX-License-Identifier: GPL-3.0-or-later
+/* Accessible names for form controls. Source of truth for the <script id="rgm-a11y"> block copied into the tool pages by scripts/sync_a11y.mjs.
+   Every input / select / textarea that has no accessible name (no <label>, aria-label, aria-labelledby or title) gets an aria-label (data-a11y="auto"), taken from
+   its context: table column header + row label, else the text just before it, else the text of its container, else its placeholder, else its id.
+   Nothing visible changes. Controls created later by the page (tables rebuilt with innerHTML) are handled by a MutationObserver. */
+(function(){
+var SKIP={hidden:1,button:1,submit:1,reset:1,image:1};
+function clean(s){return(s||'').replace(/\s+/g,' ').replace(/[?:*]+\s*$/,'').trim()}
+function own(el){ // visible text of el without its controls, hints ("?"), scripts and styles
+  var c=el.cloneNode(true),k=c.querySelectorAll('select,textarea,input,button,script,style,.tt,svg,canvas,option');
+  for(var i=0;i<k.length;i++)k[i].parentNode.removeChild(k[i]);
+  return clean(c.textContent);
+}
+function named(e){
+  if((e.getAttribute('aria-label')||'').trim()||e.getAttribute('aria-labelledby')||(e.title||'').trim())return true;
+  return !!(e.labels&&e.labels.length&&[].some.call(e.labels,function(l){return clean(l.textContent)}));
+}
+function before(e){ // text of the previous siblings, nearest first, stopping at another control
+  var n=e.previousSibling,t='';
+  while(n){
+    if(n.nodeType===3)t=n.textContent+t;
+    else if(n.nodeType===1){
+      if(/^(INPUT|SELECT|TEXTAREA|BUTTON|BR|TABLE)$/.test(n.tagName)&&clean(t))break;
+      if(/^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(n.tagName)){n=n.previousSibling;continue}
+      t=own(n)+' '+t;
+    }
+    if(clean(t))break;
+    n=n.previousSibling;
+  }
+  return clean(t);
+}
+function cellName(e){
+  var td=e.closest('td,th'),tr=td&&td.parentNode,tb=tr&&tr.closest('table');
+  if(!td||!tb)return '';
+  var idx=0,c=td.previousElementSibling;while(c){idx+=c.colSpan||1;c=c.previousElementSibling}
+  var head='',rows=tb.tHead?tb.tHead.rows:[],hr=rows.length?rows[rows.length-1]:null;
+  if(!hr&&tb.rows.length&&tb.rows[0]!==tr&&tb.rows[0].querySelector('th'))hr=tb.rows[0];
+  if(hr){var p=0;for(var i=0;i<hr.cells.length;i++){var w=hr.cells[i].colSpan||1;if(idx>=p&&idx<p+w){head=own(hr.cells[i]);break}p+=w}}
+  var row='',f=tr.cells[0];
+  if(f&&f!==td){row=own(f);if(!row){var fi=f.querySelector('input[type=text],input:not([type]),select');if(fi)row=clean(fi.value||(fi.selectedOptions&&fi.selectedOptions[0]&&fi.selectedOptions[0].text))}}
+  var own1=td.children.length===1?'':before(e);
+  return clean([head,own1,row?'(row '+row+')':''].filter(Boolean).join(' '));
+}
+function nameOf(e){
+  var s=cellName(e);if(s)return s;
+  s=before(e);if(s)return s;
+  if(e.type==='checkbox'||e.type==='radio'){var a=e.nextSibling;s=a&&a.nodeType===3?clean(a.textContent):'';if(s)return s}
+  for(var p=e.parentElement,d=0;p&&d<3&&p!==document.body;p=p.parentElement,d++){s=own(p);if(s&&s.length<=70)return s}
+  if(e.placeholder)return clean(e.placeholder);
+  if(e.type==='file')return 'Open file';
+  return e.id||e.name||e.type||e.tagName.toLowerCase();
+}
+function run(root){
+  var a=(root||document).querySelectorAll('input,select,textarea');
+  for(var i=0;i<a.length;i++){var e=a[i];
+    if(SKIP[e.type]||named(e))continue;
+    var s=nameOf(e);if(s.length>90)s=s.slice(0,87)+'…';
+    e.setAttribute('aria-label',s);e.setAttribute('data-a11y','auto');
+  }
+}
+var tm=0;function later(){clearTimeout(tm);tm=setTimeout(function(){run()},120)}
+function start(){run();new MutationObserver(later).observe(document.body,{childList:true,subtree:true})}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+window.RGA11Y={run:run};
+})();
+</script></head><body>
+<div class="top"><h1>Traps and drainage areas</h1>
+ <div class="bar"><button id="bEx" title="Load a synthetic top-reservoir depth map (2000–2150 m): a NE-SW anticline with two culminations, a four-way dome, a trap against a normal fault, a small closure, an open flank to the west edge and a small null area">Example</button>
+  <button id="bOpen" title="Open a ZMAP+ grid of depths (positive down), or a saved session (.json)">Open grid…</button><span id="rgmx-host" style="display:contents"></span><span class="msg" id="topMsg"></span>
+  <span class="tt" tabindex="0" data-tip="Everything runs locally in your browser. From a depth grid of a carrier or reservoir top (ZMAP+, depth positive down), the page finds the structural traps by spill-point analysis (closures nested in a tree: structure 2 holds sub-structures 2-1, 2-2 …), their crest, spill point, column, area and gross rock volume, and the drainage area of each trap: the part of the map from which hydrocarbons migrating up the steepest slope reach it. Fill-spill (optional) passes the charge of a full trap on to the next one.">?</span></div>
+ <a href="https://romaingiboreau.github.io/My_Website/">← Back to site</a></div>
+
+<div class="layout">
+<aside class="side">
+ <section class="panel"><h2><span class="n">1</span>Depth grid<span class="tt" tabindex="0" data-tip="A ZMAP+ grid (the format of the ZMAP checker on this site) of the top of the carrier bed or reservoir, in DEPTH POSITIVE DOWNWARDS. Negative values (a horizon above sea level) are depths too: nothing special to do. Null nodes are no data: fluid that reaches them leaves the mapped area. Drop a file anywhere on the page.">?</span><i class="chev"></i></h2>
+  <div class="body"><input type="file" id="fGrid" accept=".zmap,.zmp,.dat,.grd,.txt,.asc,.json,*/*" hidden>
+  <div class="row"><button class="pri" id="bLoad">Load ZMAP+ grid…</button></div>
+  <div class="msg" id="mGrid"></div>
+  <div class="pg"><span>Unit<span class="tt" tabindex="0" data-tip="Unit of the values of the grid: depth (m by default) or two-way time (ms, s). It is only a label: nothing is converted. With m for x, y and depth, areas are shown in km² and volumes in 10⁶ m³; otherwise in 10⁶ unit² and 10⁶ unit³.">?</span></span><input type="text" id="sUnit" value="m">
+   <span>x, y unit<span class="tt" tabindex="0" data-tip="Unit of x and y. Empty = the same as the grid values, except for a time unit (ms, s, TWT), where x and y are taken in m. With a time horizon the area is in x, y units squared, and ‘GRV’ is area × time, not a volume: convert to depth first to get volumes.">?</span></span><input type="text" id="sUnitXY" placeholder="as above">
+   <span>Null values<span class="tt" tabindex="0" data-tip="Besides the null of the ZMAP+ header, nodes equal to one of these values are no data (the list of values used as null by various packages, from the ZMAP checker). They are counted in the load message. Empty the field to use only the header null.">?</span></span><input type="text" id="sNull"></div></div></section>
+ <section class="panel"><h2><span class="n">2</span>Traps<span class="tt" tabindex="0" data-tip="Closures with a column (crest to spill) below the minimum, or fewer nodes than the minimum area, are not traps: a small sub-closure merges into the closure that holds it; a small isolated closure is dropped (its drainage is shown as “closures below the thresholds” and, with fill-spill, its charge goes on to where it spills). A structure left with a single sub-closure is that sub-closure: it gets no children.">?</span><i class="chev"></i></h2>
+  <div class="body"><div class="pg"><span>Min. column</span><input type="text" id="sMinC" value="10" inputmode="decimal" title="Minimum column height, crest to spill, in depth units">
+   <span>Min. area, nodes</span><input type="text" id="sMinA" value="4" inputmode="numeric" title="Minimum number of grid nodes inside the closure">
+   <span>Reservoir thickness<span class="tt" tabindex="0" data-tip="Optional constant gross reservoir thickness (depth units). When set, a second gross rock volume column counts only the rock between the top and min(spill depth, top + thickness) at each node. Empty or 0 = not used.">?</span></span><input type="text" id="sThick" value="" placeholder="none" inputmode="decimal"></div>
+  <label class="inl"><input type="checkbox" id="sFill"> Fill-spill<span class="tt" tabindex="0" data-tip="Off by default. When on, a full trap passes its charge on at its spill point (Gussow's differential entrapment): the page follows the steepest ascent from the spill point to the next trap, adds the drainage areas along the chain (cumulative drainage area of each structure) and draws the chain on the map. Charge volumes are not modelled: every trap is assumed full.">?</span></label></div></section>
+ <section class="panel"><h2><span class="n">3</span>Map<i class="chev"></i></h2>
+  <div class="body"><div class="pg"><span>Colours</span><select id="sBase"><option value="drain">drainage areas</option><option value="depth">depth</option><option value="none">none</option></select>
+   <span>Contour interval</span><input type="text" id="sCi" placeholder="auto" inputmode="decimal" title="Depth contour interval; empty = automatic; 0 = none">
+   <span>Line spacing, nodes<span class="tt" tabindex="0" data-tip="Steepest-slope lines start from seed nodes on a regular lattice with this spacing (in grid nodes) and are traced up the slope, perpendicular to the depth contours, until a culmination, the map edge or a null area.">?</span></span><input type="text" id="sSp" placeholder="auto" inputmode="numeric">
+   <span>Main pathways from<span class="tt" tabindex="0" data-tip="Flow accumulation (D8): number of grid nodes whose migration path passes through a node. Nodes with an accumulation above this number are drawn as main migration pathways, wider where more area drains through them. Empty = automatic (1 % of the valid nodes).">?</span></span><input type="text" id="sAcc" placeholder="auto" inputmode="numeric"></div>
+  <div class="lay" id="layers">
+   <label class="inl"><input type="checkbox" data-l="contours" checked> Contours</label>
+   <label class="inl"><input type="checkbox" data-l="closures" checked> Closures</label>
+   <label class="inl"><input type="checkbox" data-l="dout" checked> Drainage outlines</label>
+   <label class="inl"><input type="checkbox" data-l="points" checked> Crests, spill points</label>
+   <label class="inl"><input type="checkbox" data-l="lines" checked> Steepest-slope lines</label>
+   <label class="inl"><input type="checkbox" data-l="paths"> Main pathways</label>
+   <label class="inl"><input type="checkbox" data-l="chain" checked> Fill-spill chain</label>
+   <label class="inl"><input type="checkbox" data-l="labels" checked> Labels</label></div></div></section>
+ <section class="panel"><h2><span class="n">4</span>Export<span class="tt" tabindex="0" data-tip="Polygons: each grid node stands for the cell dx × dy centred on it; the outline of a set of nodes follows the cell sides, so the polygon area is exactly the number of nodes × dx × dy (outer rings counter-clockwise, holes clockwise, RFC 7946). Class grid: one code per drainage area (codes and names in the legend CSV; 0 = drains out of the map, −1 = closures below the thresholds).">?</span><i class="chev"></i></h2>
+  <div class="body"><div class="row"><button data-x="csv">Table CSV</button><button data-x="png">Map PNG</button></div>
+  <div class="row"><button data-x="gclos">Closures GeoJSON</button><button data-x="gdrain">Drainage GeoJSON</button><button data-x="glines">Lines GeoJSON</button></div>
+  <div class="row"><button data-x="zmap">Drainage class grid ZMAP+</button><button data-x="leg">Legend CSV</button></div>
+  <div class="row"><button data-x="gcurve" title="GRV against contact depth of the selected trap">GRV curve CSV</button><button data-x="gcurveall">GRV curves, all traps</button></div>
+  <div class="row"><button data-x="save">Save session</button></div></div></section>
+</aside>
+<main>
+ <div class="banner-err" id="err" hidden></div>
+ <div class="tiles" id="tiles"></div>
+ <div class="note" id="sumNote" style="margin:-4px 2px 10px"></div>
+ <div class="empty" id="empty">Load a ZMAP+ depth grid (button, or drop the file on the page), or press <b>Example</b>.</div>
+ <div id="res" hidden>
+ <div class="card wide"><h3>Map<span class="tt" tabindex="0" data-tip="Closures: ink outlines of the nodes shallower than the spill depth (thick: whole structures; thin: sub-structures), named at their crest (▲). × spill points. Drainage areas: one colour per trap (neighbours always differ), light grey = drains out of the map. Thin lines: steepest-slope lines traced up the slope from a lattice of seeds; dashed arrows: fill-spill chain. Hover for the values; click a trap to select it.">?</span><span class="sp"></span><span class="mut" id="mapInfo"></span></h3>
+  <div class="mapw"><canvas id="mapcv" class="map"></canvas><div class="ro" id="ro">Hover the map</div></div>
+  <div class="legend" id="legend"></div></div>
+ <div class="card" style="margin-top:12px"><h3>Traps<span class="tt" tabindex="0" data-tip="Every closure of the tree. Names: top-level structures 1, 2, 3 … ordered by the X of their crest (the shallowest node), then by Y when X is the same; inside a structure its sub-structures are 2-1, 2-2 … with the same order, recursively (2-1-1, 2-1-2 inside 2-1). Column = spill − crest. Closure area = nodes shallower than the spill depth × dx·dy. GRV = Σ (spill − depth) × dx·dy over those nodes. Drainage area: the nodes whose steepest-ascent path ends in one of the trap's culminations (a structure includes its sub-structures). Click a header to sort, a row to select.">?</span><span class="sp"></span><span class="mut" id="tCount"></span></h3><div class="tw tall" id="tab"></div></div>
+<div class="card" style="margin-top:12px"><h3>GRV curve<span class="tt" tabindex="0" data-tip="Gross rock volume of the selected trap as a function of the contact depth, from its crest (GRV 0) to its spill point (the GRV of the table). At each contact: the area of the nodes shallower than the contact and the volume between the contact and the surface (sum of contact − depth over these nodes, times dx × dy). For a structure the sub-structures add up: below the saddle the curve is the sum of its culminations. With a reservoir thickness set, the dashed curve counts only the rock between the surface and that thickness below it. Select a trap in the table or on the map; the CSV lists the contacts at the step below (empty: a round step of about column / 20), always with the crest and the spill depth.">?</span><span class="sp"></span><span class="mut" id="gName"></span><label class="inl" style="margin-left:10px">Contact step <input type="text" id="sGs" size="5" inputmode="decimal" placeholder="auto" title="Depth step of the contacts in the CSV (depth units); empty = automatic"></label><button data-x="gcurve" title="CSV of the GRV curve of the selected trap">GRV curve CSV</button><button data-x="gcurveall" title="CSV of the GRV curves of every trap">All traps</button></h3>
+  <div class="empty" id="gEmpty" style="margin:8px">Select a trap (a row of the table or a click on the map) to see its GRV curve.</div>
+  <div id="gWrap" hidden><svg id="gSvg" viewBox="0 0 640 300" style="width:100%;height:auto;aspect-ratio:640/300;max-height:340px;display:block"></svg></div><div class="note" id="gRo" style="margin:2px 8px 4px" hidden></div></div>
+<div class="card" style="margin-top:12px"><h3>Probabilistic GRV<span class="tt" tabindex="0" data-tip="Monte Carlo on the selected trap. Per trial the page draws a column above the crest (empty = full to the spill point), a contact gradient and its azimuth (flat contact: gradient 0), an optional true stratigraphic thickness (TST, perpendicular to the bedding) and a net-to-gross, then adds up node by node the rock between the top and min(contact, top + TST / cos(dip)), where the dip is the local dip of the top. The contact never goes below the spill depth, so the fill stays inside the closure. The inputs are independent. Gross volume = rock between top and contact; net = gross × net-to-gross. P90 is the low case, exceeded in 90 % of the trials.">?</span><span class="sp"></span><span class="mut" id="mcName"></span></h3>
+  <div class="empty" id="mcEmpty" style="margin:8px">Select a trap (a row of the table or a click on the map) to simulate its GRV.</div>
+  <div id="mcBody" hidden style="padding:4px 6px">
+   <table class="ed" id="mcIn"><thead><tr><th>Input</th><th>Law</th><th>a</th><th>b</th><th>c</th><th></th></tr></thead><tbody></tbody></table>
+   <div class="pg" style="max-width:420px"><span>Trials</span><input type="text" id="mcN" value="5000" inputmode="numeric"><span>Seed</span><input type="text" id="mcSeed" value="1" inputmode="numeric"></div>
+   <div class="row" style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0"><button class="pri" id="mcRun">Run Monte Carlo</button><button id="mcCsv">Distribution CSV</button><span class="msg" id="mcMsg"></span></div>
+   <div class="tw" style="max-height:none"><table id="mcOut"></table></div>
+   <div class="note" id="mcNote" style="margin:4px 2px"></div>
+   <svg id="mcSvg" viewBox="0 0 640 260" style="width:100%;height:auto;aspect-ratio:640/260;max-height:300px;display:block" hidden></svg>
+  </div></div>
+ </div>
+</main></div>
+<div id="drop" hidden><div>Drop a ZMAP+ grid or a session file</div></div>
+<script id="drainage-core">
+/* Traps and drainage areas core: ZMAP+ reading, spill-point analysis (merge tree of closures), D8 drainage areas, steepest-slope lines,
+   fill-spill chains, cell outlines to polygons, exports. No DOM access; exposed as window.DRAINAGE.
+   Grid convention inside the core: z[j*nx+i], x = x0 + i*dx, y = y0 + j*dy, j = 0 is the SOUTH row (ymin); NaN = no data.
+   Values are DEPTHS, positive downwards (a culmination is a local minimum of depth). */
+(function(W){
+'use strict';
+// ---------------------------------------------------------------- ZMAP+ (parsing copied from the ZMAP checker core, docs/zmap-checker)
+const NUM=/^[-+]?(\d+\.?\d*|\.\d+)([eEdD][-+]?\d+)?$/;
+const toNum=x=>+String(x).replace(/[dD]/,'e');
+// values used as "no data" by various packages, besides the one declared in the header (list of the ZMAP checker)
+const NULL_LIKE=[1e30,-1e30,-99999,-9999,-999.25,-999,9999999,-9999999,99999,1e20,-1e20,3.4028235e38,-3.4028235e38,2147483647,2147483646,-2147483648,-2147483647];
+function parseZmap(text,name){
+  const z={name:name||'grid.zmap',tok:[],dataLines:[],at:[]};
+  if(text.charCodeAt(0)===0xFEFF)text=text.slice(1);
+  const lines=text.split(/\r\n|\n|\r/);if(lines.length&&lines[lines.length-1]==='')lines.pop();
+  z.lines=lines;lines.forEach((l,i)=>{if(l.trim()[0]==='@')z.at.push(i)});
+  if(!z.at.length)return z;
+  const i0=z.at[0];z.i0=i0;
+  const csv=str=>{const t=str.split(',').map(s=>s.trim());if(t.length>1&&t[t.length-1]==='')t.pop();return t};
+  const l1=lines[i0].trim().slice(1);let t1=csv(l1);
+  if(t1.length!==3){const w=l1.trim().split(/[\s,]+/);if(w.length>=3){t1=[w.slice(0,-2).join(' '),w[w.length-2],w[w.length-1]]}}
+  z.label=t1[0]||'';z.type=t1[1]||'';z.npl=+t1[2];
+  let iEnd=-1;for(let i=i0+1;i<lines.length;i++)if(lines[i].trim()==='@'){iEnd=i;break}
+  const hb=[];
+  if(iEnd>=0){for(let i=i0+1;i<iEnd;i++){const t=lines[i].trim();if(!t||t[0]==='!')continue;hb.push(i)}}
+  else{for(let i=i0+1;i<lines.length&&hb.length<4;i++){const t=lines[i].trim();if(!t)continue;if(!t.includes(','))break;hb.push(i)}}
+  const sp=i=>({line:i+1,tok:csv(lines[i])});
+  if(hb[0]!=null)z.l2=sp(hb[0]);if(hb[1]!=null)z.l3=sp(hb[1]);
+  if(z.l2){const t=z.l2.tok;z.width=+t[0];z.nullTok=t[1]||'';z.nullStr=t[2]||''}
+  z.nullText=z.nullTok||z.nullStr||'';z.nullVal=NUM.test(z.nullText)?toNum(z.nullText):NaN;
+  if(z.l3){const t=z.l3.tok.map(Number);[z.nrows,z.ncols,z.xmin,z.xmax,z.ymin,z.ymax]=t;z.l3ok=z.l3.tok.length===6&&t.every(isFinite)}
+  const start=iEnd>=0?iEnd+1:(hb.length?hb[hb.length-1]+1:i0+1),W0=Number.isInteger(z.width)&&z.width>0?z.width:0;
+  for(let i=start;i<lines.length;i++){const l=lines[i],t=l.trim();if(!t||t[0]==='!')continue;
+    let tk=t.split(/\s+/);
+    if(!z.dataLines.length&&t[0]==='+'&&!NUM.test(tk[0]))continue;   // Roxar RMS "+" line
+    if(W0&&l.length%W0===0&&tk.some(x=>!NUM.test(x)||x.length>W0)){const c=[];for(let a=0;a<l.length;a+=W0)c.push(l.slice(a,a+W0).trim());if(c.every(x=>NUM.test(x)||!x))tk=c.filter(Boolean)}
+    z.dataLines.push(i+1);for(const x of tk)z.tok.push(x)}
+  const v=new Float64Array(z.tok.length);for(let k=0;k<v.length;k++){const x=z.tok[k];v[k]=NUM.test(x)?toNum(x):NaN}
+  z.values=v;return z}
+const isNull=(z,v)=>!isFinite(v)||v===z.nullVal;
+const value=(z,r,c)=>z.values[c*z.nrows+r];   // row 0 = top (ymax), column 0 = left (xmin)
+const nearList=(v,list)=>{for(const s of list)if(v===s||Math.abs(v-s)<=1e-9*Math.abs(s))return s;return null};
+function parseNullList(t){const list=[],bad=[];for(let tok of String(t==null?'':t).split(/[\s;,]+/)){if(!tok)continue;if(NUM.test(tok))list.push(toNum(tok));else bad.push(tok)}return{list,bad}}
+// ZMAP+ text -> core grid; throws an Error with a readable message when the file cannot be used
+function readZmap(text,name,nulls){
+  const z=parseZmap(String(text),name),L=nulls==null?NULL_LIKE:nulls;
+  if(!z.at.length)throw new Error('No “@” header line: this is not a ZMAP+ grid file.');
+  if(String(z.type).toUpperCase()!=='GRID')throw new Error('ZMAP+ file of type “'+z.type+'”: only GRID files can be used.');
+  if(!z.l3ok)throw new Error('Third header line should be 6 numbers: rows, columns, xmin, xmax, ymin, ymax.');
+  const nr=z.nrows,nc=z.ncols;
+  if(!(Number.isInteger(nr)&&Number.isInteger(nc)&&nr>=3&&nc>=3))throw new Error('Grid size '+nr+' × '+nc+': at least 3 rows and 3 columns are needed.');
+  if(!(z.xmax>z.xmin&&z.ymax>z.ymin))throw new Error('Grid extent empty or inverted.');
+  if(z.values.length!==nr*nc)throw new Error(z.values.length+' values for '+nr+' × '+nc+' = '+nr*nc+' nodes: '+(z.values.length<nr*nc?'values missing (truncated file?)':'extra values after the grid')+'. Check the file with the ZMAP checker.');
+  const nonnum=z.tok.filter(x=>!NUM.test(x)).length;
+  if(nonnum)throw new Error(nonnum+' non-numeric value(s) in the data (e.g. “'+z.tok.find(x=>!NUM.test(x))+'”). Check the file with the ZMAP checker.');
+  const g={nx:nc,ny:nr,x0:z.xmin,y0:z.ymin,dx:(z.xmax-z.xmin)/(nc-1),dy:(z.ymax-z.ymin)/(nr-1),z:new Float64Array(nr*nc),name:z.label||name||'grid'};
+  let nHdr=0;const sent={};
+  for(let r=0;r<nr;r++)for(let c=0;c<nc;c++){const v=value(z,r,c),k=(nr-1-r)*nc+c;
+    if(isNull(z,v)){g.z[k]=NaN;nHdr++;continue}
+    const s=nearList(v,L);if(s!=null){g.z[k]=NaN;sent[s]=(sent[s]||0)+1;continue}
+    g.z[k]=v}
+  g.load={nHdr,sent,nullText:z.nullText};
+  return g}
+function fnum(v){return String(+(+v).toPrecision(12))}
+function writeZmap(g,label,dec){const npl=5,width=20,nr=g.ny,nc=g.nx;dec=dec==null?4:dec;
+  const lab=String(label||g.name||'GRID').replace(/[,@\r\n]/g,'_').slice(0,40)||'GRID';
+  const out=['!','! '+lab+' - written by Traps and drainage areas','!','@'+lab+', GRID, '+npl,width+', 1.0000000E+30, , '+dec+', 1',
+    nr+', '+nc+', '+fnum(g.x0)+', '+fnum(g.x0+(nc-1)*g.dx)+', '+fnum(g.y0)+', '+fnum(g.y0+(nr-1)*g.dy),'0.0, 0.0, 0.0','@'];
+  for(let c=0;c<nc;c++){let s='',k=0;for(let r=0;r<nr;r++){const v=g.z[(nr-1-r)*nc+c];s+=(v===v?v.toFixed(dec):'1.0000000E+30').padStart(width);if(++k===npl||r===nr-1){out.push(s);s='';k=0}}}
+  return out.join('\r\n')+'\r\n'}
+
+// Units. The grid values may be times (TWT, ms): x, y are then lengths, not the unit of the values, so the area unit follows the x, y unit
+// and the 'GRV' of a time horizon is area × time (a volume only when the values are lengths in the unit of x, y). Labels only, nothing converted.
+const isTimeUnit=u=>/^(ms|msec|millisec\w*|s|sec|seconds?|µs|us)\b|twt|\btime\b/i.test(String(u==null?'':u).trim());
+function unitLabels(zu,xyu){zu=String(zu==null?'':zu).trim()||'m';let xy=String(xyu==null?'':xyu).trim();const time=isTimeUnit(zu);if(!xy)xy=time?'m':zu;
+  const area=xy==='m'?'km²':'10⁶ '+xy+'²',vol=zu===xy?(xy==='m'?'10⁶ m³':'10⁶ '+zu+'³'):'10⁶ '+xy+'²·'+zu;
+  return{z:zu,xy,time,area,vol,volIsVolume:!time&&zu===xy}}
+function fnum(v){return String(+(+v).toPrecision(12))}const NB=[[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]];   // 8 neighbours, fixed order (ties)
+// a node is on the "edge" when it lies on the border of the grid or next to a null node: fluid that reaches it leaves the mapped area
+function edgeMask(d,nx,ny){const e=new Uint8Array(nx*ny);for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const k=j*nx+i;if(d[k]!==d[k])continue;
+  if(i===0||j===0||i===nx-1||j===ny-1){e[k]=1;continue}
+  for(const [u,v] of NB)if(d[(j+v)*nx+i+u]!==d[(j+v)*nx+i+u]){e[k]=1;break}}return e}
+const less=(d,a,b)=>d[a]<d[b]||(d[a]===d[b]&&a<b);   // sweep order: depth, then node index
+
+// ---------------------------------------------------------------- D8 steepest ascent (towards shallower depth) with flat resolution
+// dir[k] = neighbour the node migrates to, -1 = sink (culmination or edge sink), -2 = null.
+// Flats: a flat cell with no shallower neighbour drains to the nearest (breadth-first, 8 neighbours) cell of the same depth that has an outlet
+// (the "towards lower terrain" gradient of Barnes, Lehman & Mulla 2014b, here towards shallower depth); a flat with no outlet is one culmination:
+// all its cells drain to one cell (a cell on the edge if the flat touches it, else the first one in the sweep order).
+function d8(g){const {nx,ny,dx,dy}=g,d=g.z,n=nx*ny,dir=new Int32Array(n).fill(-2),e=edgeMask(d,nx,ny);
+  const dist=NB.map(([u,v])=>Math.hypot(u*dx,v*dy));
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const k=j*nx+i;if(d[k]!==d[k])continue;let best=-1,bs=0;
+    for(let t=0;t<8;t++){const x=i+NB[t][0],y=j+NB[t][1];if(x<0||y<0||x>=nx||y>=ny)continue;const q=y*nx+x,dq=d[q];if(dq!==dq)continue;
+      const s=(d[k]-dq)/dist[t];if(s>bs){bs=s;best=q}}
+    dir[k]=best}
+  // flats: breadth-first from every resolved cell into unresolved cells of the same depth
+  const Q=new Int32Array(n);let qh=0,qt=0;const res=new Uint8Array(n);
+  for(let k=0;k<n;k++)if(dir[k]>=0){res[k]=1;Q[qt++]=k}
+  const bfs=()=>{while(qh<qt){const c=Q[qh++],i=c%nx,j=(c-i)/nx;for(const [u,v] of NB){const x=i+u,y=j+v;if(x<0||y<0||x>=nx||y>=ny)continue;const q=y*nx+x;
+    if(res[q]||d[q]!==d[c])continue;res[q]=1;dir[q]=c;Q[qt++]=q}}};
+  bfs();
+  // remaining: flats (or single cells) with no outlet = culminations
+  const seen=new Uint8Array(n);
+  for(let k=0;k<n;k++){if(res[k]||d[k]!==d[k]||seen[k])continue;
+    const grp=[k];seen[k]=1;for(let a=0;a<grp.length;a++){const c=grp[a],i=c%nx,j=(c-i)/nx;for(const [u,v] of NB){const x=i+u,y=j+v;if(x<0||y<0||x>=nx||y>=ny)continue;const q=y*nx+x;if(!seen[q]&&!res[q]&&d[q]===d[c]){seen[q]=1;grp.push(q)}}}
+    let s=grp[0];for(const c of grp)if(e[c]){s=c;break}if(!e[s])for(const c of grp)if(c<s)s=c;
+    res[s]=1;dir[s]=-1;Q[qt++]=s;bfs()}
+  return{dir,edge:e}}
+// flow accumulation (O'Callaghan & Mark 1984): number of nodes (the node itself included) whose D8 path passes through each node
+function accumulate(dir,n){const indeg=new Int32Array(n),acc=new Int32Array(n);
+  for(let k=0;k<n;k++){if(dir[k]===-2)continue;acc[k]=1;if(dir[k]>=0)indeg[dir[k]]++}
+  const st=[];for(let k=0;k<n;k++)if(dir[k]!==-2&&!indeg[k])st.push(k);
+  while(st.length){const c=st.pop(),t=dir[c];if(t>=0){acc[t]+=acc[c];if(--indeg[t]===0)st.push(t)}}
+  return acc}
+// sink of every node (end of its D8 path)
+function sinks(dir,n){const s=new Int32Array(n).fill(-1),path=[];
+  for(let k=0;k<n;k++){if(dir[k]===-2||s[k]>=0)continue;let c=k;path.length=0;while(s[c]<0&&dir[c]>=0){path.push(c);c=dir[c]}
+    const r=s[c]>=0?s[c]:c;s[c]=r;for(const p of path)s[p]=r}
+  return s}
+
+// ---------------------------------------------------------------- spill-point analysis: merge tree of closures
+// opt: minColumn (depth units), minArea (number of nodes), thickness (gross reservoir thickness, 0 = none), fillSpill (bool)
+const OUT=-2,MINOR=-3;
+function analyse(g,opt){opt=opt||{};const t0=Date.now();
+  const {nx,ny,dx,dy}=g,d=g.z,n=nx*ny,cellA=dx*dy;
+  const minCol=Math.max(0,+opt.minColumn||0),minArea=Math.max(1,Math.round(+opt.minArea||1)),thick=Math.max(0,+opt.thickness||0);
+  const {dir,edge}=d8(g),acc=accumulate(dir,n),sink=sinks(dir,n);
+  // ---- sweep from the shallowest node down (union-find, 8 neighbours)
+  const ord=[];let minD=Infinity,maxD=-Infinity;
+  for(let k=0;k<n;k++)if(d[k]===d[k]){ord.push(k);if(d[k]<minD)minD=d[k];if(d[k]>maxD)maxD=d[k]}
+  const nValid=ord.length;if(!nValid)throw new Error('The grid has no valid node.');
+  ord.sort((a,b)=>d[a]-d[b]||a-b);
+  const rank=new Int32Array(n).fill(-1);ord.forEach((k,r)=>rank[k]=r);
+  const par=new Int32Array(n).fill(-1),find=k=>{while(par[k]!==k){par[k]=par[par[k]];k=par[k]}return k};
+  const cOpen=new Uint8Array(n),cNode=new Int32Array(n).fill(-1);   // per component root: leaked? active raw node
+  const cellRaw=new Int32Array(n).fill(-1);                        // raw node that was growing when the node was swept
+  const R={crest:[],spill:[],type:[],parent:[],kids:[],nbr:[]};
+  const newNode=crest=>{const id=R.crest.length;R.crest.push(crest);R.spill.push(-1);R.type.push('');R.parent.push(-1);R.kids.push([]);R.nbr.push(-1);return id};
+  const roots=[],nq=[],nr=[];
+  for(const k of ord){const i=k%nx,j=(k-i)/nx;roots.length=0;nq.length=0;nr.length=0;
+    for(const [u,v] of NB){const x=i+u,y=j+v;if(x<0||y<0||x>=nx||y>=ny)continue;const q=y*nx+x;if(par[q]<0)continue;const r=find(q);nq.push(q);nr.push(r);if(roots.indexOf(r)<0)roots.push(r)}
+    par[k]=k;
+    if(!roots.length){if(edge[k])cOpen[k]=1;else{const id=newNode(k);cNode[k]=id;cellRaw[k]=id}continue}
+    const closed=roots.filter(r=>!cOpen[r]),open=roots.filter(r=>cOpen[r]);
+    let nb=-1;
+    if(!edge[k]&&open.length&&closed.length){let bs=-Infinity;   // where the spilled fluid goes: steepest ascent into the leaked side
+      for(let a=0;a<nq.length;a++){if(!cOpen[nr[a]])continue;const q=nq[a],qi=q%nx,qj=(q-qi)/nx,s=(d[k]-d[q])/Math.hypot((qi-i)*dx,(qj-j)*dy);if(s>bs){bs=s;nb=q}}}
+    const root=roots[0];for(const r of roots)if(r!==root)par[r]=root;par[k]=root;
+    if(edge[k]||open.length){
+      for(const r of closed){const id=cNode[r];R.spill[id]=k;R.type[id]=edge[k]?'edge':'into';R.nbr[id]=nb}
+      cOpen[root]=1;cNode[root]=-1}
+    else if(closed.length>=2){
+      const P=newNode(-1);let cr=-1;
+      for(const r of closed){const id=cNode[r];R.spill[id]=k;R.type[id]='saddle';R.parent[id]=P;R.kids[P].push(id);if(cr<0||less(d,R.crest[id],cr))cr=R.crest[id]}
+      R.crest[P]=cr;cNode[root]=P;cOpen[root]=0;cellRaw[k]=P}
+    else{const id=cNode[closed[0]];cNode[root]=id;cOpen[root]=0;cellRaw[k]=id}}
+  const nRaw=R.crest.length,spD=new Float64Array(nRaw);
+  for(let id=0;id<nRaw;id++){if(R.spill[id]<0)throw new Error('internal: closure without spill point');spD[id]=d[R.spill[id]]}
+  // ---- raw closure sizes: subtree counts (children always have smaller ids than their parent)
+  const cnt=new Float64Array(nRaw),eq=new Float64Array(nRaw);
+  for(let c=0;c<n;c++){let id=cellRaw[c];if(id<0)continue;cnt[id]++;while(id>=0&&d[c]===spD[id]){eq[id]++;id=R.parent[id]}}
+  for(let id=0;id<nRaw;id++)if(R.parent[id]>=0)cnt[R.parent[id]]+=cnt[id];
+  const col=new Float64Array(nRaw),nClos=new Float64Array(nRaw),keep=new Uint8Array(nRaw);
+  for(let id=0;id<nRaw;id++){col[id]=spD[id]-d[R.crest[id]];nClos[id]=cnt[id]-eq[id];keep[id]=col[id]>0&&col[id]>=minCol&&nClos[id]>=minArea?1:0}
+  // ---- noise rule: closures below the thresholds are not traps; their nodes belong to the nearest kept closure above them.
+  // A kept closure left with a single kept sub-closure is the same structure: the sub-closure is removed and its own sub-closures move up.
+  const kAnc=new Int32Array(nRaw),rawTop=new Int32Array(nRaw);
+  const ancestors=()=>{for(let id=nRaw-1;id>=0;id--){const p=R.parent[id];kAnc[id]=keep[id]?id:(p>=0?kAnc[p]:-1)}};
+  for(let id=nRaw-1;id>=0;id--){const p=R.parent[id];rawTop[id]=p<0?id:rawTop[p]}
+  for(let it=0;it<10000;it++){ancestors();const kc=new Int32Array(nRaw),one=new Int32Array(nRaw).fill(-1);
+    for(let id=0;id<nRaw;id++)if(keep[id]&&R.parent[id]>=0){const p=kAnc[R.parent[id]];kc[p]++;one[p]=id}
+    let ch=0;for(let id=0;id<nRaw;id++)if(keep[id]&&kc[id]===1){keep[one[id]]=0;ch++}
+    if(!ch)break}
+  ancestors();
+  // ---- kept tree
+  const ids=[];for(let id=0;id<nRaw;id++)if(keep[id])ids.push(id);
+  const rid2n=new Map();const X=k=>g.x0+(k%nx)*dx,Y=k=>g.y0+Math.floor(k/nx)*dy;
+  const nodes=ids.map((id,a)=>{rid2n.set(id,a);const cr=R.crest[id],sp=R.spill[id];
+    return{raw:id,crestCell:cr,crestDepth:d[cr],crestX:X(cr),crestY:Y(cr),spillCell:sp,spillDepth:spD[id],spillX:X(sp),spillY:Y(sp),
+      rawType:R.type[id],column:col[id],parent:-1,kids:[],nCells:0,grv:0,grvT:0,drainCells:0,cells:[]}});
+  nodes.forEach(N=>{const p=R.parent[N.raw];if(p>=0){N.parent=rid2n.get(kAnc[p]);nodes[N.parent].kids.push(nodes.indexOf(N))}});
+  // naming: top-level structures 1, 2, 3 … by crest X then Y; sub-structures parent-1, parent-2 … with the same rule, recursively
+  const byCrest=(a,b)=>nodes[a].crestX-nodes[b].crestX||nodes[a].crestY-nodes[b].crestY;
+  const tops=nodes.map((N,a)=>a).filter(a=>nodes[a].parent<0).sort(byCrest),order=[];
+  const name=(a,nm,lev)=>{const N=nodes[a];N.name=nm;N.level=lev;order.push(a);N.kids.sort(byCrest);N.kids.forEach((c,i)=>name(c,nm+'-'+(i+1),lev+1))};
+  tops.forEach((a,i)=>name(a,String(i+1),0));
+  // ---- closure nodes of every kept closure (depth strictly shallower than its spill depth), GRV
+  const inner=new Int32Array(n).fill(-1),nodeOfRaw=id=>id>=0&&kAnc[id]>=0?rid2n.get(kAnc[id]):-1;
+  for(let c=0;c<n;c++){let a=nodeOfRaw(cellRaw[c]);let first=-1;
+    while(a>=0){const N=nodes[a];if(d[c]<N.spillDepth){N.nCells++;const h=N.spillDepth-d[c];N.grv+=h;N.grvT+=thick>0?Math.min(h,thick):h;N.cells.push(c);if(first<0)first=a}a=N.parent}
+    inner[c]=first}
+  // ---- drainage: every node migrates (D8 steepest ascent) to a sink; the sink is a culmination of a kept trap, of a closure below the thresholds
+  // (MINOR) or on the edge / next to a null area (OUT)
+  const own=new Int32Array(n).fill(-1),topOfCell=new Int32Array(n).fill(-1);
+  for(let c=0;c<n;c++){if(d[c]!==d[c])continue;const s=sink[c];
+    if(edge[s]||cellRaw[s]<0){own[c]=OUT;continue}
+    const a=nodeOfRaw(cellRaw[s]);own[c]=a>=0?a:MINOR;topOfCell[c]=rawTop[cellRaw[s]]}
+  let outCells=0,minorCells=0;
+  for(let c=0;c<n;c++){const o=own[c];if(o===OUT)outCells++;else if(o===MINOR)minorCells++;else if(o>=0)nodes[o].drainCells++}
+  for(let o=order.length-1;o>=0;o--){const N=nodes[order[o]];if(N.parent>=0)nodes[N.parent].drainCells+=N.drainCells}
+  // ---- fill-spill between top-level structures (raw), dropped ones pass their charge on
+  const tgt=new Map(),w=new Map();
+  for(let id=0;id<nRaw;id++){if(R.parent[id]>=0)continue;let t=OUT;
+    if(R.type[id]==='into'&&R.nbr[id]>=0){const s=sink[R.nbr[id]];if(!edge[s]&&cellRaw[s]>=0)t=rawTop[cellRaw[s]]}
+    tgt.set(id,t);w.set(id,0)}
+  for(let c=0;c<n;c++){const t=topOfCell[c];if(t>=0)w.set(t,w.get(t)+1)}
+  const rtops=[...tgt.keys()].sort((a,b)=>rank[R.spill[b]]-rank[R.spill[a]]),cum=new Map(rtops.map(t=>[t,w.get(t)]));
+  let cumOut=outCells;
+  for(const t of rtops){const to=tgt.get(t),v=cum.get(t);if(to===OUT)cumOut+=v;else cum.set(to,cum.get(to)+v)}
+  const resolve=t=>{let s=t,guard=0;while(s!==OUT&&!keep[s]&&guard++<1e6)s=tgt.get(s);return s===OUT?OUT:rid2n.get(s)};
+  for(const a of tops){const N=nodes[a];N.cumCells=cum.get(N.raw);const t=tgt.get(N.raw);N.spillInto=t===OUT?OUT:resolve(t);
+    // path of the spilled charge: spill point, steepest ascent to the next culmination, through closures below the thresholds
+    const path=[N.spillCell];let r=N.raw,guard=0;
+    while(guard++<1e5){if(R.type[r]!=='into'||R.nbr[r]<0)break;let c=R.nbr[r];while(c>=0){path.push(c);if(dir[c]<0)break;c=dir[c]}
+      const s=path[path.length-1];if(edge[s]||cellRaw[s]<0)break;const t2=rawTop[cellRaw[s]];if(keep[t2])break;r=t2;path.push(R.spill[r])}
+    N.chain=path}
+  nodes.forEach(N=>{N.feeders=[]});tops.forEach(a=>{const t=nodes[a].spillInto;if(t>=0)nodes[t].feeders.push(a)});
+  // spill description
+  const onBorder=k=>{const i=k%nx,j=(k-i)/nx;return i===0||j===0||i===nx-1||j===ny-1};
+  nodes.forEach((N,a)=>{N.area=N.nCells*cellA;N.grv*=cellA;N.grvT*=cellA;N.drainArea=N.drainCells*cellA;N.cumArea=N.parent<0?N.cumCells*cellA:null;
+    if(N.parent<0){const tg0=tgt.get(N.raw);if(N.rawType==='edge'){N.spillType=onBorder(N.spillCell)?'edge':'null';N.spillText=N.spillType==='edge'?'to the map edge':'to a null area'}
+      else{N.spillType='into';N.spillText=N.spillInto>=0?'into '+nodes[N.spillInto].name:tg0===OUT?'up the open flank, out of the map':'out of the map, through closures below the thresholds'}}
+    else{const sib=nodes[N.parent].kids.filter(b=>b!==a&&nodes[b].spillCell===N.spillCell).map(b=>nodes[b].name);
+      N.spillType='saddle';N.spillText=sib.length?'saddle with '+sib.join(', '):'saddle into '+nodes[N.parent].name}});
+  return{grid:g,opt:{minColumn:minCol,minArea,thickness:thick,fillSpill:!!opt.fillSpill},nodes,order,tops,dir,edge,acc,sink,own,inner,
+    stats:{nValid,nNull:n-nValid,minD,maxD,outCells,minorCells,cumOutCells:cumOut,nCulm:R.kids.filter((k,id)=>!k.length).length,nRaw,nKept:nodes.length,cellA,ms:Date.now()-t0}}}
+
+// ---------------------------------------------------------------- steepest-slope lines (migration pathways)
+// Traced on the continuous surface: depth gradient by central differences at the nodes, interpolated bilinearly, followed updip
+// (towards shallower depth) with a fixed step and a midpoint (2nd-order Runge-Kutta) step. Such a line is perpendicular to the depth contours.
+// A line stops where depth no longer decreases (a culmination), on the grid border, or next to a null node; its end node gives, through the
+// D8 drainage, the trap it ends in.
+function gradients(g){const {nx,ny,dx,dy}=g,d=g.z,n=nx*ny,gx=new Float64Array(n),gy=new Float64Array(n);
+  const at=(i,j)=>i<0||j<0||i>=nx||j>=ny?NaN:d[j*nx+i];
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const k=j*nx+i;if(d[k]!==d[k]){gx[k]=gy[k]=NaN;continue}
+    const l=at(i-1,j),r=at(i+1,j),b=at(i,j-1),t=at(i,j+1);
+    gx[k]=(l===l&&r===r)?(r-l)/(2*dx):(r===r?(r-d[k])/dx:(l===l?(d[k]-l)/dx:0));
+    gy[k]=(b===b&&t===t)?(t-b)/(2*dy):(t===t?(t-d[k])/dy:(b===b?(d[k]-b)/dy:0))}
+  return{gx,gy}}
+function bil(a,nx,ny,fi,fj){if(fi<0||fj<0||fi>nx-1||fj>ny-1)return NaN;let i=Math.floor(fi),j=Math.floor(fj);if(i>=nx-1)i=nx-2;if(j>=ny-1)j=ny-2;
+  const u=fi-i,v=fj-j,k=j*nx+i,a00=a[k],a10=a[k+1],a01=a[k+nx],a11=a[k+nx+1];
+  return a00*(1-u)*(1-v)+a10*u*(1-v)+a01*(1-u)*v+a11*u*v}   // NaN when a corner is null
+function traceLine(g,G,res,x,y,opt){opt=opt||{};const {nx,ny,dx,dy,x0,y0}=g,h=(opt.step||0.25)*Math.min(dx,dy),maxSteps=opt.maxSteps||Math.ceil(6*(nx+ny)/(opt.step||0.25));
+  const fI=x=>(x-x0)/dx,fJ=y=>(y-y0)/dy;
+  const vel=(x,y)=>{const a=bil(G.gx,nx,ny,fI(x),fJ(y)),b=bil(G.gy,nx,ny,fI(x),fJ(y));if(a!==a||b!==b)return null;const m=Math.hypot(a,b);return m>0?[-a/m,-b/m]:[0,0]};
+  const depth=(x,y)=>bil(g.z,nx,ny,fI(x),fJ(y));
+  const pts=[[x,y]];let z=depth(x,y),stop='top';if(z!==z)return null;
+  for(let s=0;s<maxSteps;s++){const v1=vel(x,y);if(!v1){stop='null';break}if(!v1[0]&&!v1[1])break;
+    const xm=x+h/2*v1[0],ym=y+h/2*v1[1],v2=vel(xm,ym);if(!v2){stop=depth(xm,ym)===depth(xm,ym)?'null':'edge';break}
+    const xn=x+h*v2[0],yn=y+h*v2[1],zn=depth(xn,yn);
+    if(zn!==zn){stop=(fI(xn)<0||fJ(yn)<0||fI(xn)>nx-1||fJ(yn)>ny-1)?'edge':'null';break}
+    if(zn>=z-1e-12*Math.max(1,Math.abs(z)))break;
+    x=xn;y=yn;z=zn;pts.push([x,y])}
+  // end node -> sink -> trap; on a culmination the line is closed on the sink node
+  let i=Math.round(fI(x)),j=Math.round(fJ(y));i=Math.max(0,Math.min(nx-1,i));j=Math.max(0,Math.min(ny-1,j));let c=j*nx+i;
+  if(g.z[c]!==g.z[c]){let best=-1,bd=Infinity;for(const [u,v] of [[0,0],...NB]){const a=i+u,b=j+v;if(a<0||b<0||a>=nx||b>=ny)continue;const q=b*nx+a;if(g.z[q]!==g.z[q])continue;const dd=Math.hypot(a-fI(x),b-fJ(y));if(dd<bd){bd=dd;best=q}}c=best}
+  if(c<0)return{pts,end:OUT,stop};
+  const s=res.sink[c],end=res.own[c];
+  if(stop==='top'){const sx=x0+(s%nx)*dx,sy=y0+Math.floor(s/nx)*dy;if(Math.hypot((sx-x)/dx,(sy-y)/dy)<=1.5)pts.push([sx,sy])}
+  return{pts,end:stop==='top'?end:OUT,stop,sink:s}}
+function traceLines(g,res,opt){opt=opt||{};const sp=Math.max(1,+opt.spacing||Math.max(2,Math.round(Math.max(g.nx,g.ny)/22))),G=gradients(g),out=[];
+  const o=Math.floor(sp/2);
+  for(let j=o;j<g.ny;j+=sp)for(let i=o;i<g.nx;i+=sp){const k=j*g.nx+i;if(g.z[k]!==g.z[k]||res.dir[k]===-1)continue;
+    const L=traceLine(g,G,res,g.x0+i*g.dx,g.y0+j*g.dy,opt);if(L&&L.pts.length>1)out.push(L)}
+  return out}
+
+// ---------------------------------------------------------------- outlines of a set of nodes as polygons
+// Each node stands for the cell dx × dy centred on it (node-centred convention): the outline follows the cell sides, so the polygon area is
+// exactly (number of nodes) × dx × dy. Boundary sides are oriented with the inside on the left (outer rings counter-clockwise, holes clockwise,
+// as RFC 7946 asks); at a vertex where two cells touch only by a corner the walk turns left, which keeps them as separate rings.
+function cellsToPolygons(cells,g){const {nx,ny,dx,dy,x0,y0}=g;if(!cells.length)return[];
+  let i0=nx,i1=-1,j0=ny,j1=-1;for(const c of cells){const i=c%nx,j=(c-i)/nx;if(i<i0)i0=i;if(i>i1)i1=i;if(j<j0)j0=j;if(j>j1)j1=j}
+  const W=i1-i0+1,H=j1-j0+1,m=new Uint8Array(W*H);for(const c of cells){const i=c%nx,j=(c-i)/nx;m[(j-j0)*W+i-i0]=1}
+  const inm=(i,j)=>i>=0&&j>=0&&i<W&&j<H&&m[j*W+i]===1,VW=W+1,vk=(x,y)=>y*VW+x;
+  const ex=[],ey=[],ux=[],uy=[],out=new Map();
+  const add=(x,y,u,v)=>{const e=ex.length;ex.push(x);ey.push(y);ux.push(u);uy.push(v);const k=vk(x,y),l=out.get(k);if(l)l.push(e);else out.set(k,[e])};
+  for(let j=0;j<H;j++)for(let i=0;i<W;i++){if(!m[j*W+i])continue;
+    if(!inm(i,j-1))add(i,j,1,0);if(!inm(i+1,j))add(i+1,j,0,1);if(!inm(i,j+1))add(i+1,j+1,-1,0);if(!inm(i-1,j))add(i,j+1,0,-1)}
+  const used=new Uint8Array(ex.length),rings=[];
+  for(let e0=0;e0<ex.length;e0++){if(used[e0])continue;const r=[];let e=e0;
+    while(!used[e]){used[e]=1;r.push([ex[e],ey[e]]);const x=ex[e]+ux[e],y=ey[e]+uy[e],l=out.get(vk(x,y)).filter(f=>!used[f]);if(!l.length)break;
+      if(l.length===1)e=l[0];else{const p=e,L=[-uy[p],ux[p]];e=l.find(f=>ux[f]===L[0]&&uy[f]===L[1]);if(e==null)e=l.find(f=>ux[f]===ux[p]&&uy[f]===uy[p]);if(e==null)e=l[0]}}
+    // drop collinear vertices
+    const q=[];for(let a=0;a<r.length;a++){const p=r[(a+r.length-1)%r.length],c=r[a],nn=r[(a+1)%r.length];if((c[0]-p[0])*(nn[1]-c[1])-(c[1]-p[1])*(nn[0]-c[0])!==0)q.push(c)}
+    rings.push(q)}
+  const sarea=r=>{let s=0;for(let a=0,b=r.length-1;a<r.length;b=a++)s+=(r[b][0]*r[a][1]-r[a][0]*r[b][1]);return s/2};
+  const inRing=(x,y,r)=>{let c=false;for(let a=0,b=r.length-1;a<r.length;b=a++){const A=r[a],B=r[b];if((A[1]>y)!==(B[1]>y)&&x<(B[0]-A[0])*(y-A[1])/(B[1]-A[1])+A[0])c=!c}return c};
+  const outers=[],holes=[];for(const r of rings){const s=sarea(r);if(s>0)outers.push({r,s,holes:[]});else holes.push(r)}
+  for(const h of holes){const a=h[0],b=h[1]||h[0],u=Math.sign(b[0]-a[0]),v=Math.sign(b[1]-a[1]);const px=(a[0]+b[0])/2+v*0.5,py=(a[1]+b[1])/2-u*0.5;
+    let best=null;for(const o of outers)if(inRing(px,py,o.r)&&(!best||o.s<best.s))best=o;if(best)best.holes.push(h)}
+  const X=x=>x0+(i0+x-0.5)*dx,Y=y=>y0+(j0+y-0.5)*dy,T=r=>r.map(([x,y])=>[X(x),Y(y)]);
+  return outers.map(o=>({outer:T(o.r),holes:o.holes.map(T),area:(o.s+o.holes.reduce((s,h)=>s+sarea(h),0))*dx*dy}))}
+const close=r=>r.length?[...r,r[0]]:r;
+const geomOf=polys=>polys.length===1?{type:'Polygon',coordinates:[close(polys[0].outer),...polys[0].holes.map(close)]}:{type:'MultiPolygon',coordinates:polys.map(p=>[close(p.outer),...p.holes.map(close)])};
+
+// ---------------------------------------------------------------- classes, exports
+function classes(res){const C=[];res.order.forEach((a,i)=>C.push({code:i+1,node:a,name:res.nodes[a].name}));
+  C.push({code:0,node:OUT,name:'drains out of the map'});if(res.stats.minorCells)C.push({code:-1,node:MINOR,name:'closures below the thresholds'});return C}
+function classGrid(res){const g=res.grid,C=classes(res),m=new Map(C.map(c=>[c.node,c.code])),z=new Float64Array(g.nx*g.ny);
+  for(let k=0;k<z.length;k++){const o=res.own[k];z[k]=o===-1?NaN:m.get(o)}
+  return{nx:g.nx,ny:g.ny,x0:g.x0,y0:g.y0,dx:g.dx,dy:g.dy,z,name:'drainage_classes'}}
+const r6=v=>v==null||v!==v?'':String(+(+v).toPrecision(10));
+const csvCell=s=>{s=String(s);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+function legendCsv(res){const C=classes(res),a=res.stats.cellA,cnt=new Map();for(const o of res.own)cnt.set(o,(cnt.get(o)||0)+1);
+  return['code,name,top_structure,nodes,area'].concat(C.map(c=>[c.code,csvCell(c.name),c.node>=0?res.nodes[c.node].name.split('-')[0]:'',cnt.get(c.node)||0,r6((cnt.get(c.node)||0)*a)].join(','))).join('\n')+'\n'}
+function tableCsv(res){const fs=res.opt.fillSpill,th=res.opt.thickness>0;
+  const H=['name','level','parent','crest_depth','crest_x','crest_y','spill_depth','spill_x','spill_y','spill_type','spill_to','column','closure_nodes','closure_area','grv'];
+  if(th)H.push('grv_thickness_'+r6(res.opt.thickness));H.push('drainage_nodes','drainage_area');if(fs)H.push('cumulative_drainage_area','fed_by');
+  const L=[H.join(',')];
+  for(const a of res.order){const N=res.nodes[a],row=[N.name,N.level,N.parent>=0?res.nodes[N.parent].name:'',r6(N.crestDepth),r6(N.crestX),r6(N.crestY),r6(N.spillDepth),r6(N.spillX),r6(N.spillY),N.spillType,csvCell(N.spillText),r6(N.column),N.nCells,r6(N.area),r6(N.grv)];
+    if(th)row.push(r6(N.grvT));row.push(N.drainCells,r6(N.drainArea));if(fs)row.push(N.cumArea==null?'':r6(N.cumArea),csvCell(N.feeders?N.feeders.map(b=>res.nodes[b].name).join(' '):''));L.push(row.join(','))}
+  return L.join('\n')+'\n'}
+function closuresGeoJSON(res){const g=res.grid;
+  return{type:'FeatureCollection',name:'closures',features:res.order.map(a=>{const N=res.nodes[a];return{type:'Feature',
+    properties:{name:N.name,level:N.level,parent:N.parent>=0?res.nodes[N.parent].name:null,crest_depth:N.crestDepth,crest_x:N.crestX,crest_y:N.crestY,spill_depth:N.spillDepth,spill_x:N.spillX,spill_y:N.spillY,spill:N.spillText,column:N.column,area:N.area,grv:N.grv},
+    geometry:geomOf(cellsToPolygons(N.cells,g))}})}}
+function drainageGeoJSON(res){const g=res.grid,C=classes(res),by=new Map(C.map(c=>[c.node,[]]));
+  for(let k=0;k<res.own.length;k++){const o=res.own[k];if(o!==-1)by.get(o).push(k)}
+  return{type:'FeatureCollection',name:'drainage_areas',features:C.filter(c=>by.get(c.node).length).map(c=>{const cells=by.get(c.node),N=c.node>=0?res.nodes[c.node]:null;return{type:'Feature',
+    properties:{code:c.code,trap:N?N.name:null,top_structure:N?N.name.split('-')[0]:null,class:c.name,nodes:cells.length,area:cells.length*res.stats.cellA},geometry:geomOf(cellsToPolygons(cells,g))}})}}
+function endName(res,e){return e===OUT?'out of the map':e===MINOR?'closure below the thresholds':res.nodes[e].name}
+function linesGeoJSON(res,lines,paths){const F=lines.map(L=>({type:'Feature',properties:{kind:'steepest-slope line',ends_in:endName(res,L.end)},geometry:{type:'LineString',coordinates:L.pts}}));
+  for(const p of paths||[])F.push({type:'Feature',properties:{kind:p.kind,from:p.from,ends_in:p.to},geometry:{type:'LineString',coordinates:p.pts}});
+  return{type:'FeatureCollection',name:'migration_lines',features:F}}
+function cellXY(g,c){return[g.x0+(c%g.nx)*g.dx,g.y0+Math.floor(c/g.nx)*g.dy]}
+// fill-spill chain of every top-level structure as a line: spill point -> next trap (or out of the map)
+function spillPaths(res){return res.tops.map(a=>{const N=res.nodes[a];return{kind:'fill-spill',from:N.name,to:N.spillInto>=0?res.nodes[N.spillInto].name:'out of the map',pts:N.chain.map(c=>cellXY(res.grid,c))}})}
+
+// ---------------------------------------------------------------- synthetic example
+// Synthetic top-reservoir depth map (all values invented, no real data): gentle regional dip to the east and south (the west edge is the shallowest: an open flank),
+// a NE-SW anticline with two culminations, a four-way dome, a fault-dependent footwall closure against a normal fault, a small closure, a sub-threshold bump, a null area
+// GRV curve of a trap: area and gross rock volume of the nodes shallower than a contact, for contacts from the crest down to the spill point
+// (sub-structures included: below the saddle of a structure the curve adds up its culminations). Contacts: the crest, the multiples of `step`
+// (default: a round step of about column / 20) strictly between crest and spill, and the spill depth (where it equals the table GRV).
+function niceStp(v){const p=10**Math.floor(Math.log10(v)),m=v/p;return(m<1.5?1:m<3.5?2:m<7.5?5:10)*p}
+function grvCurve(res,a,opt){opt=opt||{};const N=res.nodes[a],z=res.grid.z,cA=res.stats.cellA,th=res.opt.thickness>0?res.opt.thickness:0;
+  const dd=Float64Array.from(N.cells,c=>z[c]).sort(),n=dd.length,S=new Float64Array(n+1);for(let i=0;i<n;i++)S[i+1]=S[i]+dd[i];
+  const cnt=v=>{let lo=0,hi=n;while(lo<hi){const m=(lo+hi)>>1;if(dd[m]<v)lo=m+1;else hi=m}return lo};
+  const c0=N.crestDepth,c1=N.spillDepth,col=c1-c0,lv=[c0];
+  if(Array.isArray(opt.levels))lv.length=0,lv.push(...opt.levels);   // explicit contacts (tests, scripts)
+  else if(col>0){let st=+opt.step;if(!(st>0))st=niceStp(col/20);if(opt.n>0){const m=Math.max(1,Math.round(opt.n));for(let i=1;i<m;i++)lv.push(c0+col*i/m)}
+    else for(let k=Math.floor(c0/st)+1;k*st<c1-1e-9*col;k++)if(k*st>c0+1e-9*col)lv.push(k*st);
+    lv.push(c1)}
+  return lv.map(c=>{const k=cnt(c),gv=(k*c-S[k])*cA;let gt=gv;
+    if(th>0){const k2=cnt(c-th);gt=(k2*th+(k-k2)*c-(S[k]-S[k2]))*cA}
+    return{depth:c,column:c-c0,nodes:k,area:k*cA,grv:gv,grvT:gt}})}
+function curveCsv(res,list,opt){const th=res.opt.thickness>0,H=['trap','contact_depth','column','area','grv'];if(th)H.push('grv_thickness_'+r6(res.opt.thickness));
+  const L=[H.join(',')];for(const a of list){const N=res.nodes[a];for(const q of grvCurve(res,a,opt)){const row=[csvCell(N.name),r6(q.depth),r6(q.column),r6(q.area),r6(q.grv)];if(th)row.push(r6(q.grvT));L.push(row.join(','))}}
+  return L.join('\n')+'\n'}
+function example(){const nx=161,ny=121,dx=50,dy=50,x0=400000,y0=6200000,z=new Float64Array(nx*ny);
+  // Synthetic top of a sandstone reservoir (depth, m, positive down), 8 km × 6 km. Regional dip 0.8° to the east, 0.34° to the south.
+  const R=(x,y)=>2000+0.014*x+0.006*y;
+  const g2=(x,y,cx,cy,A,sa,sb,th)=>{const c=Math.cos(th),s=Math.sin(th),u=(x-cx)*c+(y-cy)*s,v=-(x-cx)*s+(y-cy)*c;return A*Math.exp(-(u*u/(2*sa*sa)+v*v/(2*sb*sb)))};
+  const th35=35*Math.PI/180;
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const x=i*dx,y=j*dy;let v=R(x,y);
+    // 1. NE-SW four-way anticline with two culminations
+    v-=g2(x,y,3000,3400,85,1600,650,th35)+g2(x,y,2300,2800,35,450,450,0)+g2(x,y,3750,4050,28,420,420,0);
+    // 2. simple four-way dome
+    v-=g2(x,y,6500,4700,60,650,650,0);
+    // 3. fault block: normal fault, west side down, throw tapering to the tips; footwall rollover
+    const fx=5000+0.12*(y-2800),T=75*Math.max(0,Math.cos((y-2700)/1700*Math.PI/2))**0.8*(Math.abs(y-2700)<1700?1:0);
+    v+=T*0.5*(1-Math.tanh((x-fx)/45));
+    v-=g2(x,y,5350,2700,45,1000,550,0);
+    // 4. low-relief closure, and a sub-threshold bump (< 10 m column)
+    v-=g2(x,y,1500,1200,38,450,450,0)+g2(x,y,7200,1300,6,300,300,0);
+    v+=4*Math.sin(x/900)*Math.cos(y/1100);
+    if(((x-7350)/420)**2+((y-5500)/260)**2<1)v=NaN;
+    z[j*nx+i]=v}
+  return{nx,ny,x0,y0,dx,dy,z,name:'synthetic example'}}
+
+
+// ---------------------------------------------------------------- probabilistic GRV of one trap
+// Monte Carlo on the contact (column above the crest, tilt), the true stratigraphic thickness (TST) and the net-to-gross. Independent draws, no correlation.
+// Per trial and node k of the closure: contact C_k = min(crest + H + G (xr sin az + yr cos az), spill), with H the column at the crest, G the contact gradient (m/m, dimensionless),
+// az the azimuth (degrees clockwise from north) towards which the contact deepens, (xr, yr) the offset of the node from the crest; the cap at the spill depth keeps the fill within the closure.
+// Vertical thickness Tv_k = TST / cos(dip_k), tan(dip_k) = |grad z|_k (x, y and depth in the same unit). Rock volume = sum of max(0, min(C_k - z_k, Tv_k)) dx dy; net = gross x NTG.
+const Z90=1.2815515655446004;
+function rng32(seed){let s=(seed>>>0)||1;return()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296}}
+// spec {kind:'fixed'|'tri'|'unif'|'logn', a, b, c}: fixed a; triangular min a, mode b, max c; uniform min a, max b; lognormal P90 (low) a, P10 (high) b
+function specError(s,label){if(!s||!s.kind)return label+': no distribution';const a=+s.a,b=+s.b,c=+s.c;
+  if(s.kind==='fixed')return isFinite(a)?null:label+': a value is needed';
+  if(s.kind==='tri')return[a,b,c].every(isFinite)?(a<=b&&b<=c&&a<c?null:label+': min ≤ mode ≤ max and min < max are needed'):label+': min, mode and max are needed';
+  if(s.kind==='unif')return[a,b].every(isFinite)?(a<b?null:label+': min < max is needed'):label+': min and max are needed';
+  if(s.kind==='logn')return[a,b].every(isFinite)?(a>0&&b>a?null:label+': 0 < P90 < P10 is needed (P90 is the low value)'):label+': P90 and P10 are needed';
+  return label+': unknown distribution '+s.kind}
+function sampler(s,u,gz){const a=+s.a,b=+s.b,c=+s.c;
+  if(s.kind==='fixed')return()=>a;
+  if(s.kind==='unif')return()=>a+(b-a)*u();
+  if(s.kind==='tri'){const F=(b-a)/(c-a);return()=>{const v=u();return v<F?a+Math.sqrt(v*(c-a)*(b-a)):c-Math.sqrt((1-v)*(c-a)*(c-b))}}
+  const mu=(Math.log(a)+Math.log(b))/2,sg=(Math.log(b)-Math.log(a))/(2*Z90);return()=>Math.exp(mu+sg*gz())}
+function quantile(sorted,p){const n=sorted.length;if(!n)return NaN;const h=(n-1)*p,i=Math.floor(h),f=h-i;return i+1<n?sorted[i]*(1-f)+sorted[i+1]*f:sorted[n-1]}
+// summary of a sample, exceedance convention: P90 is the 10 % quantile (low case, exceeded in 90 % of the trials)
+function summary(v){const s=Float64Array.from(v).sort(),n=s.length;let m=0;for(const x of s)m+=x;m/=n;let ls=0,ls2=0,nl=0;for(const x of s)if(x>0){const l=Math.log(x);ls+=l;ls2+=l*l;nl++}
+  const mu=nl?ls/nl:NaN,sg=nl>1?Math.sqrt(Math.max(0,ls2/nl-mu*mu)):NaN;
+  return{n,mean:m,min:s[0],max:s[n-1],p90:quantile(s,.1),p50:quantile(s,.5),p10:quantile(s,.9),sorted:s,lnMu:mu,lnSigma:sg,fitP90:Math.exp(mu-Z90*sg),fitP10:Math.exp(mu+Z90*sg)}}
+function grvMonteCarlo(res,a,opt){opt=opt||{};const N=res.nodes[a];if(!N)throw new Error('no such trap');
+  const g=res.grid,{nx,dx,dy,x0,y0}=g,z=g.z,cA=res.stats.cellA,n=Math.max(10,Math.min(200000,Math.round(+opt.n||5000))),crest=N.crestDepth,spill=N.spillDepth,col=spill-crest;
+  const sp={column:opt.column||{kind:'fixed',a:col},tilt:opt.tilt||{kind:'fixed',a:0},azimuth:opt.azimuth||{kind:'fixed',a:0},tst:opt.tst||null,ntg:opt.ntg||{kind:'fixed',a:1}};
+  const E=[['column',sp.column,'Column'],['tilt',sp.tilt,'Contact gradient'],['azimuth',sp.azimuth,'Azimuth'],['ntg',sp.ntg,'Net-to-gross']];if(sp.tst)E.push(['tst',sp.tst,'Thickness']);
+  for(const[,s,l]of E){const e=specError(s,l);if(e)throw new Error(e)}
+  const m=N.cells.length,zc=new Float64Array(m),xr=new Float64Array(m),yr=new Float64Array(m),ic=new Float64Array(m);let G=null;if(sp.tst)G=gradients(g);
+  for(let q=0;q<m;q++){const c=N.cells[q];zc[q]=z[c];xr[q]=x0+(c%nx)*dx-N.crestX;yr[q]=y0+Math.floor(c/nx)*dy-N.crestY;
+    if(G){const t=Math.hypot(G.gx[c],G.gy[c]);ic[q]=Math.sqrt(1+t*t)}}   // 1 / cos(dip) = sqrt(1 + tan²(dip))
+  const u=rng32(+opt.seed||1),gz=()=>{let a1=u();while(a1<1e-12)a1=u();return Math.sqrt(-2*Math.log(a1))*Math.cos(2*Math.PI*u())};   // Box-Muller
+  const sC=sampler(sp.column,u,gz),sG=sampler(sp.tilt,u,gz),sA=sampler(sp.azimuth,u,gz),sT=sp.tst?sampler(sp.tst,u,gz):null,sN=sampler(sp.ntg,u,gz);
+  const gross=new Float64Array(n),net=new Float64Array(n);let atSpill=0,nClip=0;
+  for(let t=0;t<n;t++){let H=sC(),Gr=Math.max(0,sG()),az=sA()*Math.PI/180,T=sT?sT():Infinity,ntg=sN();
+    if(!(H>0))H=0;if(crest+H>=spill)atSpill++;if(ntg<0||ntg>1){ntg=Math.min(1,Math.max(0,ntg));nClip++}
+    const c0=crest+H,sx=Gr*Math.sin(az),sy=Gr*Math.cos(az);let v=0;
+    for(let q=0;q<m;q++){let C=c0+sx*xr[q]+sy*yr[q];if(C>spill)C=spill;let d=C-zc[q];if(d<=0)continue;if(sT){const tv=T*ic[q];if(d>tv)d=tv}v+=d}
+    gross[t]=v*cA;net[t]=v*cA*ntg}
+  return{trap:N.name,n,crest,spill,column:col,specs:sp,atSpillShare:atSpill/n,ntgClipped:nClip,gross:summary(gross),net:summary(net),grossTrials:gross,netTrials:net}}
+function mcCsv(R,nq){nq=nq||21;const L=['probability_of_exceedance,gross_rock_volume,net_rock_volume'];
+  for(let i=0;i<nq;i++){const ex=1-i/(nq-1),p=1-ex;L.push([ex,quantile(R.gross.sorted,p),quantile(R.net.sorted,p)].map(r6).join(','))}return L.join('\n')+'\n'}
+W.DRAINAGE={isTimeUnit,unitLabels,NULL_LIKE,parseZmap,readZmap,writeZmap,parseNullList,edgeMask,d8,accumulate,sinks,analyse,gradients,traceLine,traceLines,cellsToPolygons,
+  classes,classGrid,legendCsv,tableCsv,grvCurve,curveCsv,grvMonteCarlo,mcCsv,specError,closuresGeoJSON,drainageGeoJSON,linesGeoJSON,spillPaths,cellXY,endName,example,OUT,MINOR};
+})(window);
+</script>
+<script>
+(function(){
+'use strict';
+const D=window.DRAINAGE,$=id=>document.getElementById(id);
+const PAL=['#2a78d6','#eb6834','#1baf7a','#eda100','#e87ba4','#008300','#6250d6','#e34948'];   // categorical palette of the colour brief, fixed order
+const C_OUT='#dcd8cc',C_MINOR='#efece4',INK='#232220',MUT='#5c5a52';
+function oklch(L,C,h){const f=c=>{const a=c*Math.cos(h*Math.PI/180),b=c*Math.sin(h*Math.PI/180),l=(L+.3963377774*a+.2158037573*b)**3,m=(L-.1055613458*a-.0638541728*b)**3,q=(L-.0894841775*a-1.291485548*b)**3;
+  return[4.0767416621*l-3.3077115913*m+.2309699292*q,-1.2684380046*l+2.6097574011*m-.3413193965*q,-.0041960863*l-.7034186147*m+1.707614701*q]};
+  let c=C,v=f(c);for(let i=0;i<40&&!v.every(x=>x>=-1e-4&&x<=1+1e-4);i++){c*=.95;v=f(c)}
+  return'#'+v.map(x=>{x=Math.min(1,Math.max(0,x));x=x<=.0031308?12.92*x:1.055*x**(1/2.4)-.055;return Math.round(x*255).toString(16).padStart(2,'0')}).join('')}
+// depth: one blue hue, light = shallow, dark = deep (L 0.77 to 0.25, colour brief)
+const RAMP=Array.from({length:256},(_,i)=>oklch(.77-.52*i/255,.11,250)),RAMPRGB=RAMP.map(h=>[1,3,5].map(o=>parseInt(h.slice(o,o+2),16)));
+const hexRgb=h=>[1,3,5].map(o=>parseInt(h.slice(o,o+2),16));
+const S={grid:null,res:null,lines:[],sel:-1,sort:{k:'name',dir:1},layers:{},cache:{}};window.RGM_STATE=S;  // read by the shared start screen (has())
+const unit=()=>($('sUnit').value.trim()||'m');
+const num=(id,def)=>{const t=$(id).value.trim().replace(',','.');if(!t)return def;const v=+t;return isFinite(v)?v:def};
+const fmt=(v,d)=>v==null||v!==v?'–':(+v).toLocaleString('en-US',{maximumFractionDigits:d==null?1:d,minimumFractionDigits:0});
+const UL=()=>D.unitLabels(unit(),$('sUnitXY').value),isTime=u=>D.isTimeUnit(u);
+const fArea=a=>fmt(a/1e6,3),fVol=v=>fmt(v/1e6,2);
+const aLab=()=>UL().area,vLab=()=>UL().vol;
+function msg(id,t,err){const e=$(id);e.textContent=t||'';e.classList.toggle('err',!!err)}
+$('sNull').value=D.NULL_LIKE.map(v=>String(v).replace('e+','e')).join(' ');
+document.querySelectorAll('#layers input').forEach(c=>{S.layers[c.dataset.l]=c.checked;c.onchange=()=>{S.layers[c.dataset.l]=c.checked;draw()}});
+document.querySelectorAll('.panel h2').forEach(h=>h.addEventListener('click',e=>{if(e.target.closest('.tt'))return;h.parentElement.classList.toggle('collapsed')}));
+
+// ---------------------------------------------------------------- loading
+function clearAll(err){S.grid=null;S.res=null;S.lines=[];S.sel=-1;S.cache={};curveGeom=null;$('res').hidden=true;$('empty').hidden=false;$('tiles').innerHTML='';$('sumNote').textContent='';
+  const b=$('err');if(err){b.textContent=err;b.hidden=false}else b.hidden=true}
+function setGrid(g,label){S.grid=g;S.sel=-1;$('err').hidden=true;run();msg('mGrid',label)}
+function loadText(text,name){
+  if(/\.json$/i.test(name)||/^\s*\{/.test(text)){try{openSession(JSON.parse(text),name)}catch(e){clearAll('Session file '+name+': '+e.message);msg('mGrid','Load failed',true)}return}
+  const nl=D.parseNullList($('sNull').value);
+  try{const g=D.readZmap(text,name,nl.list);const L=g.load,parts=[];
+    let nv=0;for(const v of g.z)if(v===v)nv++;
+    if(!nv)throw new Error('Every node is null: the grid is empty.');
+    if(L.nHdr)parts.push(L.nHdr+' node'+(L.nHdr>1?'s':'')+' equal to the header null ('+L.nullText+')');
+    for(const [s,c] of Object.entries(L.sent))parts.push(c+' node'+(c>1?'s':'')+' equal to the null value '+s);
+    setGrid(g,name+': '+g.ny+' rows × '+g.nx+' columns, spacing '+fmt(g.dx,3)+' × '+fmt(g.dy,3)+'. '+(parts.length?'No data: '+parts.join('; ')+'.':'No null node.')+(nl.bad.length?' Ignored in the null list: '+nl.bad.join(' ')+'.':''))}
+  catch(e){clearAll(name+': '+e.message);msg('mGrid','Load failed: '+e.message,true)}}
+function readFile(f){if(!f)return;const r=new FileReader();r.onload=()=>loadText(String(r.result),f.name);r.onerror=()=>{clearAll('Cannot read '+f.name);msg('mGrid','Load failed',true)};r.readAsText(f)}
+$('bLoad').onclick=$('bOpen').onclick=()=>$('fGrid').click();
+$('fGrid').onchange=e=>{readFile(e.target.files[0]);e.target.value=''};
+$('bEx').onclick=()=>{const g=D.example();setGrid(g,'Synthetic top reservoir: '+g.ny+' rows × '+g.nx+' columns, spacing 50 m; depths in m (positive down), regional rise to the west (open flank). Traps: NE-SW anticline with two culminations; four-way dome (spills into the anticline); fault-dependent closure against a normal fault (throw up to 75 m, west side down); small closure in the south-west; null area in the north-east.')};
+let dragN=0;
+addEventListener('dragenter',e=>{e.preventDefault();dragN++;$('drop').hidden=false});
+addEventListener('dragleave',e=>{if(--dragN<=0){dragN=0;$('drop').hidden=true}});
+addEventListener('dragover',e=>e.preventDefault());
+addEventListener('drop',e=>{e.preventDefault();dragN=0;$('drop').hidden=true;const f=e.dataTransfer&&e.dataTransfer.files[0];if(f)readFile(f)});
+
+// ---------------------------------------------------------------- analysis
+let tmr=0;const later=f=>{clearTimeout(tmr);tmr=setTimeout(f,120)};
+['sMinC','sMinA','sThick'].forEach(id=>$(id).addEventListener('input',()=>later(run)));
+$('sFill').onchange=run;
+['sSp'].forEach(id=>$(id).addEventListener('input',()=>later(()=>{traceAll();draw()})));
+['sCi','sAcc'].forEach(id=>$(id).addEventListener('input',()=>later(()=>{S.cache.cont=null;draw()})));
+$('sBase').onchange=()=>draw();['sUnit','sUnitXY'].forEach(id=>$(id).addEventListener('input',()=>later(()=>{renderTable();renderTiles();draw()})));
+function run(){if(!S.grid)return;const t0=performance.now();
+  try{S.res=D.analyse(S.grid,{minColumn:num('sMinC',0),minArea:num('sMinA',1),thickness:num('sThick',0),fillSpill:$('sFill').checked})}
+  catch(e){clearAll(e.message);return}
+  S.cache={};if(S.sel>=S.res.nodes.length)S.sel=-1;
+  traceAll();colourClasses();
+  $('empty').hidden=true;$('res').hidden=false;$('err').hidden=true;
+  renderTiles();renderTable();draw();renderCurve();renderMC();
+  $('mapInfo').textContent='computed in '+Math.round(performance.now()-t0)+' ms'}
+function traceAll(){if(!S.res)return;const sp=num('sSp',0);S.lines=D.traceLines(S.grid,S.res,{spacing:sp>0?Math.round(sp):0})}
+// drainage colours: greedy colouring so that two areas that touch never share a colour (colour = entity, stable for a given result)
+function colourClasses(){const r=S.res,g=S.grid,nx=g.nx,own=r.own,adj=new Map();
+  const link=(a,b)=>{if(a<0||b<0||a===b)return;(adj.get(a)||adj.set(a,new Set()).get(a)).add(b);(adj.get(b)||adj.set(b,new Set()).get(b)).add(a)};
+  for(let k=0;k<own.length;k++){const i=k%nx;if(i<nx-1)link(own[k],own[k+1]);if(k+nx<own.length)link(own[k],own[k+nx])}
+  const col=new Map();for(const a of r.order){const used=new Set([...(adj.get(a)||[])].map(b=>col.get(b)).filter(x=>x!=null));let c=0;while(c<8&&used.has(c))c++;col.set(a,c<8?c:r.order.indexOf(a)%8)}
+  S.col=col;S.ownSet=new Set(own)}
+const clsColour=o=>o===D.OUT?C_OUT:o===D.MINOR?C_MINOR:PAL[S.col.get(o)||0];
+
+// ---------------------------------------------------------------- tiles, table
+function renderTiles(){const r=S.res,st=r.stats,A=st.cellA,tops=r.tops.length,sub=r.nodes.length-tops;
+  const T=[['Structures',tops,sub?sub+' sub-structure'+(sub>1?'s':''):'no sub-structure'],['Culminations',r.nodes.filter(N=>!N.kids.length).length,'traps without sub-structure'],
+    ['Drains out of the map',fmt(100*st.outCells/st.nValid,1)+' %',fmt(st.outCells*A/1e6,2)+' '+aLab()],[isTime(unit())?'Time range':'Depth range',fmt(st.minD,0)+' – '+fmt(st.maxD,0),unit()+', positive down']];
+  if(r.opt.fillSpill){const big=r.tops.slice().sort((a,b)=>r.nodes[b].cumCells-r.nodes[a].cumCells)[0];if(big!=null)T.push(['Largest cumulative drainage',r.nodes[big].name,fmt(r.nodes[big].cumArea/1e6,2)+' '+aLab()])}
+  $('tiles').innerHTML=T.map((t,i)=>`<div class="tile${i?'':' key'}"><small>${t[0]}</small><b>${t[1]}</b><small>${t[2]}</small></div>`).join('');
+  const n=[];if(isTime(unit()))n.push('Time horizon ('+unit()+'): culminations are the shallowest (smallest) times, and the column is a time difference. GRV is area × time, not a volume; convert to depth first for volumes and thickness.');
+  if(st.minD<0)n.push('Part of the horizon is above sea level (depths down to '+fmt(st.minD,1)+' '+unit()+'): these are still depths, used as they are.');
+  if(st.minorCells)n.push(fmt(100*st.minorCells/st.nValid,1)+' % of the map drains to closures below the thresholds.');
+  n.push(st.nValid+' valid nodes, '+st.nNull+' null; '+st.nRaw+' closures in the raw tree, '+st.nKept+' kept with the thresholds.');
+  $('sumNote').textContent=n.join(' ')}
+const COLS=()=>{const r=S.res,u=unit(),C=[['name','Trap',N=>N.name,'l'],['crestDepth','Crest '+u,N=>fmt(N.crestDepth,1)],['crestX','Crest X',N=>fmt(N.crestX,1)],['crestY','Crest Y',N=>fmt(N.crestY,1)],
+  ['spillDepth','Spill '+u,N=>fmt(N.spillDepth,1)],['spillX','Spill X',N=>fmt(N.spillX,1)],['spillY','Spill Y',N=>fmt(N.spillY,1)],['spillText','Spills',N=>N.spillText,'l'],
+  ['column','Column '+u,N=>fmt(N.column,1)],['area','Area '+aLab(),N=>fArea(N.area)],['grv','GRV '+vLab(),N=>fVol(N.grv)]];
+  if(r.opt.thickness>0)C.push(['grvT','GRV, h '+fmt(r.opt.thickness)+' '+u,N=>fVol(N.grvT)]);
+  C.push(['drainArea','Drainage '+aLab(),N=>fArea(N.drainArea)]);
+  if(r.opt.fillSpill)C.push(['cumArea','Cumulative '+aLab(),N=>N.cumArea==null?'–':fArea(N.cumArea)],['feeders','Fed by',N=>N.feeders.length?N.feeders.map(b=>r.nodes[b].name).join(', '):'–','l']);
+  return C};
+function renderTable(){const r=S.res,C=COLS(),s=S.sort;let rows=r.order.slice();
+  if(s.k!=='name'){const key=a=>{const v=r.nodes[a][s.k];return v==null?-Infinity:v};rows.sort((a,b)=>{const x=key(a),y=key(b);return(typeof x==='string'?x.localeCompare(y):x-y)*s.dir})}
+  else if(s.dir<0)rows.reverse();
+  let h='<table class="vt pt"><thead><tr>'+C.map(c=>`<th class="${c[3]||''}" data-k="${c[0]}" style="cursor:pointer">${c[1]}${s.k===c[0]?(s.dir>0?' ▲':' ▼'):''}</th>`).join('')+'</tr></thead><tbody>';
+  for(const a of rows){const N=r.nodes[a];h+=`<tr data-a="${a}"${a===S.sel?' class="sel"':''}>`+C.map((c,i)=>`<td class="${c[3]||''}"${!i&&s.k==='name'?` style="padding-left:${8+14*N.level}px"`:''}>${!i?(S.ownSet.has(a)?`<i class="sw" style="background:${clsColour(a)}"></i> `:'<i class="sw nob"></i> '):''}${c[2](N)}</td>`).join('')+'</tr>'}
+  $('tab').innerHTML=h+'</tbody></table>';$('tCount').textContent=r.nodes.length+' trap'+(r.nodes.length>1?'s':'')+(r.opt.fillSpill?' · fill-spill on':'');
+  $('tab').querySelectorAll('th').forEach(th=>th.onclick=()=>{const k=th.dataset.k;if(S.sort.k===k)S.sort.dir*=-1;else S.sort={k,dir:1};renderTable()});
+  $('tab').querySelectorAll('tbody tr').forEach(tr=>tr.onclick=()=>{select(+tr.dataset.a===S.sel?-1:+tr.dataset.a)})}
+function select(a){S.sel=a;renderTable();draw();renderCurve();renderMC();if(a>=0){const tr=$('tab').querySelector(`tr[data-a="${a}"]`);if(tr)tr.scrollIntoView({block:'nearest'})}}
+
+// ---------------------------------------------------------------- GRV curve of the selected trap
+let curveGeom=null;
+function gStep(){const v=num('sGs',0);return v>0?v:0}
+function renderCurve(){const svg=$('gSvg'),ro=$('gRo'),wrap=$('gWrap');curveGeom=null;
+  if(!S.res||S.sel<0||S.sel>=S.res.nodes.length){wrap.hidden=true;ro.hidden=true;$('gEmpty').hidden=false;$('gName').textContent='';return}
+  const r=S.res,N=r.nodes[S.sel],th=r.opt.thickness>0,P=D.grvCurve(r,S.sel,{n:60});
+  $('gEmpty').hidden=true;wrap.hidden=false;ro.hidden=false;$('gName').textContent='Trap '+N.name+' · crest '+fmt(N.crestDepth,1)+' · spill '+fmt(N.spillDepth,1)+' '+unit();
+  if(P.length<2){svg.innerHTML='';ro.textContent='No column: no curve.';return}
+  const W=640,H=300,l=64,rr=16,tp=14,bt=46,xmax=Math.max(...P.map(q=>q.grv))/1e6||1,y0=P[0].depth,y1=P[P.length-1].depth;
+  const X=v=>l+(W-l-rr)*v/xmax,Y=d=>tp+(H-tp-bt)*(d-y0)/(y1-y0);
+  const xs=niceStep(xmax,5),ys=niceStep(y1-y0,5);let h='';
+  for(let v=0;v<=xmax*1.0001;v+=xs){h+=`<line x1="${X(v)}" x2="${X(v)}" y1="${tp}" y2="${H-bt}" stroke="#c9c4b6" stroke-width=".6"/><text x="${X(v)}" y="${H-bt+14}" text-anchor="middle" font-size="11" fill="${MUT}">${fmt(v,3)}</text>`}
+  for(let d=Math.ceil(y0/ys)*ys;d<=y1+1e-9;d+=ys){h+=`<line x1="${l}" x2="${W-rr}" y1="${Y(d)}" y2="${Y(d)}" stroke="#c9c4b6" stroke-width=".6"/><text x="${l-6}" y="${Y(d)+4}" text-anchor="end" font-size="11" fill="${MUT}">${fmt(d,1)}</text>`}
+  const pts=k=>P.map(q=>X(q[k]/1e6).toFixed(1)+','+Y(q.depth).toFixed(1)).join(' ');
+  h+=`<rect x="${l}" y="${tp}" width="${W-l-rr}" height="${H-tp-bt}" fill="none" stroke="${MUT}" stroke-width=".8"/>`;
+  if(th)h+=`<polyline points="${pts('grvT')}" fill="none" stroke="#a8623a" stroke-width="1.6" stroke-dasharray="5 3"/>`;
+  h+=`<polyline points="${pts('grv')}" fill="none" stroke="#4a5a4e" stroke-width="2"/>`;
+  h+=`<circle cx="${X(P[P.length-1].grv/1e6)}" cy="${Y(y1)}" r="3.5" fill="#4a5a4e"/><text x="${X(P[P.length-1].grv/1e6)-6}" y="${Y(y1)-7}" text-anchor="end" font-size="11" fill="${INK}">spill</text>`;
+  h+=`<text x="${(l+W-rr)/2}" y="${H-8}" text-anchor="middle" font-size="12" fill="${INK}">GRV (${vLab()})${th?' · dashed: thickness '+fmt(r.opt.thickness)+' '+unit():''}</text>`;
+  h+=`<text transform="translate(14 ${(tp+H-bt)/2}) rotate(-90)" text-anchor="middle" font-size="12" fill="${INK}">Contact depth (${unit()})</text><g id="gCur"></g>`;
+  svg.innerHTML=h;curveGeom={P,X,Y,y0,y1,th};ro.textContent='Hover the curve'}
+function curveHover(e){if(!curveGeom)return;const svg=$('gSvg'),b=svg.getBoundingClientRect(),G=curveGeom,sy=(e.clientY-b.top)*300/b.height;
+  let best=0,bd=1e18;G.P.forEach((q,i)=>{const dd=Math.abs(G.Y(q.depth)-sy);if(dd<bd){bd=dd;best=i}});const q=G.P[best];
+  $('gCur').innerHTML=`<circle cx="${G.X(q.grv/1e6)}" cy="${G.Y(q.depth)}" r="4" fill="#fff" stroke="#232220" stroke-width="1.5"/>`;
+  $('gRo').textContent='Contact '+fmt(q.depth,1)+' '+unit()+' · column '+fmt(q.column,1)+' · area '+fArea(q.area)+' '+aLab()+' · GRV '+fVol(q.grv)+' '+vLab()+(G.th?' · GRV, h '+fVol(q.grvT):'')}
+$('gSvg').addEventListener('mousemove',curveHover);
+$('gSvg').addEventListener('mouseleave',()=>{if(curveGeom){$('gCur').innerHTML='';$('gRo').textContent='Hover the curve'}});
+
+// ---------------------------------------------------------------- map
+const cv=$('mapcv');
+function view(W,H,pad,bottom){const g=S.grid,xr=(g.nx)*g.dx,yr=(g.ny)*g.dy,s=Math.min((W-2*pad)/xr,(H-2*pad-(bottom||0))/yr);
+  const ox=(W-xr*s)/2,oy=(H-(bottom||0)-yr*s)/2,xa=g.x0-g.dx/2,yb=g.y0+(g.ny-.5)*g.dy;
+  return{s,X:x=>ox+(x-xa)*s,Y:y=>oy+(yb-y)*s,ix:px=>xa+(px-ox)/s,iy:py=>yb-(py-oy)/s}}
+function baseImage(mode){const key='img_'+mode+'_'+(mode==='drain'?[...S.col].join():'');if(S.cache[key])return S.cache[key];
+  const g=S.grid,r=S.res,c=document.createElement('canvas');c.width=g.nx;c.height=g.ny;const x=c.getContext('2d'),im=x.createImageData(g.nx,g.ny),st=r.stats,span=(st.maxD-st.minD)||1;
+  const cc=new Map();const rgb=o=>{let v=cc.get(o);if(!v){v=hexRgb(clsColour(o));cc.set(o,v)}return v};
+  for(let j=0;j<g.ny;j++)for(let i=0;i<g.nx;i++){const k=j*g.nx+i,p=((g.ny-1-j)*g.nx+i)*4,v=g.z[k];if(v!==v)continue;
+    const q=mode==='depth'?RAMPRGB[Math.max(0,Math.min(255,Math.round(255*(v-st.minD)/span)))]:rgb(r.own[k]);im.data[p]=q[0];im.data[p+1]=q[1];im.data[p+2]=q[2];im.data[p+3]=255}
+  x.putImageData(im,0,0);S.cache[key]=c;return c}
+function niceStep(span,n){const raw=span/n,p=10**Math.floor(Math.log10(raw)),m=raw/p;return(m<1.5?1:m<3.5?2:m<7.5?5:10)*p}
+function contourInterval(){const t=$('sCi').value.trim();if(t){const v=+t.replace(',','.');return isFinite(v)&&v>0?v:0}const st=S.res.stats;return niceStep(st.maxD-st.minD,14)}
+// marching squares on the depth grid: segments in world coordinates, grouped by level
+function contours(){const ci=contourInterval();if(S.cache.cont&&S.cache.cont.ci===ci)return S.cache.cont;
+  const g=S.grid,z=g.z,nx=g.nx,ny=g.ny,out={ci,segs:[]};if(!(ci>0)){S.cache.cont=out;return out}
+  const st=S.res.stats;if((st.maxD-st.minD)/ci>400){out.tooMany=true;S.cache.cont=out;return out}
+  const X=i=>g.x0+i*g.dx,Y=j=>g.y0+j*g.dy;
+  for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){const k=j*nx+i,a=z[k],b=z[k+1],c=z[k+nx+1],d=z[k+nx];if(a!==a||b!==b||c!==c||d!==d)continue;
+    const lo=Math.min(a,b,c,d),hi=Math.max(a,b,c,d);for(let L=Math.ceil(lo/ci)*ci;L<=hi;L+=ci){if(L===lo&&L===hi)continue;
+      const P=[],e=(v1,v2,x1,y1,x2,y2)=>{if((v1<L)!==(v2<L)){const t=(L-v1)/(v2-v1);P.push([x1+t*(x2-x1),y1+t*(y2-y1)])}};
+      e(a,b,X(i),Y(j),X(i+1),Y(j));e(b,c,X(i+1),Y(j),X(i+1),Y(j+1));e(c,d,X(i+1),Y(j+1),X(i),Y(j+1));e(d,a,X(i),Y(j+1),X(i),Y(j));
+      const major=Math.abs(L/(5*ci)-Math.round(L/(5*ci)))<1e-6;
+      if(P.length===2)out.segs.push([P[0],P[1],major]);else if(P.length===4){out.segs.push([P[0],P[1],major]);out.segs.push([P[2],P[3],major])}}}
+  S.cache.cont=out;return out}
+const polys=a=>{const k='poly'+a;if(!S.cache[k])S.cache[k]=D.cellsToPolygons(S.res.nodes[a].cells,S.grid);return S.cache[k]};
+function drainCells(a){const r=S.res,set=new Set();const walk=b=>{set.add(b);r.nodes[b].kids.forEach(walk)};walk(a);const out=[];for(let k=0;k<r.own.length;k++)if(set.has(r.own[k]))out.push(k);return out}
+// boundaries between drainage areas (cell sides between two different classes)
+function drainEdges(){if(S.cache.de)return S.cache.de;const g=S.grid,o=S.res.own,nx=g.nx,ny=g.ny,E=[];
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const k=j*nx+i;if(o[k]===-1)continue;
+    if(i<nx-1&&o[k+1]!==-1&&o[k+1]!==o[k])E.push([g.x0+(i+.5)*g.dx,g.y0+(j-.5)*g.dy,g.x0+(i+.5)*g.dx,g.y0+(j+.5)*g.dy]);
+    if(j<ny-1&&o[k+nx]!==-1&&o[k+nx]!==o[k])E.push([g.x0+(i-.5)*g.dx,g.y0+(j+.5)*g.dy,g.x0+(i+.5)*g.dx,g.y0+(j+.5)*g.dy])}
+  S.cache.de=E;return E}
+function arrow(x,V,pts,col,w){if(pts.length<2)return;x.strokeStyle=col;x.lineWidth=w;x.beginPath();pts.forEach((p,i)=>{const a=V.X(p[0]),b=V.Y(p[1]);i?x.lineTo(a,b):x.moveTo(a,b)});x.stroke();
+  const sp=pts.map(p=>[V.X(p[0]),V.Y(p[1])]);let tot=0;for(let i=1;i<sp.length;i++)tot+=Math.hypot(sp[i][0]-sp[i-1][0],sp[i][1]-sp[i-1][1]);
+  let acc=0,i=1;for(;i<sp.length;i++){const s=Math.hypot(sp[i][0]-sp[i-1][0],sp[i][1]-sp[i-1][1]);if(acc+s>=.55*tot)break;acc+=s}i=Math.min(i,sp.length-1);
+  const ax=sp[i][0],ay=sp[i][1];let m=i-1;while(m>0&&Math.hypot(ax-sp[m][0],ay-sp[m][1])<6)m--;const an=Math.atan2(ay-sp[m][1],ax-sp[m][0]),L=6+2.5*w;x.setLineDash([]);x.fillStyle=col;x.strokeStyle='#fff';x.lineWidth=1.2;x.beginPath();x.moveTo(ax+L*.5*Math.cos(an),ay+L*.5*Math.sin(an));x.lineTo(ax-L*Math.cos(an-.45),ay-L*Math.sin(an-.45));x.lineTo(ax-L*Math.cos(an+.45),ay-L*Math.sin(an+.45));x.closePath();x.fill();x.stroke()}
+function haloText(x,t,px,py,font){x.font=font;x.lineJoin='round';x.lineWidth=3.5;x.strokeStyle='rgba(255,255,255,.92)';x.strokeText(t,px,py);x.fillStyle=INK;x.fillText(t,px,py)}
+function render(x,W,H,legendH){const g=S.grid,r=S.res,L=S.layers,base=$('sBase').value,V=view(W,H,14,legendH);
+  x.fillStyle='#fff';x.fillRect(0,0,W,H);
+  const x0=V.X(g.x0-g.dx/2),y0=V.Y(g.y0+(g.ny-.5)*g.dy),w=g.nx*g.dx*V.s,h=g.ny*g.dy*V.s;
+  x.fillStyle='#f3f1ec';x.fillRect(x0,y0,w,h);
+  if(base!=='none'){x.imageSmoothingEnabled=false;x.drawImage(baseImage(base),x0,y0,w,h)}
+  if(L.contours){const C=contours();x.lineCap='round';
+    for(const major of [false,true]){x.strokeStyle=base==='depth'?(major?'rgba(255,255,255,.85)':'rgba(255,255,255,.5)'):(major?'rgba(35,34,32,.55)':'rgba(35,34,32,.28)');x.lineWidth=major?1.2:.7;x.beginPath();
+      for(const s of C.segs)if(s[2]===major){x.moveTo(V.X(s[0][0]),V.Y(s[0][1]));x.lineTo(V.X(s[1][0]),V.Y(s[1][1]))}x.stroke()}}
+  if(L.dout){x.strokeStyle=base==='drain'?'rgba(35,34,32,.75)':'rgba(35,34,32,.6)';x.lineWidth=base==='drain'?.9:1.1;x.beginPath();for(const e of drainEdges()){x.moveTo(V.X(e[0]),V.Y(e[1]));x.lineTo(V.X(e[2]),V.Y(e[3]))}x.stroke()}
+  if(S.sel>=0){const cs=drainCells(S.sel);x.fillStyle='rgba(35,34,32,.28)';const cw=g.dx*V.s,ch=g.dy*V.s;
+    for(const k of cs){const i=k%g.nx,j=(k-i)/g.nx;if((i+j)%2)continue;x.fillRect(V.X(g.x0+(i-.5)*g.dx),V.Y(g.y0+(j+.5)*g.dy),cw+.5,ch+.5)}}
+  if(L.paths){let thr=num('sAcc',0);if(!(thr>0))thr=Math.max(10,Math.round(r.stats.nValid*.01));x.strokeStyle='rgba(35,34,32,.85)';x.lineCap='round';
+    for(let k=0;k<r.acc.length;k++){const a=r.acc[k],t=r.dir[k];if(a<thr||t<0)continue;const p=D.cellXY(g,k),q=D.cellXY(g,t);x.lineWidth=.8+1.6*Math.log10(a/thr+1)*2;x.beginPath();x.moveTo(V.X(p[0]),V.Y(p[1]));x.lineTo(V.X(q[0]),V.Y(q[1]));x.stroke()}}
+  if(L.lines){x.strokeStyle=base==='depth'?'rgba(255,255,255,.75)':'rgba(35,34,32,.42)';x.lineWidth=.8;x.beginPath();
+    for(const l of S.lines){l.pts.forEach((p,i)=>{const a=V.X(p[0]),b=V.Y(p[1]);i?x.lineTo(a,b):x.moveTo(a,b)})}x.stroke();}
+  if(L.closures){for(const a of r.order.slice().reverse()){const N=r.nodes[a],sel=a===S.sel;x.strokeStyle=INK;x.lineWidth=sel?3.2:(N.level?1.1:2);x.setLineDash(N.level?[4,3]:[]);x.lineJoin='round';
+      if(sel){x.save();x.strokeStyle='#fff';x.lineWidth=6;x.setLineDash([]);x.beginPath();for(const P of polys(a))for(const ring of [P.outer,...P.holes]){ring.forEach((p,i)=>{i?x.lineTo(V.X(p[0]),V.Y(p[1])):x.moveTo(V.X(p[0]),V.Y(p[1]))});x.closePath()}x.stroke();x.restore()}
+      x.beginPath();for(const P of polys(a))for(const ring of [P.outer,...P.holes]){ring.forEach((p,i)=>{i?x.lineTo(V.X(p[0]),V.Y(p[1])):x.moveTo(V.X(p[0]),V.Y(p[1]))});x.closePath()}x.stroke()}x.setLineDash([])}
+  if(r.opt.fillSpill&&L.chain){x.setLineDash([7,4]);for(const a of r.tops){const N=r.nodes[a];const pts=N.chain.map(c=>D.cellXY(g,c));if(pts.length<2)continue;
+      x.save();x.setLineDash([]);x.strokeStyle='rgba(255,255,255,.9)';x.lineWidth=5;x.beginPath();pts.forEach((p,i)=>{i?x.lineTo(V.X(p[0]),V.Y(p[1])):x.moveTo(V.X(p[0]),V.Y(p[1]))});x.stroke();x.restore();
+      x.setLineDash([7,4]);arrow(x,V,pts,INK,2.2);x.setLineDash([7,4])}x.setLineDash([])}
+  if(L.points){for(const a of r.order){const N=r.nodes[a],cx=V.X(N.crestX),cy=V.Y(N.crestY),sx=V.X(N.spillX),sy=V.Y(N.spillY);
+      if(!N.level||!N.kids.length||true){x.fillStyle=INK;x.strokeStyle='#fff';x.lineWidth=1.2;x.beginPath();x.moveTo(cx,cy-6);x.lineTo(cx+5,cy+3.5);x.lineTo(cx-5,cy+3.5);x.closePath();x.fill();x.stroke()}
+      x.strokeStyle='#fff';x.lineWidth=4;x.beginPath();x.moveTo(sx-4,sy-4);x.lineTo(sx+4,sy+4);x.moveTo(sx+4,sy-4);x.lineTo(sx-4,sy+4);x.stroke();
+      x.strokeStyle=INK;x.lineWidth=1.8;x.stroke()}}
+  if(L.labels){const by=new Map();for(const a of r.order){const N=r.nodes[a];if(!by.has(N.crestCell))by.set(N.crestCell,[]);by.get(N.crestCell).push(N.name)}
+    const placed=[];for(const [c,names] of by){const [cx,cy]=D.cellXY(g,c);let px=V.X(cx)+7,py=V.Y(cy)-7;
+      for(let t=0;t<6&&placed.some(q=>Math.abs(q[0]-px)<60&&Math.abs(q[1]-py)<13);t++)py+=13;placed.push([px,py]);haloText(x,names.join(' / '),px,py,'600 12px Inter,sans-serif')}}
+  x.strokeStyle=MUT;x.lineWidth=1;x.strokeRect(x0,y0,w,h);
+  return V}
+function draw(){if(!S.res)return;const dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);S.V=render(x,W,H,0);legend()}
+function legendItems(){const r=S.res,base=$('sBase').value,I=[];
+  if(base==='drain'){for(const a of r.order){const N=r.nodes[a];if(N.kids.length)continue;I.push(['sw',clsColour(a),N.name])}
+    for(const a of r.order){const N=r.nodes[a];if(N.kids.length&&S.ownSet.has(a))I.push(['sw',clsColour(a),N.name+' (outside its sub-structures)'])}
+    I.push(['sw',C_OUT,'drains out of the map']);if(r.stats.minorCells)I.push(['sw',C_MINOR,'closures below the thresholds'])}
+  return I}
+function legend(){const r=S.res,base=$('sBase').value,u=unit();let h='';
+  if(base==='depth'){h+=`<span>Depth ${u}: ${fmt(r.stats.minD,0)} <i class="ramp" style="background:linear-gradient(90deg,${RAMP.filter((_,i)=>i%32===0||i===255).join(',')})"></i> ${fmt(r.stats.maxD,0)} (light = shallow)</span>`}
+  for(const [t,c,s] of legendItems())h+=`<span><i class="sq" style="background:${c}"></i>${s}</span>`;
+  h+=`<span>▲ crest</span><span>× spill point</span>`;
+  if(S.layers.contours){const C=contours();h+=C.ci>0?`<span>contours every ${fmt(C.ci,2)} ${u}${C.tooMany?' (too many: not drawn)':''}</span>`:''}
+  if(S.layers.closures)h+='<span><i class="ln"></i>closure (thin dashed: sub-structure)</span>';
+  if(S.layers.lines)h+='<span><i class="ln thin"></i>steepest-slope line</span>';
+  if(r.opt.fillSpill&&S.layers.chain)h+='<span><i class="ln dash"></i>fill-spill chain</span>';
+  if(S.sel>=0)h+=`<span><i class="sq hatch"></i>drainage of ${r.nodes[S.sel].name}</span>`;
+  $('legend').innerHTML=h}
+let raf=0;addEventListener('resize',()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(draw)});
+function cellAt(e){const g=S.grid,b=cv.getBoundingClientRect(),V=S.V;if(!V)return-1;const x=V.ix(e.clientX-b.left),y=V.iy(e.clientY-b.top);
+  const i=Math.round((x-g.x0)/g.dx),j=Math.round((y-g.y0)/g.dy);if(i<0||j<0||i>=g.nx||j>=g.ny)return-1;return j*g.nx+i}
+cv.addEventListener('mousemove',e=>{if(!S.res)return;const k=cellAt(e),g=S.grid,r=S.res;if(k<0){$('ro').textContent='Hover the map';return}
+  const [x,y]=D.cellXY(g,k),v=g.z[k];if(v!==v){$('ro').textContent=`X ${fmt(x,1)} · Y ${fmt(y,1)} · null`;return}
+  const t=r.inner[k];$('ro').textContent=`X ${fmt(x,1)} · Y ${fmt(y,1)} · depth ${fmt(v,1)} ${unit()} · trap ${t>=0?r.nodes[t].name:'–'} · drains to ${D.endName(r,r.own[k])}`});
+cv.addEventListener('mouseleave',()=>{$('ro').textContent='Hover the map'});
+cv.addEventListener('click',e=>{if(!S.res)return;const k=cellAt(e);if(k<0)return;const r=S.res,t=r.inner[k]>=0?r.inner[k]:(r.own[k]>=0?r.own[k]:-1);select(t===S.sel?-1:t)});
+
+// ---------------------------------------------------------------- exports
+function dl(name,data,type){const b=data instanceof Blob?data:new Blob([data],{type:type||'text/plain'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+const base=()=>String(S.grid&&S.grid.name||'grid').replace(/\.[^.]*$/,'').replace(/[^\w.-]+/g,'_')||'grid';
+function pngExport(){const g=S.grid,W=1600,ar=(g.ny*g.dy)/(g.nx*g.dx),items=legendItems(),cols=4,legH=40+18*Math.ceil((items.length+4)/cols)+($('sBase').value==='depth'?24:0),H=Math.round(Math.min(2400,(W-28)*ar+28))+legH;
+  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');render(x,W,H,legH);
+  let y=H-legH+18,col=0;const cw=(W-40)/cols;x.font='13px Inter,sans-serif';x.textBaseline='middle';
+  const put=(draw,t)=>{const px=20+col*cw;draw(px,y);x.fillStyle=INK;x.fillText(t,px+26,y);if(++col===cols){col=0;y+=18}};
+  if($('sBase').value==='depth'){const st=S.res.stats;const gr=x.createLinearGradient(20,0,220,0);RAMP.forEach((h,i)=>{if(i%32===0||i===255)gr.addColorStop(i/255,h)});x.fillStyle=gr;x.fillRect(20,y-7,200,14);
+    x.fillStyle=INK;x.fillText('Depth '+unit()+': '+fmt(st.minD,0)+' (light) to '+fmt(st.maxD,0)+' (dark)',230,y);y+=22}
+  for(const [t,cc,s] of items)put(px=>{x.fillStyle=cc;x.fillRect(px,y-7,18,14);x.strokeStyle=INK;x.lineWidth=.8;x.strokeRect(px,y-7,18,14)},s);
+  put(px=>{x.fillStyle=INK;x.beginPath();x.moveTo(px+9,y-6);x.lineTo(px+14,y+4);x.lineTo(px+4,y+4);x.fill()},'crest');
+  put(px=>{x.strokeStyle=INK;x.lineWidth=1.8;x.beginPath();x.moveTo(px+5,y-4);x.lineTo(px+13,y+4);x.moveTo(px+13,y-4);x.lineTo(px+5,y+4);x.stroke()},'spill point');
+  put(px=>{x.strokeStyle=INK;x.lineWidth=2;x.beginPath();x.moveTo(px,y);x.lineTo(px+18,y);x.stroke()},'closure');
+  put(px=>{x.strokeStyle='rgba(35,34,32,.6)';x.lineWidth=1;x.beginPath();x.moveTo(px,y);x.lineTo(px+18,y);x.stroke()},'steepest-slope line');
+  c.toBlob(b=>dl(base()+'_traps_drainage.png',b),'image/png')}
+function sessionObj(){const g=S.grid;return{format:'drainage-session',version:1,params:{unit:unit(),unitXY:$('sUnitXY').value.trim(),nulls:$('sNull').value,minColumn:$('sMinC').value,minArea:$('sMinA').value,thickness:$('sThick').value,fillSpill:$('sFill').checked,
+  base:$('sBase').value,ci:$('sCi').value,spacing:$('sSp').value,acc:$('sAcc').value,layers:S.layers},grid:{name:g.name,nx:g.nx,ny:g.ny,x0:g.x0,y0:g.y0,dx:g.dx,dy:g.dy,z:Array.from(g.z,v=>v===v?v:null)}}}
+function openSession(o,name){if(!o||o.format!=='drainage-session')throw new Error('not a session of this page (format "drainage-session" expected)');
+  const G=o.grid||{},n=G.nx*G.ny;if(!(G.nx>=3&&G.ny>=3&&Array.isArray(G.z)&&G.z.length===n&&G.dx>0&&G.dy>0))throw new Error('grid missing or inconsistent');
+  const P=o.params||{},set=(id,v)=>{if(v!=null)$(id).value=v};set('sUnit',P.unit);set('sUnitXY',P.unitXY||'');set('sNull',P.nulls);set('sMinC',P.minColumn);set('sMinA',P.minArea);set('sThick',P.thickness);set('sBase',P.base);set('sCi',P.ci);set('sSp',P.spacing);set('sAcc',P.acc);
+  $('sFill').checked=!!P.fillSpill;if(P.layers)document.querySelectorAll('#layers input').forEach(c=>{if(c.dataset.l in P.layers){c.checked=!!P.layers[c.dataset.l];S.layers[c.dataset.l]=c.checked}});
+  const g={name:G.name||name,nx:G.nx,ny:G.ny,x0:+G.x0,y0:+G.y0,dx:+G.dx,dy:+G.dy,z:Float64Array.from(G.z,v=>v==null?NaN:+v)};
+  setGrid(g,'Session '+name+': '+g.ny+' rows × '+g.nx+' columns.')}
+
+// ---------------------------------------------------------------- probabilistic GRV of the selected trap
+const MCROWS=[['column','Column above the crest','fixed','',false],['tilt','Contact gradient (m/m)','fixed','0',false],['azimuth','Contact deepens towards azimuth (°)','fixed','0',false],['tst','True stratigraphic thickness','none','',true],['ntg','Net-to-gross','fixed','1',false]];
+const MCLAB={fixed:['value','',''],tri:['min','mode','max'],unif:['min','max',''],logn:['P90','P10','']};
+let MC=null;
+function mcBuild(){const tb=$('mcIn').tBodies[0];if(tb.rows.length)return;
+  tb.innerHTML=MCROWS.map(r=>`<tr data-k="${r[0]}"><td style="text-align:left">${r[1]}</td><td><select data-j="kind">${r[4]?'<option value="none">none</option>':''}<option value="fixed">fixed</option><option value="tri">triangular</option><option value="unif">uniform</option><option value="logn">lognormal</option></select></td>
+   <td><input type="text" class="sm" data-j="a" value="${r[3]}"></td><td><input type="text" class="sm" data-j="b"></td><td><input type="text" class="sm" data-j="c"></td><td class="mut" data-j="hint" style="text-align:left"></td></tr>`).join('');
+  tb.querySelectorAll('tr').forEach(tr=>{const sel=tr.querySelector('select');sel.value=MCROWS.find(r=>r[0]===tr.dataset.k)[2];sel.onchange=()=>mcHints(tr);mcHints(tr)});
+  $('mcRun').onclick=mcRun;$('mcCsv').onclick=()=>{if(!MC){msg('mcMsg','Run the Monte Carlo first.',true);return}dl(base()+'_trap'+MC.trap+'_grv_distribution.csv',D.mcCsv(MC),'text/csv')}}
+function mcHints(tr){const k=tr.querySelector('select').value,L=MCLAB[k]||['','',''],ins=tr.querySelectorAll('input');
+  ['a','b','c'].forEach((j,i)=>{const e=tr.querySelector(`[data-j="${j}"]`);e.disabled=k==='none'||!L[i];e.placeholder=L[i]});
+  tr.querySelector('[data-j="hint"]').textContent=tr.dataset.k==='column'&&k==='fixed'&&!tr.querySelector('[data-j="a"]').value?'empty = full to spill':''}
+function mcSpec(tr){const k=tr.querySelector('select').value;if(k==='none')return null;const g=j=>{const t=tr.querySelector(`[data-j="${j}"]`).value.trim().replace(',','.');return t===''?NaN:+t};return{kind:k,a:g('a'),b:g('b'),c:g('c')}}
+function mcSpecs(){const o={};document.querySelectorAll('#mcIn tbody tr').forEach(tr=>{o[tr.dataset.k]=mcSpec(tr)});
+  if(o.column&&o.column.kind==='fixed'&&!isFinite(o.column.a))delete o.column;return o}
+function renderMC(){mcBuild();const ok=S.res&&S.sel>=0&&S.sel<S.res.nodes.length;$('mcEmpty').hidden=ok;$('mcBody').hidden=!ok;MC=null;
+  if(!ok){$('mcName').textContent='';return}
+  const N=S.res.nodes[S.sel];$('mcName').textContent='Trap '+N.name+' · column '+fmt(N.column,1)+' '+unit();$('mcOut').innerHTML='';$('mcNote').textContent='';$('mcSvg').setAttribute('hidden','');msg('mcMsg','');
+  if(UL().time)msg('mcMsg','The grid is in time: a volume needs a depth grid.',true)}
+function mcRun(){if(!S.res||S.sel<0)return;if(UL().time){msg('mcMsg','The grid is in time: a volume needs a depth grid.',true);return}
+  const sp=mcSpecs();try{MC=D.grvMonteCarlo(S.res,S.sel,Object.assign({n:num('mcN',5000),seed:num('mcSeed',1)},sp))}catch(e){MC=null;msg('mcMsg',e.message,true);return}
+  msg('mcMsg','');mcShow()}
+function mcShow(){const R=MC,u=UL(),f=v=>fmt(v/1e6,3),G=R.gross,N=R.net;
+  const row=(n,k)=>`<tr><td class="l">${n}</td>`+['p90','p50','p10','mean','min','max'].map(q=>`<td>${f(k[q])}</td>`).join('')+'</tr>';
+  $('mcOut').innerHTML=`<thead><tr><th class="l">${u.vol}</th><th>P90</th><th>P50</th><th>P10</th><th>mean</th><th>min</th><th>max</th></tr></thead><tbody>${row('Gross rock volume',G)}${row('Net rock volume',N)}</tbody>`;
+  const full=D.grvCurve(S.res,S.sel,{levels:[R.spill]})[0].grv;
+  $('mcNote').textContent=R.n+' trials · lognormal fit of the gross volume: P90 '+f(G.fitP90)+', P10 '+f(G.fitP10)+' (σ of ln = '+fmt(G.lnSigma,3)+') · '+fmt(100*R.atSpillShare,0)+' % of the trials fill the trap to its spill point (GRV '+f(full)+')'+(R.ntgClipped?' · net-to-gross clipped to [0, 1] in '+R.ntgClipped+' trials':'')+'.';
+  mcPlot()}
+function mcPlot(){const R=MC,svg=$('mcSvg'),W=640,H=260,l=56,rr=14,tp=12,bt=40,s=R.gross.sorted,n=s.length,xs=R.net.sorted,
+  lo=Math.min(s[0],xs[0]),hi=Math.max(s[n-1],xs[0]===undefined?0:xs[n-1]),X=v=>l+(W-l-rr)*(v-lo)/((hi-lo)||1),Y=p=>tp+(H-tp-bt)*(1-p);let h='';
+  const st=niceStep((hi-lo)/1e6||1,5)*1e6;
+  for(let v=Math.ceil(lo/st)*st;v<=hi+1e-9;v+=st)h+=`<line x1="${X(v)}" x2="${X(v)}" y1="${tp}" y2="${H-bt}" stroke="#c9c4b6" stroke-width=".6"/><text x="${X(v)}" y="${H-bt+14}" text-anchor="middle" font-size="11" fill="${MUT}">${fmt(v/1e6,3)}</text>`;
+  for(let p=0;p<=1.0001;p+=.25)h+=`<line x1="${l}" x2="${W-rr}" y1="${Y(p)}" y2="${Y(p)}" stroke="#c9c4b6" stroke-width=".6"/><text x="${l-6}" y="${Y(p)+4}" text-anchor="end" font-size="11" fill="${MUT}">${Math.round(p*100)}</text>`;
+  const line=(a,col,dash)=>{const P=[],m=Math.min(n,300);for(let i=0;i<=m;i++){const k=Math.min(n-1,Math.round(i*(n-1)/m));P.push(X(a[k]).toFixed(1)+','+Y(1-(k+.5)/n).toFixed(1))}return`<polyline points="${P.join(' ')}" fill="none" stroke="${col}" stroke-width="1.8"${dash?' stroke-dasharray="5 3"':''}/>`};
+  h+=`<rect x="${l}" y="${tp}" width="${W-l-rr}" height="${H-tp-bt}" fill="none" stroke="${MUT}" stroke-width=".8"/>`+line(s,'#4a5a4e')+line(xs,'#a8623a',true);
+  for(const[q,p]of[['p90',.9],['p50',.5],['p10',.1]]){h+=`<circle cx="${X(R.gross[q])}" cy="${Y(p)}" r="3.5" fill="#4a5a4e"/>`}
+  h+=`<text x="${(l+W-rr)/2}" y="${H-8}" text-anchor="middle" font-size="12" fill="${INK}">Rock volume (${UL().vol}) · solid: gross · dashed: net</text><text transform="translate(13 ${(tp+H-bt)/2}) rotate(-90)" text-anchor="middle" font-size="12" fill="${INK}">Probability of exceedance (%)</text>`;
+  svg.innerHTML=h;svg.removeAttribute('hidden')}
+// exchange file: gross GRV distribution (P90 / P50 / P10 of the Monte Carlo) for Gas volumetrics, which reads it as its lognormal GRV
+function mcExchange(){if(!MC)return{error:'Run the Monte Carlo of a trap first (button Run Monte Carlo).'};const u=UL();let f;
+  if(u.z==='m'&&u.xy==='m')f=1e-6;else if(u.z==='ft'&&u.xy==='ft')f=0.3048**3*1e-6;else return{error:'Volumes are exported only for a grid in m or in ft (here '+u.z+', x y in '+u.xy+').'};
+  const Q=v=>RGMX.Q(v*f,'Mm3'),G=MC.gross;
+  return RGMX.make('drainage',(S.grid&&S.grid.name||'Trap')+' '+MC.trap,[{type:'grv-distribution',name:S.grid&&S.grid.name||'',trap:MC.trap,p90:Q(G.p90),p50:Q(G.p50),p10:Q(G.p10),mean:Q(G.mean),
+    basis:'gross rock volume, Monte Carlo of '+MC.n+' trials, '+(MC.atSpillShare>=1?'full to spill':'column, tilt and thickness drawn'),note:'P90 is the low case, exceeded with 90 % probability; net-to-gross is not applied (apply it in the next tool)'}])}
+RGMX.mount($('rgmx-host'),{tool:'drainage',build:mcExchange,say:(m,e)=>msg('topMsg',m,e),
+  apply:o=>({error:'This page does not read exchange files: it writes the GRV distribution of a trap. Open a grid or a session (Open grid…).'}),
+  sends:[{to:'gasvol',name:'Gas volumetrics',label:'Send GRV to Gas volumetrics',href:'../gasvol/'}]});
+document.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{if(!S.res){msg('topMsg','Load a grid first.');return}const r=S.res,n=base(),J=o=>JSON.stringify(o);
+  switch(b.dataset.x){
+    case'csv':dl(n+'_traps.csv',D.tableCsv(r),'text/csv');break;
+    case'png':pngExport();break;
+    case'gcurve':if(S.sel<0){msg('topMsg','Select a trap first (table row or click on the map).',true);break}dl(n+'_trap'+r.nodes[S.sel].name+'_grv_curve.csv',D.curveCsv(r,[S.sel],{step:gStep()}),'text/csv');break;
+    case'gcurveall':dl(n+'_grv_curves.csv',D.curveCsv(r,r.order,{step:gStep()}),'text/csv');break;
+    case'gclos':dl(n+'_closures.geojson',J(D.closuresGeoJSON(r)),'application/geo+json');break;
+    case'gdrain':dl(n+'_drainage_areas.geojson',J(D.drainageGeoJSON(r)),'application/geo+json');break;
+    case'glines':dl(n+'_migration_lines.geojson',J(D.linesGeoJSON(r,S.lines,r.opt.fillSpill?D.spillPaths(r):[])),'application/geo+json');break;
+    case'zmap':dl(n+'_drainage_classes.zmap',D.writeZmap(D.classGrid(r),'DRAINAGE_CLASSES',0));break;
+    case'leg':dl(n+'_drainage_legend.csv',D.legendCsv(r),'text/csv');break;
+    case'save':dl(n+'_drainage_session.json',J(sessionObj()),'application/json');break}});
+})();
+</script>
+<script id="start-cfg">
+RGM.start({title:'Where are the traps and what do they drain?',
+  lead:'Drop a depth grid (ZMAP+) of a carrier bed or reservoir top, depth positive downwards. The page finds the closed structures, their spill points and drainage areas, and the steepest-slope lines.',
+  drop:'Drop a ZMAP+ depth grid here',note:'one grid, depth positive downwards — nothing is uploaded',choose:()=>document.getElementById('bLoad').click(),chooseLabel:'Choose file…',sideExample:'bEx',
+  examples:[{label:'Synthetic top reservoir',desc:'Top reservoir at about 2000–2150 m: an anticline with two culminations, a four-way dome, a fault-bounded closure, an open flank to the west edge and a small null area',run:document.getElementById('bEx').onclick}],
+  has:()=>RGM_STATE.grid,
+  blocks:[['Traps','Closures found from the grid, named by crest X then Y (1, 2, 2-1, 2-1-1…), with area and closure height.'],['Spill and drainage','Spill points and the drainage area that feeds each trap, with an optional fill-spill sequence.'],['Pathways','Steepest-slope lines from chosen points or from the main pathways.']]});
+</script>
+<script id="tt-fix">
+// Hints ("?"): placed below (or above, when the window is too short below) their "?", inside the window, never cut by the scrolling sidebar.
+(function(){
+  function place(t){
+    var r=t.getBoundingClientRect(),vw=document.documentElement.clientWidth,vh=window.innerHeight,cs=getComputedStyle(t,'::after');
+    var px=(parseFloat(cs.paddingLeft)||0)+(parseFloat(cs.paddingRight)||0),py=(parseFloat(cs.paddingTop)||0)+(parseFloat(cs.paddingBottom)||0);
+    var w=Math.min(300,vw-16),x=r.right+6-w;if(x<8)x=Math.max(8,r.left-6);if(x+w>vw-8)x=Math.max(8,vw-8-w);
+    var s=t.style;s.setProperty('--ttx',x+'px');s.setProperty('--ttw',(w-px)+'px');s.setProperty('--tty',(r.bottom+6)+'px');t.classList.add('ttfix');
+    var h=parseFloat(getComputedStyle(t,'::after').height)+py;if(!(h>0))h=vh*0.4;
+    if(r.bottom+6+h>vh-8){var y=r.top-6-h;if(y<8)y=Math.max(8,vh-8-h);s.setProperty('--tty',y+'px')}
+  }
+  function on(e){var t=e.target&&e.target.closest?e.target.closest('.tt'):null;if(t)place(t)}
+  document.addEventListener('mouseover',on);document.addEventListener('focusin',on);
+  document.addEventListener('scroll',function(){var a=document.querySelectorAll('.tt.ttfix');for(var i=0;i<a.length;i++)if(a[i].matches(':hover,:focus'))place(a[i])},true);
+})();
+</script>
+<script id="rgm-js">
+/* rgm: shared "Method & sources" panel for the tool pages. Data object D = {what, method:[html], sources:[[item,source,status]], validation:[html], limits:[html]} */
+(function(D){
+  const css=`
+.rgm-btn{font:inherit;font-size:.8rem;border:1px solid rgba(245,243,237,.55);background:transparent;color:#f5f3ed;border-radius:4px;padding:.2rem .6rem;cursor:pointer;margin-left:8px}
+.rgm-btn:hover,.rgm-btn.on{background:#f5f3ed;color:#4a5a4e;border-color:#f5f3ed}
+#rgm{position:fixed;left:0;right:0;bottom:0;top:56px;overflow:auto;background:var(--bg,#eeece6);color:var(--fg,#232220);z-index:40;display:none;font:14px/1.5 Inter,system-ui,sans-serif}
+#rgm.on{display:block}
+#rgm .rgdoc{max-width:1000px;margin:0 auto;padding:18px 18px 70px}
+#rgm h2{font:600 1.15rem "Space Grotesk",Inter,sans-serif;margin:26px 0 8px}
+#rgm h2:first-child{margin-top:4px}
+#rgm p{max-width:82ch;margin:6px 0}
+#rgm ul{max-width:82ch;margin:6px 0 6px 20px;padding:0}
+#rgm li{margin:4px 0}
+#rgm table{width:100%;border-collapse:collapse;background:var(--card,#f5f3ed);border:1px solid var(--line,#c9c4b6);font-size:.84rem;margin:8px 0 14px}
+#rgm th,#rgm td{text-align:left;vertical-align:top;padding:6px 9px;white-space:normal;border-bottom:1px solid var(--line,#c9c4b6)}
+#rgm th{background:var(--alt,#e2ded3);position:static}
+#rgm td.rgst{white-space:normal;width:12em;min-width:9em}
+#rgm .rgchip{display:inline-block;padding:0 7px;border-radius:9px;font-size:.72rem;font-weight:600;background:#e3dfd2;color:#5c5a52}
+#rgm .rgchip.ok{background:rgba(74,90,78,.2);color:#3a4a3e}
+#rgm .rgchip.warn{background:rgba(168,98,58,.2);color:#8a4e2c}
+#rgm .rgleg{color:var(--mut,#5c5a52);font-size:.78rem;max-width:90ch}
+@media(max-width:700px){#rgm table{display:block;overflow-x:auto}}`;
+  const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
+  const chip=s=>{const l=String(s).toLowerCase(),c=l.startsWith('published')?'ok':(/^(supplied|memory)|not retrieved|to add|to complete|to verify/.test(l)?'warn':'');return `<span class="rgchip ${c}">${s}</span>`};
+  let h='<div class="rgdoc">';
+  h+=`<h2>What it does</h2><p>${D.what}</p>`;
+  if(D.method&&D.method.length)h+='<h2>Method</h2><ul>'+D.method.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  if(D.sources&&D.sources.length){h+='<h2>Sources and status</h2><table><thead><tr><th>Item</th><th>Source</th><th>Status</th></tr></thead><tbody>'+D.sources.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td class="rgst">${chip(r[2])}</td></tr>`).join('')+'</tbody></table>';
+    h+='<p class="rgleg">Status tags: <b>published (read)</b> the content for the number or method concerned was read in the publication or standard; <b>published (metadata verified)</b> the reference exists and its citation (authors, year, title, journal, volume, pages) was checked in Crossref or another scholarly metadata service, but its content was not re-read; <b>to verify</b> a citation that could not be verified, with what is missing; <b>published (second hand)</b> as reported by a secondary page; <b>figure</b> values read off a published figure, not from a table; <b>supplied</b> numbers supplied by the site author, not checked against the paper; <b>derived</b> own derivation from a mass balance or first principles; <b>memory</b> written from memory, not checked; <b>existence confirmed</b> the reference exists (title, year), its content was not read; <b>classical</b> standard method, reference still to add; <b>on the page</b> the rule or default is shown and editable in the tool itself. A reference is listed only when its existence was confirmed; when only the record is known, the details are left out rather than guessed.</p>'}
+  if(D.validation&&D.validation.length)h+='<h2>Validation</h2><ul>'+D.validation.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  if(D.limits&&D.limits.length)h+='<h2>Limits and not implemented</h2><ul>'+D.limits.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  h+=`<p class="rgleg">Last updated ${D.date||'12 October 2026'}.</p></div>`;
+  const box=document.createElement('div');box.id='rgm';box.innerHTML=h;document.body.appendChild(box);
+  const top=document.querySelector('.top'),btn=document.createElement('button');btn.type='button';btn.className='rgm-btn';btn.textContent='Method & sources';
+  const bar=top&&top.querySelector('.bar'),back=top&&Array.from(top.children).find(e=>e.tagName==='A');
+  if(bar)bar.appendChild(btn);else if(top)top.insertBefore(btn,back||null);else{btn.style.cssText='position:fixed;right:10px;top:10px;z-index:50;background:#4a5a4e';document.body.appendChild(btn)}
+  function set(on){box.classList.toggle('on',on);btn.classList.toggle('on',on);btn.textContent=on?'← Back to the tool':'Method & sources';
+    if(on){const r=top?top.getBoundingClientRect():{bottom:0};box.style.top=Math.max(0,Math.round(r.bottom))+'px';box.scrollTop=0}}
+  btn.onclick=()=>set(!box.classList.contains('on'));
+  // ---- Tools menu: switch between the tool pages without going back to the site
+  (function(){
+    const CAT=[['Workflow canvas',[['Workflow canvas','workflow']]],['0 · Prepare the data',[['LAS checker','las-checker'],['LAS merge','las-merge'],['Log predictor','logpred'],['ZMAP checker','zmap-checker'],['Plot digitizer','digitizer'],['Continuous map digitizer','mapdigitizer'],['Discrete map digitizer','discretemap'],['Well-log digitizer','logdigitizer']]],['1 · Stratigraphic and depositional framework',[['Log correlation (DTW)','logcorr'],['Lithology from well logs','lithology'],['Multimineral solver','multimineral'],['TR cycles','tr-cycles'],['GDE map generator','gdemap3']]],['2 · Map the play',[['Map interpolation','gridding'],['Facies mapping','facies'],['Variogram','variogram'],['Grid attributes','gridattr']]],['3 · Source rock and charge',[['Rock-Eval QC','rockeval'],['Source rock potential','source'],['TOC from well logs','toclog'],['Biomarkers','biomarkers'],['Chromatogram','chromatogram'],['Ternary diagram','ternary'],['PVT fluid behaviour','pvt']]],['4 · Burial, heat and timing',[['BHT correction','bht'],['Compaction fit','compaction'],['Burial history (1D)','burial'],['Source rock kinetics','kinetics'],['Thermal maturity','maturity'],['Petroleum system events','psec']]],['5 · Prospect: volumes and risk',[['Distribution fitting','distfit'],['Contact and well POS','wellpos'],['Gas volumetrics','gasvol'],['CO2 storage capacity','co2'],['Prospect risking','risking'],['POS map','posmap'],['Traps and drainage areas','drainage']]],['6 · Portfolio and decision',[['Portfolio consolidation','portfolio'],['Decision tree & VOI','voi'],['Fiscal regimes','fiscal'],['MCDA AHP','mcda-ahp'],['MCDA PROMETHEE','mcda-promethee'],['Field development screening','fdp'],['Decline curve analysis','dca']]],['7 · Utilities',[['Colour-blind check','cvd'],['Convex & concave hulls','hull'],['Clustering','clustering']]]];
+    const top=document.querySelector('.top');if(!top)return;
+    const cur=(location.pathname.replace(/\/index\.html$/,'/').split('/').filter(Boolean).pop()||'');
+    const st=document.createElement('style');st.textContent=`
+.rgnav{position:relative;display:inline-block}
+.rgnav>button{font:inherit;font-size:.8rem;border:1px solid rgba(245,243,237,.55);background:transparent;color:#f5f3ed;border-radius:4px;padding:.2rem .6rem;cursor:pointer}
+.rgnav>button:hover,.rgnav>button[aria-expanded=true]{background:#f5f3ed;color:#4a5a4e;border-color:#f5f3ed}
+.rgnav .rgmenu{display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:80;background:#f5f3ed;color:#232220;border:1px solid #c9c4b6;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.22);padding:12px 14px;width:max-content;max-width:min(92vw,760px);font:13px/1.4 Inter,system-ui,sans-serif;columns:2 230px;column-gap:22px}
+.rgnav.on .rgmenu{display:block}
+.rgnav .rgmenu h3{font:600 .72rem Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:#5c5a52;margin:0 0 4px;break-after:avoid}
+.rgnav .rgmenu div{break-inside:avoid;margin-bottom:12px}
+.rgnav .rgmenu a{display:block;color:#232220;text-decoration:none;border:0;opacity:1;font-size:.84rem;padding:3px 6px;border-radius:4px}
+.rgnav .rgmenu a:hover{background:#e2ded3}
+.rgnav .rgmenu a.cur{background:rgba(74,90,78,.18);font-weight:600}
+.rgnav .rgmenu a.home{margin-bottom:10px;border-bottom:1px solid #c9c4b6;border-radius:0;column-span:all}
+@media(max-width:700px){.rgnav{position:static}.rgnav .rgmenu{position:fixed;left:8px;right:8px;top:56px;width:auto;max-width:none;columns:1;max-height:calc(100vh - 70px);overflow:auto}}`;
+    document.head.appendChild(st);
+    const w=document.createElement('span');w.className='rgnav';
+    const b=document.createElement('button');b.type='button';b.textContent='Tools ▾';b.setAttribute('aria-haspopup','true');b.setAttribute('aria-expanded','false');
+    const m=document.createElement('nav');m.className='rgmenu';m.setAttribute('aria-label','Tools');
+    m.innerHTML='<a class="home" href="../">← Back to the site</a>'+CAT.map(([c,l])=>'<div><h3>'+c+'</h3>'+l.map(([n,s])=>'<a href="../'+s+'/"'+(s===cur?' class="cur" aria-current="page"':'')+'>'+n+'</a>').join('')+'</div>').join('');
+    w.appendChild(b);w.appendChild(m);
+    const h1=top.querySelector('h1');if(h1&&h1.nextSibling)top.insertBefore(w,h1.nextSibling);else top.appendChild(w);
+    const set=on=>{w.classList.toggle('on',on);b.setAttribute('aria-expanded',on?'true':'false')};
+    b.onclick=e=>{e.stopPropagation();set(!w.classList.contains('on'))};
+    document.addEventListener('click',e=>{if(!w.contains(e.target))set(false)});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&w.classList.contains('on')){set(false);b.focus()}});
+  })();
+
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&box.classList.contains('on'))set(false)});
+  window.addEventListener('resize',()=>{if(box.classList.contains('on'))set(true)});
+})
+({"what":"Runs entirely in your browser: nothing you load leaves your machine. From a depth grid (ZMAP+, depth positive downwards) of the top of a carrier bed or reservoir, the page finds the structural traps by spill-point analysis and organises them as a tree (structure 2 and its sub-structures 2-1, 2-2 …), gives for each trap its crest, spill point, column, closure area and gross rock volume, computes the drainage area of each trap (where hydrocarbons migrating up the steepest slope end in it), draws the steepest-slope lines (migration pathways) and, as an option, the fill-spill chain from trap to trap with cumulative drainage areas.","method":[
+"<b>Input.</b> Depth d positive downwards (negative values are depths above sea level and are used as they are); the page works on the elevation h = −d. Null nodes (the null of the ZMAP+ header and the values listed in the Null values field) are no data. A node on the grid border or next to a null node is an <i>edge</i> node: fluid that reaches it leaves the mapped area. Neighbourhood: 8 neighbours everywhere. Units: a unit label for the grid values (m by default, or ms / s for a time horizon) and one for x and y (m by default; with a time unit for the values it is m, otherwise the same as the values); only labels.",
+"<b>Culminations and closures (spill-point analysis, merge tree).</b> The valid nodes are swept from the shallowest to the deepest (sorted by depth, then by node index for ties) and grouped by union-find. A node with no swept neighbour starts a new component: a culmination (local minimum of depth). When two or more still-closed components meet at a node, that node is their saddle (spill point): each of them is a closure that spills there, and they become the children of a new parent closure that keeps growing. When a closed component reaches an edge node it leaks: its spill point is that node, at that depth, and it is finished. A closed component that meets a finished (leaked) one spills into it (a fill-spill link): it does not become its child. This is the spill-point analysis of Nilsen et al. (2015) and the merge tree of the immersion (watershed) view of Vincent and Soille (1991), applied to the surface turned upside down.",
+"<b>Trap figures.</b> For each closure: crest = its shallowest node; spill point = the node where it spills, spill depth = its depth; column = spill − crest; closure = the nodes of the component strictly shallower than the spill depth; closure area = number of these nodes × dx·dy (node-centred convention: each node stands for the cell dx × dy around it); gross rock volume GRV = Σ (spill − d) × dx·dy over those nodes (the GRV curve against the contact depth is in the card under the table). With a constant gross reservoir thickness T: GRV<sub>T</sub> = Σ min(spill − d, T) × dx·dy (rock between the top and min(spill, top + T)).",
+"<b>GRV curve.</b> For a selected trap, GRV(c) = Σ (c − d) × dx·dy and area(c) = number of nodes × dx·dy over the nodes of the trap shallower than the contact depth c, for c from the crest (0) to the spill depth (the table values). Contacts: the crest, the multiples of the step, the spill depth. Below the saddle of a structure the nodes of its sub-structures are all counted, so the curve is the sum of their own curves; with the thickness T the dashed curve is Σ min(c − d, T) × dx·dy. The contact is flat (horizontal in depth) and the closure at contact c is every node of the trap shallower than c: a contact above the saddle of two culminations gives two separate closures, counted together. CSV: trap, contact_depth, column (c − crest), area, grv (and the thickness version).",
+"<b>Probabilistic GRV.</b> Monte Carlo on the selected trap, independent draws (no correlation between inputs), seeded generator, plain sampling (no Latin hypercube). Per trial: column H above the crest (empty = full to spill), contact gradient G (dimensionless) and azimuth az (degrees clockwise from north, direction towards which the contact deepens), optional true stratigraphic thickness TST, net-to-gross. Contact at a node: C = min(crest + H + G·(Δx sin az + Δy cos az), spill), with (Δx, Δy) the offset of the node from the crest, so the fill never exceeds the closure. Vertical thickness Tv = TST / cos(dip), tan(dip) = |∇z| of the top (x, y and depth in the same unit). Rock volume = Σ max(0, min(C − d, Tv)) × dx·dy over the nodes of the trap; net = gross × net-to-gross. P90 is the 10 % quantile of the trials (low case). The lognormal fit uses the mean and standard deviation of ln(volume). The base is the top shifted by Tv (parallel base); no base grid, no evaluation polygon, no net-pay map in this version. The exported GRV is the gross volume; Gas volumetrics applies its own net-to-gross.",
+"<b>Noise thresholds.</b> A closure is a trap when its column is above 0 and at least the minimum column, and it has at least the minimum number of nodes. Column and area never decrease from a closure to the closure that holds it, so the rule is consistent: a small sub-closure is merged into its parent (its nodes and its culmination belong to the parent), a small top-level closure is dropped (its drainage is reported as “closures below the thresholds”; with fill-spill its charge goes on from its spill point). A trap left with a single sub-closure is the same structure: the sub-closure is removed and its own sub-closures move up, so a structure with a single culmination has no children.",
+"<b>Naming.</b> Top-level structures (closures that spill to the edge, to a null area or into another structure) are numbered 1, 2, 3 … in the order of the X of their crest, then of the Y of the crest when two crests have the same X. Sub-structures are named after their parent: 2-1, 2-2 … with the same order on their own crests, recursively (2-1-1, 2-1-2 inside 2-1). Structure 2 is the whole (global) closure; its first sub-structure often shares its crest.",
+"<b>Drainage areas.</b> Every valid node migrates to its steepest-ascent neighbour (D8 of O'Callaghan and Mark 1984 applied to h: the neighbour with the largest depth decrease per distance; ties: first in a fixed order). A node with no shallower neighbour is a sink. Flats: a flat cell with no shallower neighbour is routed, breadth first, to the nearest cell of the same flat that has a shallower neighbour (the “towards lower terrain” gradient of the flat resolution of Barnes, Lehman and Mulla 2014b, here towards shallower depth; their second gradient, away from higher terrain, is not used); a flat with no outlet is one culmination (it drains to one node, on the edge if the flat touches the edge). A sink on the edge or next to a null area means “drains out of the map”. The drainage area of a trap = the nodes whose path ends in one of its culminations (for a structure: the union of its sub-structures and of its own culminations).",
+"<b>Fill-spill (option, off by default).</b> Every trap is assumed full (differential entrapment, Gussow 1954): its charge leaves at the spill point, follows the steepest ascent on the leaked side to the next culmination and so to the next structure, or out of the map. Cumulative drainage area of a structure = its own drainage area + the cumulative areas of every structure that spills into it (recursively). Closures below the thresholds pass their charge on. Inside a structure the sub-structures fill and spill into each other at their common saddle, then fill the parent together: cumulative areas are given for the top-level structures only.",
+"<b>Steepest-slope lines.</b> From seed nodes on a regular lattice (spacing set by you), each line is traced up the slope on the continuous surface: depth gradient by central differences at the nodes, interpolated bilinearly, followed against the gradient with a fixed step of a quarter of a cell and a midpoint (second-order Runge-Kutta) step. Such a line is perpendicular to the depth contours: the migration path of the ray-tracing (flowpath) approach of Sylta (1991) and Hantschel and Kauerauf (2009). A line stops where depth no longer decreases (a culmination, it is then closed on the culmination node), on the map edge or next to a null area; the trap it ends in is the one of the D8 drainage of its last node. Tracing on the interpolated gradient rather than node to node gives smooth lines that do not follow the 45° directions of D8. Main pathways: the D8 flow accumulation (number of nodes draining through a node, O'Callaghan and Mark 1984) above a threshold, drawn wider where more area drains through. With fill-spill the chain continues the pathway from each spill point to the next trap.",
+"<b>Polygons.</b> The outline of a set of nodes follows the sides of their cells: boundary sides are oriented with the inside on the left and joined into rings (outer rings counter-clockwise, holes clockwise, as RFC 7946 asks); at a vertex where two cells touch only by a corner the walk turns left, so the rings stay simple; collinear vertices are dropped. The polygon area is exactly the number of nodes × dx·dy. Drainage areas are exported as one feature per area (a MultiPolygon when the nodes are joined only by corners), closures as one feature per trap (nested traps overlap, as closures do).",
+"<b>Assumptions.</b> Migration perpendicular to the depth contours on the top of the carrier (buoyancy only, along the steepest ascent); no capillary pressure, no hydrodynamic flow, no change of carrier or seal; faults and fault seal are not modelled (map faults as null areas if they leak, or edit the grid); all traps are full when fill-spill is on (no charge volumes); the grid resolution sets the smallest closure and saddle that can be seen."],
+"sources":[
+["Differential entrapment, fill-spill from trap to trap","Gussow, W. C. (1954), Differential entrapment of oil and gas: a fundamental principle, AAPG Bulletin 38(5), 816–853, doi 10.1306/5CEADF11-16BB-11D7-8645000102C1865D (citation checked in Crossref; not re-read)","published (metadata verified)"],
+["Spill-point analysis: traps, sub-traps, spill points and the spill tree on a top-surface grid","Møll Nilsen, H., Lie, K.-A., Møyner, O. &amp; Andersen, O. (2015), Spill-point analysis and structural trapping capacity in saline aquifers using MRST-co2lab, Computers &amp; Geosciences 75, 33–43, doi 10.1016/j.cageo.2014.11.002 (citation checked in Crossref; not re-read; the sweep, the thresholds and the naming rule of this page are its own implementation)","published (metadata verified)"],
+["Immersion view of the surface (catchment basins grow from the minima and meet at saddles)","Vincent, L. &amp; Soille, P. (1991), Watersheds in digital spaces: an efficient algorithm based on immersion simulations, IEEE Transactions on Pattern Analysis and Machine Intelligence 13(6), 583–598, doi 10.1109/34.87344 (citation checked in Crossref; not re-read)","published (metadata verified)"],
+["Secondary migration along the steepest ascent of the carrier top (ray tracing), drainage areas","Sylta, Ø. (1991), Modelling of secondary migration and entrapment of a multicomponent hydrocarbon mixture using equation of state and ray-tracing modelling techniques, Geological Society, London, Special Publications 59, 111–122, doi 10.1144/GSL.SP.1991.059.01.07 (citation checked in Crossref; not re-read)","published (metadata verified)"],
+["Flowpath (ray-tracing) migration, drainage areas and fill-spill in basin modelling","Hantschel, T. &amp; Kauerauf, A. I. (2009), Fundamentals of Basin and Petroleum Systems Modeling, Springer, Berlin, doi 10.1007/978-3-540-72318-9 (book; title, year and publisher checked in Crossref, authors in OpenAlex; not re-read)","published (metadata verified)"],
+["D8 flow direction (steepest descent to one of 8 neighbours) and flow accumulation","O'Callaghan, J. F. &amp; Mark, D. M. (1984), The extraction of drainage networks from digital elevation data, Computer Vision, Graphics, and Image Processing 28(3), 323–344, doi 10.1016/S0734-189X(84)80011-0 (citation checked in Crossref; not re-read; used here on h = −depth, i.e. steepest ascent)","published (metadata verified)"],
+["Flat resolution (routing across flats towards their outlet)","Barnes, R., Lehman, C. &amp; Mulla, D. (2014b), An efficient assignment of drainage direction over flat surfaces in raster digital elevation models, Computers &amp; Geosciences 62, 128–135, doi 10.1016/j.cageo.2013.01.009 (citation checked in Crossref; not re-read; only the gradient towards the outlet is used, by a breadth-first search)","published (metadata verified)"],
+["Priority-flood (context: the depression-filling view of the same spill levels)","Barnes, R., Lehman, C. &amp; Mulla, D. (2014a), Priority-flood: an optimal depression-filling and watershed-labeling algorithm for digital elevation models, Computers &amp; Geosciences 62, 117–127, doi 10.1016/j.cageo.2013.04.024 (citation checked in Crossref; not re-read; the page does not use it: the merge-tree sweep gives the same spill depths and the tree as well)","published (metadata verified)"],
+["Multiple-direction flow (D∞), for comparison","Tarboton, D. G. (1997), A new method for the determination of flow directions and upslope areas in grid digital elevation models, Water Resources Research 33(2), 309–319, doi 10.1029/96WR03137 (citation checked in Crossref; not re-read; NOT used: D8 keeps each node in one drainage area)","published (metadata verified)"],
+["Steepest-slope lines on the bilinear interpolation of the gradient, midpoint (Runge-Kutta 2) step; closure area and GRV sums; outline of cells into polygons; naming rule; thresholds","Classical numerical methods and choices of this page","on the page (no publication)"],
+["ZMAP+ reading and the list of null-like values","Same reader as the ZMAP checker of this site; its sources are listed on that page","on the page (no publication)"],
+["Default thresholds (10 depth units, 4 nodes), synthetic example","Choices of the site author, editable","on the page (no publication)"]],
+"validation":[
+"Regression test scripts/drainage_test.mjs (run with Node): a single paraboloid dome d = 1000 + r²/200 on a 61 × 61 grid (spacing 10): crest at the centre at 1000, leak at the shallowest border node (1450), column 450, closure nodes and GRV equal to a direct count and sum over the nodes shallower than 1450; the closure area is within 2 % of the analytic disc area π·200·450 and the GRV within 3 % of the paraboloid volume ½·π·200·450·450; with a reservoir thickness of 50 the GRV equals Σ min(spill − d, 50)·dx·dy.",
+"Two domes joined by a saddle: spill of both at the saddle node (its depth equals a brute-force minimax path search between the crests), parent with the two children, names 1, 1-1 (west), 1-2 (east); recursive case with a culmination split in two gives 1-1-1 and 1-1-2; two crests with the same X are ordered by Y; a structure with one culmination has no child.",
+"Drainage: the drainage nodes of all traps + closures below the thresholds + drains out of the map = all valid nodes; flow accumulation summed over the sinks = number of valid nodes; nulls inside the map are edges (a dome cut by a null area leaks there); a flat-topped dome is one culmination and all its flat nodes drain to it.",
+"Noise thresholds: raising the minimum column or area removes sub-structures consistently (the parent keeps its numbers); fill-spill off by default (no cumulative area); with fill-spill on, a three-trap chain gives the right links, cumulative areas equal to the sums along the chain, and all charge reaches “out of the map”.",
+"Negative depths (horizon above sea level) give the same traps as the same grid shifted down; ZMAP+ reading of a small file with header nulls and a −999 node; GeoJSON rings closed, outer counter-clockwise, and polygon areas equal to the node counts × dx·dy (closures and drainage areas, holes included).",
+"Steepest-slope lines: on the paraboloid dome every step is radial (perpendicular to the circular contours; worst 0.000°) and every line ends on the crest node; on a Gaussian dome whose top lies between nodes, every step more than 25 m from the top is radial within 0.08° (test limit 2°) and every line ends within one cell of the top, in trap 1.",
+"Performance (Node, 2 December 2026): a 500 × 500 grid with 40 domes and a ripple: analysis 0.23 s (246 raw closures, 21 traps), 840 steepest-slope lines 0.24 s, GeoJSON 0.03 s; the synthetic example (161 × 121) takes about 0.05 s."],
+"limits":[
+"Migration by buoyancy along the steepest ascent of one surface only: no capillary entry pressure, no hydrodynamic tilt, no carrier heterogeneity, no vertical leakage; faults and fault seal are not modelled (a leaking fault can be cut out of the grid as a null area).",
+"Fill-spill assumes every trap is full (no charge volumes, no timing); inside a structure the sub-structures share their charge at their saddle, so cumulative areas are given for the top-level structures only.",
+"Closures and saddles smaller than the grid spacing are not seen; a structure cut by the map edge or a null area leaks there (its true spill may be elsewhere, outside the map).",
+"D8 sends each node to one neighbour: drainage boundaries follow the grid and can be biased towards the 8 directions on smooth slopes; the steepest-slope lines (continuous) show the true direction.",
+"Polygons follow the cell sides (stair-step outlines), not interpolated contours; the closure outline at the spill depth is therefore the set of nodes shallower than the spill, as used in the area and GRV.",
+"Only ZMAP+ grids are read; the units are labels (no conversion between feet and metres, between time and depth). With a time horizon (TWT) the closures, columns and areas are valid in time and plan, but the GRV is area × time: not a volume, and the thickness option (a length) does not apply."],
+"date":"2 December 2026"});
+</script>
+<p id="build-stamp" style="margin:0;padding:14px 12px 18px;text-align:center;font:11px/1.4 system-ui,sans-serif;color:#8a867b;letter-spacing:.02em">Last updated <time datetime="2026-12-17T18:47:41Z">2026-12-17 18:47 UTC</time><span id="build-size"></span> · <a href="../privacy/" style="color:inherit">Privacy</a></p><style>@media print{#build-stamp{display:none}}</style><script>(function(){var t=document.querySelector('#build-stamp time');if(!t)return;var d=new Date(t.getAttribute('datetime'));if(isNaN(d))return;try{t.textContent=d.toLocaleString(undefined,{year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}catch(e){}})();(function(){var s=document.getElementById('build-size');if(!s||!window.fetch)return;fetch('../' + 'site-size.json').then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.bytes>0)s.textContent=' \u00b7 '+(j.bytes/1e6).toFixed(1)+' MB'}).catch(function(){})})()</script></body></html>

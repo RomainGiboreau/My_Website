@@ -1,0 +1,1139 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>POS map</title>
+<link rel="canonical" href="https://RomainGiboreau.github.io/My_Website/posmap/">
+<meta name="description" content="Common risk segment (CRS) mapping and chance of success on a structure: play element chance maps from grids, traffic-light classes or polygons, composite COS map, closures by spill-point analysis (crest, spill, column, area, GRV), chances inside each prospect and a Prospect risking file. Runs entirely in your browser.">
+<link rel="stylesheet" href="../stylesheets/fonts.css">
+<style>
+
+:root{--bg:#eeece6;--card:#f5f3ed;--alt:#e2ded3;--fg:#232220;--mut:#5c5a52;--line:#c9c4b6;--acc:#4a5a4e;--acc2:#a8623a}
+html{color-scheme:light only}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,sans-serif}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;margin:0}
+.top{background:var(--acc);color:#f5f3ed;display:flex;gap:6px 24px;flex-wrap:wrap;align-items:baseline;justify-content:space-between;padding:12px 18px}
+.top h1{font-size:1.15rem;font-weight:700}
+.top a{color:#f5f3ed;opacity:.88;font-size:.85rem;text-decoration:none;border-bottom:1px solid rgba(245,243,237,.45)}
+.layout{display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px;padding:14px 16px 32px}
+.side{display:flex;flex-direction:column;gap:12px;min-width:0}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.panel h2{font-size:.95rem;font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:8px}
+.panel h2 .n{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--acc);color:#f5f3ed;font-size:.72rem}
+.hint{color:var(--mut);font-size:.78rem;margin:2px 0 8px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
+button,select,input[type=text],input[type=number]{font:inherit;font-size:.85rem;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:4px;padding:.3rem .55rem}
+button{cursor:pointer;background:var(--card)}
+button:hover{border-color:var(--acc)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#f5f3ed}
+button.on{background:var(--alt);border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+button:disabled{opacity:.5;cursor:default}
+.grid2{display:grid;grid-template-columns:auto 1fr 90px;gap:4px 8px;align-items:center;font-size:.82rem}
+.grid2 input{width:100%}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--line)}
+.dot.ok{background:var(--acc)}
+.stage{position:relative;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;height:max(430px,64vh);touch-action:none}
+canvas#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tools{position:absolute;left:8px;top:8px;display:flex;gap:6px;z-index:2}
+.tools button{background:rgba(245,243,237,.94)}
+#loupe{position:absolute;right:8px;top:8px;width:150px;height:150px;border:2px solid var(--acc);border-radius:6px;background:#fff;z-index:2;display:none;image-rendering:pixelated}
+.ro{position:absolute;left:8px;bottom:8px;background:rgba(245,243,237,.94);border:1px solid var(--line);border-radius:4px;padding:2px 8px;font-size:.78rem;color:var(--mut);z-index:2;font-variant-numeric:tabular-nums}
+.drop{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--mut);pointer-events:none;padding:24px}
+.drop b{font-family:"Space Grotesk",Inter,sans-serif;font-size:1.1rem;color:var(--fg)}
+.msg{font-size:.8rem;color:var(--mut);min-height:1.2em}
+.msg.err{color:var(--acc2)}
+.dpanel{margin-top:12px}
+.tw{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:6px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:.8rem;font-variant-numeric:tabular-nums}
+th,td{padding:3px 8px;text-align:right;border-bottom:1px solid var(--line)}
+th{position:sticky;top:0;background:#d6d1c2;font-family:"Space Grotesk",Inter,sans-serif;font-weight:600}
+tbody tr{cursor:pointer}tbody tr.sel{background:rgba(74,90,78,.16)}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.sw{display:inline-block;width:22px;height:22px;border-radius:4px;border:1px solid var(--line);vertical-align:middle;background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/8px 8px}
+label.inl{display:flex;gap:6px;align-items:center;font-size:.82rem}
+.note{color:var(--mut);font-size:.74rem;line-height:1.4;margin-top:10px}
+.panel h2{cursor:pointer;user-select:none;margin-bottom:0}
+.panel h2 .tt{margin-left:auto}
+.panel h2 .chev{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--mut);transition:transform .15s}
+.panel.collapsed h2 .chev{transform:rotate(-90deg)}
+.panel .body{margin-top:6px}
+.panel.collapsed .body{display:none}
+.tt{position:relative;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--mut);font:600 .68rem Inter,sans-serif;cursor:help;flex:none}
+.tt:hover,.tt:focus{border-color:var(--acc);color:var(--acc);outline:none}
+.tt::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);right:-6px;width:260px;padding:8px 10px;background:var(--fg);color:#f5f3ed;border-radius:6px;font:400 .76rem/1.4 Inter,sans-serif;text-align:left;white-space:normal;box-shadow:0 4px 14px rgba(0,0,0,.22);z-index:20;opacity:0;visibility:hidden;transition:opacity .12s;pointer-events:none}
+.tt:hover::after,.tt:focus::after{opacity:1;visibility:visible}
+.top .tt{background:transparent;border-color:rgba(245,243,237,.55);color:#f5f3ed}
+.top .tt:hover,.top .tt:focus{border-color:#fff;color:#fff}
+.top .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.top .bar select,.top .bar button{padding:.2rem .5rem;font-size:.8rem}
+.top .bar button.pri{background:#f5f3ed;color:var(--acc);border-color:#f5f3ed}
+.top .bar label{display:flex;gap:4px;align-items:center;font-size:.8rem}
+.top .bar .msg{color:#f5f3ed;opacity:.9;min-height:0;font-size:.78rem}
+.top{align-items:center}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+
+.stage{position:relative;height:max(520px,76vh)}
+.banner{pointer-events:none;position:absolute;left:50%;top:10px;transform:translateX(-50%);max-width:80%;z-index:3;background:var(--fg);color:#f5f3ed;border-radius:6px;padding:7px 14px;font-size:.84rem;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.banner.err{background:var(--acc2)}
+.panel h2{cursor:pointer;user-select:none;margin-bottom:0}
+.panel h2 .tt{margin-left:auto}
+.panel h2 .chev{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--mut);transition:transform .15s}
+.panel.collapsed h2 .chev{transform:rotate(-90deg)}
+.panel .body{margin-top:6px}.panel.collapsed .body{display:none}
+.tt{position:relative;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--mut);font:600 .68rem Inter,sans-serif;cursor:help;flex:none}
+.tt:hover,.tt:focus{border-color:var(--acc);color:var(--acc);outline:none}
+.tt::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);right:-6px;width:280px;padding:8px 10px;background:var(--fg);color:#f5f3ed;border-radius:6px;font:400 .76rem/1.4 Inter,sans-serif;text-align:left;white-space:normal;box-shadow:0 4px 14px rgba(0,0,0,.22);z-index:20;opacity:0;visibility:hidden;transition:opacity .12s;pointer-events:none}
+.tt:hover::after,.tt:focus::after{opacity:1;visibility:visible}
+.top .tt{background:transparent;border-color:rgba(245,243,237,.55);color:#f5f3ed}
+.top .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.top .bar button{padding:.2rem .5rem;font-size:.8rem}
+.top .bar button.pri{background:#f5f3ed;color:var(--acc);border-color:#f5f3ed}
+.top .bar label{display:flex;gap:4px;align-items:center;font-size:.8rem}
+.top .bar .msg{color:#f5f3ed;opacity:.9;min-height:0;font-size:.78rem}
+.top{align-items:center}
+.side{position:sticky;top:8px;align-self:start;max-height:calc(100vh - 16px);overflow-y:auto;padding-right:2px}
+textarea{width:100%;font:12px/1.35 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:4px;padding:6px;resize:vertical;white-space:pre}
+.pg{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:center;font-size:.82rem;margin:4px 0}.pg input,.pg select{width:100%}
+.g3{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:4px 8px;align-items:center;font-size:.82rem}.g3 input{width:100%}
+canvas.v{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:4px;margin-top:6px}
+table.cvt{width:100%;font-size:.76rem;margin-top:6px}table.cvt th,table.cvt td{padding:2px 5px;text-align:right}table.cvt th:first-child,table.cvt td:first-child{text-align:left}
+table.cvt tr.best td{background:rgba(74,90,78,.18);font-weight:600}table.cvt .err{color:var(--acc2);text-align:left}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}.side{position:static;max-height:none}}
+
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tabs button{padding:.35rem .9rem}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:12px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px 8px 8px;position:relative;min-width:0}
+.card h3{font:600 .86rem "Space Grotesk",Inter,sans-serif;margin:2px 4px 2px;display:flex;align-items:center;gap:6px}
+.card h3 .sp{margin-left:auto}
+.card h3 button{padding:.05rem .4rem;font-size:.72rem}
+.card canvas{width:100%;height:340px;display:block}
+.card.wide{grid-column:1/-1}.card.wide canvas{height:460px}
+.legend{display:flex;gap:4px 14px;flex-wrap:wrap;font-size:.8rem;margin:0 0 10px;color:var(--mut)}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;border:1px solid #232220;vertical-align:-1px;margin-right:4px}
+.legend i.x{border:none;background:none;width:auto;height:auto;font-style:normal;color:#9a968a;font-weight:700;margin-right:3px}
+#tip{position:fixed;z-index:50;pointer-events:none;background:var(--fg);color:#f5f3ed;border-radius:6px;padding:5px 9px;font-size:.76rem;line-height:1.35;display:none;max-width:300px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.chip{display:inline-block;padding:0 7px;border-radius:9px;font-size:.72rem;font-weight:600}
+.chip.ok{background:rgba(74,90,78,.2);color:#3a4a3e}.chip.warn{background:rgba(168,98,58,.2);color:#8a4e2c}.chip.masked{background:#e3dfd2;color:#5c5a52}.chip.excluded{background:#d8c9c2;color:#7a3a2a}
+.rules{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:start;font-size:.8rem}
+.rules .r{display:contents}.rules input[type=number]{width:62px;padding:.1rem .3rem}.rules select{padding:.1rem .2rem;font-size:.76rem}
+.rules .act{display:block;margin-top:2px}
+.sum{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 10px}.sum div{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:.8rem}.sum b{font:700 1.2rem "Space Grotesk",Inter,sans-serif;display:block}
+.tw.tall{max-height:62vh}
+td.l,th.l{text-align:left}
+.pane{display:none}.pane.on{display:block}
+.empty{padding:40px 16px;text-align:center;color:var(--mut)}
+
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:0 0 12px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-width:0}
+.tile small{display:block;color:var(--mut);font-size:.74rem}
+.tile b{font:700 1.5rem "Space Grotesk",Inter,sans-serif;font-variant-numeric:tabular-nums}
+.tile.key{border-left:6px solid var(--acc)}.tile.key2{border-left:6px solid var(--acc2)}
+.seg{display:inline-flex;border:1px solid rgba(245,243,237,.55);border-radius:5px;overflow:hidden}
+.top .bar .seg button{border:0;border-radius:0;background:transparent;color:#f5f3ed;padding:.2rem .7rem}
+.top .bar .seg button.on{background:#f5f3ed;color:var(--acc)}
+.top .bar>button{background:transparent;color:#f5f3ed;border-color:rgba(245,243,237,.55)}
+.top .bar>button:hover{background:#f5f3ed;color:var(--acc)}
+.banner-err{background:var(--acc2);color:#f5f3ed;border-radius:8px;padding:8px 12px;margin:0 0 12px;font-size:.84rem}
+.banner-err ul{margin:4px 0 0 18px;padding:0}
+.cards{grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr))}
+.card canvas{height:300px}
+.svgw{overflow:auto;max-height:960px;padding:4px}
+.svgw svg{display:block}
+.svgw svg .nd{cursor:pointer}
+table.cm{width:auto;margin:6px 0}table.cm th,table.cm td{padding:2px 4px;border:0;text-align:center;background:none;position:static;font:500 .8rem Inter,sans-serif}
+table.cm th{color:var(--mut)}table.cm input{width:64px}
+table.ed{font-size:.8rem}table.ed th,table.ed td{padding:2px 4px;text-align:left;white-space:nowrap}
+table.ed td input,table.ed td select{font-size:.8rem;padding:.12rem .3rem}
+table.ed td input.nm{width:150px}table.ed td input.fx{width:110px}table.ed td input.sm{width:64px}
+table.ed td.num{text-align:right;font-variant-numeric:tabular-nums;color:var(--mut)}
+table.ed td.act button{padding:0 .35rem;font-size:.74rem;margin-left:1px}
+table.ed tr.sel td{background:rgba(42,120,214,.12)}
+table.ed tbody tr{cursor:default}
+table.ed td.bad input{border-color:var(--acc2);box-shadow:inset 0 0 0 1px var(--acc2)}
+.ind{display:inline-block}
+.tsym{display:inline-block;width:14px;text-align:center;color:var(--mut)}
+.mut{color:var(--mut);font-size:.76rem;font-weight:400}
+.pol{font-size:.84rem}.pol ol{margin:4px 0 4px 18px;padding:0}.pol li{margin:3px 0}.pol .alt{color:var(--mut);font-size:.78rem}
+.vt td,.vt th{text-align:right}.vt td:first-child,.vt th:first-child{text-align:left}
+.ok{color:#3a4a3e}.warn{color:#8a4e2c}
+.hint .tt::after,.pg .tt::after{right:auto;left:-6px}
+.pg>span{display:flex;align-items:center;gap:4px}
+main{min-width:0}
+.layout[hidden],[hidden]{display:none!important}
+
+canvas.map{width:100%;height:min(66vh,620px);display:block;cursor:crosshair}
+canvas.map.sm{height:300px}
+h3.sec{font:600 .95rem "Space Grotesk",Inter,sans-serif;margin:16px 2px 8px}
+.card h3 select{font:600 .84rem "Space Grotesk",Inter,sans-serif;padding:.15rem .4rem}
+.el{border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin:0 0 8px;background:var(--bg)}
+.elh{display:flex;gap:6px;align-items:center}.elh input.nm{flex:1;min-width:0;font-weight:600}.elh button{padding:0 .45rem}
+.el .sw{width:12px;height:12px;border-radius:50%;flex:none;border:1px solid #232220}
+.card h3 .sw{width:11px;height:11px;border-radius:50%;border:1px solid #232220}
+table.ct{margin:4px 0;width:100%}table.ct td input.sm{width:62px}table.ct td input.cn{width:100%;min-width:90px}
+input.bad,input.badc{border-color:var(--acc2)!important;box-shadow:inset 0 0 0 1px var(--acc2)}
+.msg.err{color:#a8462a}
+table.pt td input.sm{width:72px;padding:.1rem .3rem}
+table.pt td,table.pt th{white-space:nowrap}
+table.pt tbody tr{cursor:pointer}table.pt tr.sel td{background:rgba(42,120,214,.12)}
+.pg .tt::after{right:auto;left:-6px}
+.vt td.l,.vt th.l{text-align:left}
+.side .tt::after{width:240px}
+/* Hints: the sticky sidebar scrolls (overflow-y:auto also clips x) and some "?" sit near the window edges, so the tt-fix script places every hint in fixed position inside the window */
+.tt.ttfix::after{position:fixed!important;left:var(--ttx)!important;right:auto!important;top:var(--tty)!important;bottom:auto!important;width:var(--ttw)!important;margin:0!important;z-index:60}
+</style><script data-goatcounter="https://romaingiboreau.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+<style id="rgm-start-css">
+/* Shared start screen and example menu (scripts/shared/start.css, synced into every tool page by scripts/sync_start.mjs). Do not edit inside a page. */
+.rgm-wrap{position:absolute;inset:0;z-index:20;background:var(--bg);overflow:auto;padding:0 0 12px}
+.rgm-empty{position:relative}
+.intro{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:28px 30px;max-width:900px}
+.intro h2{font:700 1.7rem/1.2 "Space Grotesk",Inter,sans-serif;margin:0 0 8px}
+.intro p{color:var(--mut);max-width:62ch;margin:0 0 18px}
+.intro .dz{border:2px dashed var(--line);border-radius:10px;padding:26px 18px;text-align:center;margin-bottom:22px}
+.intro .dz b{font:600 .95rem "Space Grotesk",Inter,sans-serif;color:var(--fg)}
+.intro .dz .dzn{color:var(--mut);font-size:.84rem}
+.intro .dz .row{justify-content:center;margin-top:10px}
+.intro .dz button{padding:.45rem 1rem;font-size:.9rem}
+.intro dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px 26px;margin:0}
+.intro dt{font:600 .9rem "Space Grotesk",Inter,sans-serif;margin-bottom:2px}
+.intro dd{margin:0;color:var(--mut);font-size:.82rem}
+body.dragging .intro .dz{border-color:var(--acc);background:rgba(74,90,78,.08)}
+.exsplit{display:inline-flex;vertical-align:middle}
+.exsplit>button:first-child{border-top-right-radius:0;border-bottom-right-radius:0}
+.exsplit>.excar{border-top-left-radius:0;border-bottom-left-radius:0;border-left-width:0;padding-left:.45rem;padding-right:.45rem;font-size:.7rem;line-height:1}
+.exmenu{position:fixed;z-index:1000;min-width:240px;max-width:340px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 22px rgba(0,0,0,.18);padding:4px;display:flex;flex-direction:column;text-align:left}
+.exmenu[hidden]{display:none}
+.exmenu button.exitem{display:block;width:100%;text-align:left;background:transparent;border:0;border-radius:6px;padding:6px 9px;font:inherit;color:var(--fg);cursor:pointer}
+.exmenu button.exitem:hover,.exmenu button.exitem:focus{background:var(--alt);outline:0}
+.exmenu .exitem b{display:block;font-weight:600;font-size:.84rem}
+.exmenu .exitem small{display:block;color:var(--mut);font-size:.74rem;line-height:1.3;margin-top:1px}
+.exmenu .extag{display:inline-block;margin-left:6px;padding:0 .4rem;border:1px solid var(--line);border-radius:999px;font-size:.66rem;font-weight:500;color:var(--mut);vertical-align:1px}
+.exmenu .exsep{font-size:.68rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);padding:6px 9px 2px}
+</style><script id="rgm-start">
+// Shared start screen and example menu (scripts/shared/start.js, synced into every tool page by scripts/sync_start.mjs). Do not edit inside a page.
+// RGM.examples(button, list): one example -> the button runs it; several -> the same button runs list[0] (the default) and a caret opens the menu of all.
+//   list item: {label, desc, tag, run}.   RGM.startCard(cfg): the card as a DOM node.   RGM.start(cfg): card laid over the page's main area while cfg.has() is false.
+//   cfg: {title, lead, drop, note, choose (function, or id of an <input type=file>, or null), chooseLabel, examples, exLabel, blocks:[[title,text]], has, host, sideExample (button id)}
+(function(){
+  var W=window.RGM=window.RGM||{};
+  function el(t,c,h){var e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e}
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  var menu=null,menuFor=null;
+  function closeMenu(){if(menu){menu.hidden=true;menuFor=null}}
+  function openMenu(anchor,list){
+    if(!menu){menu=el('div','exmenu');menu.hidden=true;menu.setAttribute('role','menu');document.body.appendChild(menu)}
+    if(menuFor===anchor&&!menu.hidden){closeMenu();return}
+    menu.innerHTML='';var group=null;
+    list.forEach(function(it){
+      if(it.group&&it.group!==group){group=it.group;menu.appendChild(el('div','exsep',esc(group)))}
+      var b=el('button','exitem','<b>'+esc(it.label)+(it.tag?'<span class="extag">'+esc(it.tag)+'</span>':'')+'</b>'+(it.desc?'<small>'+esc(it.desc)+'</small>':''));
+      b.type='button';b.setAttribute('role','menuitem');b.onclick=function(){closeMenu();it.run()};menu.appendChild(b)});
+    menu.hidden=false;menuFor=anchor;
+    var r=anchor.getBoundingClientRect(),vw=document.documentElement.clientWidth,vh=window.innerHeight;
+    var w=menu.offsetWidth,h=menu.offsetHeight,x=Math.min(Math.max(8,r.left),vw-w-8),y=r.bottom+4;
+    if(y+h>vh-8)y=Math.max(8,r.top-4-h);
+    menu.style.left=x+'px';menu.style.top=y+'px';
+    var f=menu.querySelector('button');if(f)f.focus()}
+  document.addEventListener('click',function(e){if(menu&&!menu.hidden&&!menu.contains(e.target)&&!(e.target.closest&&e.target.closest('.exsplit')))closeMenu()});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')closeMenu()});
+  addEventListener('resize',closeMenu);
+  W.examples=function(btn,list){
+    if(typeof btn==='string')btn=document.getElementById(btn);
+    if(!btn||!list||!list.length)return btn;
+    btn.type='button';
+    btn.onclick=function(){closeMenu();list[0].run()};
+    if(list.length<2)return btn;
+    var wrap=el('span','exsplit');btn.parentNode.insertBefore(wrap,btn);wrap.appendChild(btn);
+    var car=el('button','excar','▾');car.type='button';car.title='Choose an example';car.setAttribute('aria-label','Choose an example');car.setAttribute('aria-haspopup','true');
+    car.onclick=function(e){e.stopPropagation();openMenu(wrap,list)};wrap.appendChild(car);
+    btn.title=(btn.title?btn.title+' — ':'')+'default example: '+list[0].label;
+    return wrap};
+  // Replaces a <select> of named examples (first option = placeholder) by the same button + menu; picking runs the page's own change handler.
+  W.examplesFromSelect=function(sel){
+    if(typeof sel==='string')sel=document.getElementById(sel);
+    if(!sel)return;
+    var list=[].slice.call(sel.options).filter(function(o){return o.value!==''}).map(function(o){return{label:o.textContent,run:function(){sel.value=o.value;sel.dispatchEvent(new Event('change'))}}});
+    var b=el('button','','Example');b.id=sel.id+'Btn';b.title='Load an example';sel.parentNode.insertBefore(b,sel);sel.hidden=true;sel.style.display='none';
+    return W.examples(b,list)};
+  function chooseFn(c){if(typeof c==='function')return c;if(typeof c==='string')return function(){var i=document.getElementById(c);if(i)i.click()};return null}
+  W.startCard=function(cfg){
+    var s=el('section','intro rgm-start');
+    s.appendChild(el('h2','',esc(cfg.title)));
+    if(cfg.lead)s.appendChild(el('p','',esc(cfg.lead)));
+    var dz=el('div','dz');
+    dz.appendChild(el('b','',esc(cfg.drop||'Drop files here')));
+    if(cfg.note)dz.appendChild(el('div','dzn',esc(cfg.note)));
+    var row=el('div','row'),ch=chooseFn(cfg.choose);
+    if(ch){var b=el('button','pri',esc(cfg.chooseLabel||'Choose files…'));b.type='button';b.onclick=ch;row.appendChild(b)}
+    if(cfg.examples&&cfg.examples.length){var e=el('button','',esc(cfg.exLabel||'Try the example'));row.appendChild(e);W.examples(e,cfg.examples)}
+    if(row.childNodes.length)dz.appendChild(row);
+    s.appendChild(dz);
+    if(cfg.blocks&&cfg.blocks.length){var dl=el('dl');cfg.blocks.forEach(function(b){dl.appendChild(el('div','','<dt>'+esc(b[0])+'</dt><dd>'+esc(b[1])+'</dd>'))});s.appendChild(dl)}
+    return s};
+  W.start=function(cfg){
+    var host=typeof cfg.host==='string'?document.querySelector(cfg.host):(cfg.host||document.querySelector('main'));
+    if(!host)return;
+    if(cfg.sideExample!==false&&cfg.examples){var sb=document.getElementById(cfg.sideExample||'bExample');if(sb){sb.textContent='Example';sb.classList.remove('pri');W.examples(sb,cfg.examples)}}
+    var wrap=el('div','rgm-wrap');wrap.appendChild(W.startCard(cfg));host.appendChild(wrap);
+    var last=null;
+    function sync(){var e=!cfg.has();if(e===last)return;last=e;wrap.hidden=!e;host.classList.toggle('rgm-empty',e);host.style.minHeight=e?(wrap.firstChild.offsetHeight+12)+'px':''}
+    var q=0;function later(){if(!q)q=requestAnimationFrame(function(){q=0;sync()})}
+    new MutationObserver(later).observe(document.body,{childList:true,subtree:true,characterData:true});
+    document.addEventListener('change',later,true);document.addEventListener('click',function(){setTimeout(sync,0);later()},true);
+    if(window.ResizeObserver)new ResizeObserver(function(){if(!wrap.hidden)host.style.minHeight=(wrap.firstChild.offsetHeight+12)+'px'}).observe(wrap.firstChild);
+    sync();W.startSync=sync;return wrap};
+  addEventListener('dragover',function(){document.body.classList.add('dragging')});
+  addEventListener('dragleave',function(e){if(!e.relatedTarget)document.body.classList.remove('dragging')});
+  addEventListener('drop',function(){document.body.classList.remove('dragging')});
+})();
+</script><style id="rgm-fit-css">
+/* Window-fit layout: on a desktop window the page itself never scrolls vertically. The header keeps its height, .layout takes the rest of the window, and each column (left, centre, right) scrolls inside itself when its content is taller than the window. Below 901 px wide (phones) the normal stacked layout is kept. */
+@media (min-width:901px) and (min-height:460px){
+html{overflow-y:hidden}
+.layout{height:calc(100vh - var(--fitTop,60px));min-height:0;overflow:hidden;align-items:stretch;grid-template-rows:minmax(0,1fr)}
+.layout>.side,.layout>.rside{position:static;max-height:none;height:100%;align-self:stretch;overflow-y:auto}
+.layout>.rsz{position:static;align-self:stretch}
+.layout>main{height:100%;min-height:0;align-self:stretch;overflow-y:auto}
+}
+</style><script id="rgm-fit">
+/* --fitTop = distance from the top of the window to the top of the visible .layout (header height, which wraps on narrow windows) */
+(function(){var d=document.documentElement;function f(){var l=[].slice.call(document.querySelectorAll('.layout')).filter(function(e){return e.offsetParent!==null})[0];if(l)d.style.setProperty('--fitTop',Math.round(l.getBoundingClientRect().top+(window.pageYOffset||0))+'px')}
+addEventListener('resize',f);addEventListener('load',f);
+document.addEventListener('DOMContentLoaded',function(){f();var t=document.querySelector('.top');if(t&&window.ResizeObserver)new ResizeObserver(f).observe(t)})})();
+</script><script id="rgm-a11y">
+// SPDX-License-Identifier: GPL-3.0-or-later
+/* Accessible names for form controls. Source of truth for the <script id="rgm-a11y"> block copied into the tool pages by scripts/sync_a11y.mjs.
+   Every input / select / textarea that has no accessible name (no <label>, aria-label, aria-labelledby or title) gets an aria-label (data-a11y="auto"), taken from
+   its context: table column header + row label, else the text just before it, else the text of its container, else its placeholder, else its id.
+   Nothing visible changes. Controls created later by the page (tables rebuilt with innerHTML) are handled by a MutationObserver. */
+(function(){
+var SKIP={hidden:1,button:1,submit:1,reset:1,image:1};
+function clean(s){return(s||'').replace(/\s+/g,' ').replace(/[?:*]+\s*$/,'').trim()}
+function own(el){ // visible text of el without its controls, hints ("?"), scripts and styles
+  var c=el.cloneNode(true),k=c.querySelectorAll('select,textarea,input,button,script,style,.tt,svg,canvas,option');
+  for(var i=0;i<k.length;i++)k[i].parentNode.removeChild(k[i]);
+  return clean(c.textContent);
+}
+function named(e){
+  if((e.getAttribute('aria-label')||'').trim()||e.getAttribute('aria-labelledby')||(e.title||'').trim())return true;
+  return !!(e.labels&&e.labels.length&&[].some.call(e.labels,function(l){return clean(l.textContent)}));
+}
+function before(e){ // text of the previous siblings, nearest first, stopping at another control
+  var n=e.previousSibling,t='';
+  while(n){
+    if(n.nodeType===3)t=n.textContent+t;
+    else if(n.nodeType===1){
+      if(/^(INPUT|SELECT|TEXTAREA|BUTTON|BR|TABLE)$/.test(n.tagName)&&clean(t))break;
+      if(/^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(n.tagName)){n=n.previousSibling;continue}
+      t=own(n)+' '+t;
+    }
+    if(clean(t))break;
+    n=n.previousSibling;
+  }
+  return clean(t);
+}
+function cellName(e){
+  var td=e.closest('td,th'),tr=td&&td.parentNode,tb=tr&&tr.closest('table');
+  if(!td||!tb)return '';
+  var idx=0,c=td.previousElementSibling;while(c){idx+=c.colSpan||1;c=c.previousElementSibling}
+  var head='',rows=tb.tHead?tb.tHead.rows:[],hr=rows.length?rows[rows.length-1]:null;
+  if(!hr&&tb.rows.length&&tb.rows[0]!==tr&&tb.rows[0].querySelector('th'))hr=tb.rows[0];
+  if(hr){var p=0;for(var i=0;i<hr.cells.length;i++){var w=hr.cells[i].colSpan||1;if(idx>=p&&idx<p+w){head=own(hr.cells[i]);break}p+=w}}
+  var row='',f=tr.cells[0];
+  if(f&&f!==td){row=own(f);if(!row){var fi=f.querySelector('input[type=text],input:not([type]),select');if(fi)row=clean(fi.value||(fi.selectedOptions&&fi.selectedOptions[0]&&fi.selectedOptions[0].text))}}
+  var own1=td.children.length===1?'':before(e);
+  return clean([head,own1,row?'(row '+row+')':''].filter(Boolean).join(' '));
+}
+function nameOf(e){
+  var s=cellName(e);if(s)return s;
+  s=before(e);if(s)return s;
+  if(e.type==='checkbox'||e.type==='radio'){var a=e.nextSibling;s=a&&a.nodeType===3?clean(a.textContent):'';if(s)return s}
+  for(var p=e.parentElement,d=0;p&&d<3&&p!==document.body;p=p.parentElement,d++){s=own(p);if(s&&s.length<=70)return s}
+  if(e.placeholder)return clean(e.placeholder);
+  if(e.type==='file')return 'Open file';
+  return e.id||e.name||e.type||e.tagName.toLowerCase();
+}
+function run(root){
+  var a=(root||document).querySelectorAll('input,select,textarea');
+  for(var i=0;i<a.length;i++){var e=a[i];
+    if(SKIP[e.type]||named(e))continue;
+    var s=nameOf(e);if(s.length>90)s=s.slice(0,87)+'…';
+    e.setAttribute('aria-label',s);e.setAttribute('data-a11y','auto');
+  }
+}
+var tm=0;function later(){clearTimeout(tm);tm=setTimeout(function(){run()},120)}
+function start(){run();new MutationObserver(later).observe(document.body,{childList:true,subtree:true})}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+window.RGA11Y={run:run};
+})();
+</script></head><body>
+<div class="top"><h1>POS map</h1>
+ <div class="bar"><button id="bEx" title="Load a synthetic example: depth grid, six play elements from the different sources, three wells">Example</button>
+  <label title="Map exported as a grid">Grid <select id="xMap"><option value="comp">composite COS</option><option value="play">play chance</option><option value="pros">prospect chance</option></select></label>
+  <select id="xFmt" title="Grid format"><option value="zmap">ZMAP+</option><option value="irap">IRAP ASCII</option><option value="csv">x,y,value CSV</option></select><button id="bGrid">Export grid</button>
+  <button id="bCsv" title="Prospect table as CSV">Table CSV</button><button id="bJson" title="Prospect table with the statistics of every element, as JSON">Table JSON</button><span class="msg" id="topMsg"></span>
+  <span class="tt" tabindex="0" data-tip="Everything runs locally in your browser. Common risk segment (CRS) mapping: each play element (source / charge, reservoir presence, seal, …) is a map of its chance of being adequate; the composite chance of success (COS) is their product at every node. A depth grid gives the closures (spill-point analysis) or you load prospect outlines; for each one the page gives the chances inside the outline, the geological chance split play × prospect, and writes a Prospect risking file.">?</span></div>
+ <a href="https://romaingiboreau.github.io/My_Website/">← Back to site</a></div>
+
+<div class="layout">
+<aside class="side">
+ <section class="panel"><h2><span class="n">1</span>Structure<span class="tt" tabindex="0" data-tip="A depth or time grid (ZMAP+, IRAP Classic ASCII, or x,y,value CSV on a regular lattice). It also sets the map grid: every element is resampled on its nodes. Without it the first element grid, or the extent of the polygons, sets the map grid.">?</span><i class="chev"></i></h2>
+  <div class="body"><input type="file" id="fDepth" hidden><input type="file" id="fOut" accept=".json,.geojson,.csv,.txt,.irap,.dat" hidden>
+  <div class="row"><button class="pri" id="bDepth">Load depth / TWT grid…</button><button id="bDepthX" title="Remove the depth grid">×</button></div>
+  <div class="msg" id="mDepth"></div>
+  <div class="pg"><span>Values<span class="tt" tabindex="0" data-tip="Positive down: depth or TWT increasing downwards (the crest is the smallest value). Elevation: negative below sea level (the crest is the largest value); the page works on the depth = − elevation and shows depths positive down.">?</span></span><select id="sDown"><option value="1">positive down (depth, TWT)</option><option value="0">elevation (positive up)</option></select>
+   <span>Units</span><span style="display:flex;gap:4px"><input type="text" id="sUz" value="m" title="Unit of the depth values (m, ft, ms)" style="width:50%"><input type="text" id="sUxy" value="m" title="Unit of x and y" style="width:50%"></span>
+   <span>Null values<span class="tt" tabindex="0" data-tip="Values equal to one of these are not used as data in any grid you load (depth, chance, class grids); they are counted in the load message. The null of a ZMAP+ header and the IRAP null 9999900 are always excluded. Empty the field to use none.">?</span></span><input type="text" id="sNull"></div>
+  <div class="pg"><span>Prospects from</span><select id="sMode"><option value="cl">closures of the depth grid</option><option value="ol">outlines (polygons)</option></select></div>
+  <div id="clOpt" class="pg"><span>Min. closure, nodes<span class="tt" tabindex="0" data-tip="Closures with fewer nodes, or a column not above the minimum, are not listed (noise on the grid makes many tiny closures). Nested closures are kept: two culminations that share a saddle are listed with the larger closure that holds both.">?</span></span><input type="text" id="sMinN" value="6" inputmode="numeric"><span>Min. column</span><input type="text" id="sMinC" value="5" inputmode="decimal"></div>
+  <div id="olOpt" hidden><div class="row"><button id="bOut">Load prospect outlines…</button></div><div class="hint">GeoJSON, IRAP lines or polygon CSV; each polygon is a prospect named after its class / name / id.</div></div>
+  <div class="msg" id="mOut"></div></div></section>
+ <section class="panel"><h2><span class="n">2</span>Play elements<span class="tt" tabindex="0" data-tip="Each element is a chance map from: a constant; a chance grid (values 0 to 1, or in %); a class grid (for example a traffic-light map: each class code gets a chance in the table); polygons (each polygon class gets a chance, nodes outside every polygon take the background chance). Play level: shared by all the prospects of the play (one failure kills the play). Prospect level: independent from prospect to prospect. Same vocabulary as Prospect risking: gCOS = play chance × prospect chance.">?</span><i class="chev"></i></h2>
+  <div class="body"><input type="file" id="fEl" hidden><div id="elList"></div>
+  <div class="row"><button id="bAddEl">+ Element</button></div></div></section>
+ <section class="panel"><h2><span class="n">3</span>Display<i class="chev"></i></h2>
+  <div class="body"><div class="pg"><span>Colours<span class="tt" tabindex="0" data-tip="CRS classes: the traffic-light convention of common risk segment maps, red (low) / amber / green (high), with class limits you choose (the limits of the composite are lower: it is a product). Continuous: one green ramp, light = low chance, dark = high.">?</span></span><select id="sCol"><option value="crs">CRS classes (traffic light)</option><option value="seq">continuous ramp</option></select>
+   <span>Element limits</span><span style="display:flex;gap:4px"><input type="text" id="sTe1" value="0.4" style="width:50%" title="below: red"><input type="text" id="sTe2" value="0.7" style="width:50%" title="from this value: green"></span>
+   <span>Composite limits</span><span style="display:flex;gap:4px"><input type="text" id="sTc1" value="0.1" style="width:50%" title="below: red"><input type="text" id="sTc2" value="0.3" style="width:50%" title="from this value: green"></span>
+   <span>Depth contours</span><input type="text" id="sCi" placeholder="auto" title="Contour interval in depth units; empty = automatic; 0 = none" inputmode="decimal"></div>
+  <div class="pg"><span>Wells<span class="tt" tabindex="0" data-tip="CSV with a name column and x, y (header needed). Shown with their names on every map; the hover tooltip reads the maps at any point.">?</span></span><span class="row" style="margin:0"><button id="bWells">Load wells…</button><button id="bWellsX" title="Remove the wells">×</button></span></div><input type="file" id="fWells" hidden>
+  <div class="msg" id="mWells"></div></div></section>
+ <section class="panel"><h2><span class="n">4</span>Prospect chance<i class="chev"></i></h2>
+  <div class="body"><div class="pg"><span>Chance of each element<span class="tt" tabindex="0" data-tip="The single chance of each element used for a prospect (gCOS and the Prospect risking file). Crest: read where the well would test the crest. Mean: the area-weighted mean inside the outline. Note that the gCOS from the means is the product of the means, which differs from the mean of the composite map (shown in the table for comparison).">?</span></span>
+   <select id="sStat"><option value="crest">value at the crest</option><option value="mean">area-weighted mean in the outline</option><option value="min">minimum in the outline (pessimistic)</option><option value="max">maximum in the outline</option></select></div></div></section>
+</aside>
+<main>
+ <div class="banner-err" id="err" hidden></div>
+ <div class="tiles" id="tiles"></div>
+ <div class="empty" id="empty">Load a depth grid and play elements, or press <b>Example</b>.</div>
+ <div id="res" hidden>
+ <div class="card wide"><h3><select id="sView" title="Map shown"><option value="comp">Composite COS (product of all elements)</option><option value="play">Play chance (play-level elements)</option><option value="pros">Prospect chance (prospect-level elements)</option><option value="geo">Geometric mean (comparison only, not a chance)</option><option value="depth">Depth / TWT</option></select><span class="tt" tabindex="0" data-tip="Composite COS = product of the element chances at each node; blank where an element is null. The geometric mean (product to the power 1 / number of elements) is a common way to show the average element quality, but it is NOT a chance of success: it is always above the product. Thick ink lines: closure or prospect outlines with their names at the crest; × spill points; thin grey lines: depth contours; thin dark lines in CRS mode: class limits.">?</span><span class="sp"></span><button data-png="cvMain">PNG</button></h3><canvas id="cvMain" class="map"></canvas></div>
+ <h3 class="sec">Element maps</h3>
+ <div class="cards" id="elCards"></div>
+ <div class="card" style="margin-top:12px"><h3>Prospects<span class="tt" tabindex="0" data-tip="One row per closure (or outline). Crest, spill and column in depth units positive down; area in xy units²; GRV = sum over the nodes of the closure of (contact − depth) × cell area, contact = spill depth unless you type a shallower one. Composite: statistics of the composite COS map inside the outline. Play, prospect and gCOS use the chance of each element chosen in panel 4. Click a row for the element statistics; the file button writes a Prospect risking file with these chances.">?</span><span class="sp"></span><span class="mut" id="pCount"></span></h3><div class="tw tall" id="pTab"></div></div>
+ <div class="card" style="margin-top:12px"><h3 id="dTitle">Element statistics</h3><div class="tw" id="dTab" style="max-height:none"></div><div class="msg" id="dMsg"></div></div>
+ </div>
+</main></div>
+<div id="tip"></div>
+
+<script id="posmap-core">
+// Pure core of the POS map page (no DOM): number and table decoding (shared contracts A and C), grid readers and writers (ZMAP+,
+// IRAP Classic ASCII, x y z text), polygon readers (GeoJSON, IRAP lines, CSV) and rasterisation, chance maps of the play elements,
+// composite chance of success (product), spill-point analysis of a depth grid (closures, crest, spill point, column, area, GRV),
+// statistics inside an outline, Prospect risking file (format 'prospect-risk', version 1), example data. Tested by scripts/posmap_test.mjs.
+window.POSMAP=(function(){
+'use strict';
+// =====================================================================  numbers and tables (contract A), null values (contract C)
+// same decoding as the Map interpolation page: '1234.5', '1,234.5', '1 234,5', '1.234,5', '0,55', '1e-3', unicode minus, '<0.1'
+function parseNumber(text,opt){
+  opt=opt||{};let t=String(text==null?'':text).replace(/[   ]/g,' ').trim().replace(/^"(.*)"$/,'$1').trim().replace(/[−–]/g,'-');
+  if(t===''||/^(-+|n\.?d\.?|na|n\/a|nan|null|none)$/i.test(t))return{value:null,kind:'missing'};
+  if(t[0]==='<'){const r=parseNumber(t.slice(1),opt);return{value:null,kind:'below',limit:r.kind==='ok'?r.value:null}}
+  let s=1;if(t[0]==='+')t=t.slice(1).trim();else if(t[0]==='-'){s=-1;t=t.slice(1).trim()}
+  let ex='';const em=t.match(/^(.*?)([eE][-+]?\d+)$/);if(em){t=em[1];ex=em[2]}
+  let m=null,amb=false;
+  if(/^\d+$/.test(t))m=t;
+  else if(/^\d{1,3}( \d{3})+$/.test(t))m=t.replace(/ /g,'');
+  else if(/^\d{1,3}( \d{3})+[.,]\d+$/.test(t))m=t.replace(/ /g,'').replace(',','.');
+  else if(/^\d*\.\d+$|^\d+\.$/.test(t))m=t;
+  else if(/^\d{1,3}(,\d{3})+\.\d+$/.test(t))m=t.replace(/,/g,'');
+  else if(/^\d{1,3}(\.\d{3})+,\d+$/.test(t))m=t.replace(/\./g,'').replace(',','.');
+  else if(/^\d{1,3}(,\d{3}){2,}$/.test(t))m=t.replace(/,/g,'');
+  else if(/^\d{1,3}(\.\d{3}){2,}$/.test(t))m=t.replace(/\./g,'');
+  else if(/^[1-9]\d{0,2},\d{3}$/.test(t)){if(opt.decimalComma)m=t.replace(',','.');else{m=t.replace(',','');amb=true}}
+  else if(/^\d*,\d+$/.test(t))m=t.replace(',','.');
+  if(m==null)return{value:null,kind:'text'};
+  const v=s*Number(m+ex);return isFinite(v)?{value:v,kind:'ok',amb}:{value:null,kind:'text'}}
+// a typed chance: '0.7', '0,7', '70 %' (a percent sign divides by 100). Outside 0..1 is an error, never clipped.
+function parseChance(text){const s=String(text==null?'':text).trim();if(!s)return{err:'empty'};
+  const pct=/%$/.test(s),r=parseNumber(pct?s.slice(0,-1):s,{decimalComma:true});
+  if(r.kind!=='ok')return{err:'“'+s+'” is not a number'};const v=pct?r.value/100:r.value;
+  if(!(v>=0&&v<=1))return{err:'“'+s+'” is outside 0 to 1'+(v>=2&&v<=100&&!pct?' (if it is a percentage, type “'+s+' %”)':'')+'; it is not clipped'};return{value:v}}
+function detectDelimiter(lines){
+  const L=lines.map(l=>l.trim()).filter(l=>l);if(!L.length)return null;
+  const decC=L.some(l=>/\d,\d{1,2}(?!\d)/.test(l)),anyWs=L.some(l=>/\S\s+\S/.test(l)),
+    cands=[['\t',l=>l.split('\t')],[';',l=>l.split(';')],['ws',l=>l.split(/\s+/)],[',',l=>l.split(',')]];
+  for(const [name,f] of cands){
+    if(name===','&&decC&&anyWs)continue;
+    const cnt=L.map(l=>f(l).length),freq=new Map();for(const c of cnt)freq.set(c,(freq.get(c)||0)+1);
+    let mode=0,mf=0;for(const [c,k] of freq)if(k>mf||(k===mf&&c>mode)){mode=c;mf=k}
+    const rest=cnt.slice(1).filter(c=>c===mode).length;
+    if(mode>=2&&(mf/L.length>=0.9||(L.length>=3&&cnt[0]!==mode&&rest/(L.length-1)>=0.9)))return name}
+  return null}
+function splitLine(l,sep){const a=sep==='ws'?l.trim().split(/\s+/):l.split(sep);return a.map(s=>s.trim().replace(/^"(.*)"$/,'$1'))}
+function tableDecimalComma(rows,sep){
+  for(const r of rows)for(const c of r){if(typeof c!=='string')continue;if(sep===';'&&/\d,\d/.test(c))return true;const m=c.trim().match(/^[-+−]?\d*,(\d+)$/);if(m&&m[1].length!==3)return true}
+  return false}
+function parseTable(text,minCols){
+  minCols=minCols||2;const raw=String(text).replace(/^﻿/,'').replace(/\r/g,'').split('\n'),lines=[],lineNos=[];
+  raw.forEach((l,i)=>{l=l.trim();if(l&&!/^(#|\/\/)/.test(l)){lines.push(l);lineNos.push(i+1)}});
+  if(!lines.length)return{err:'The file is empty.'};
+  const sep=detectDelimiter(lines);if(!sep)return{err:'Cannot find a consistent column layout (tab, semicolon, space or comma separated columns).'};
+  const rows=lines.map(l=>splitLine(l,sep));
+  const freq=new Map();for(const r of rows)freq.set(r.length,(freq.get(r.length)||0)+1);let nc=0,mf=0;for(const [c,k] of freq)if(k>mf||(k===mf&&c>nc)){nc=c;mf=k}
+  if(nc<minCols)return{err:'At least '+minCols+' columns are needed.'};
+  let head=null;const ln=lineNos.slice();if(rows[0].some(s=>parseNumber(s).kind==='text')){head=rows.shift();ln.shift()}
+  while(head&&head.length<nc)head.push('col '+(head.length+1));
+  return{head:head||Array.from({length:nc},(_,i)=>'col '+(i+1)),rows,nc,sep,lineNos:ln,decComma:tableDecimalComma(rows,sep),hasHead:!!head}}
+const clean=h=>String(h).replace(/\[.*?\]|\(.*?\)/g,'').trim().toLowerCase();
+const findCol=(head,re)=>head.findIndex(h=>re.test(clean(h)));
+const DEFAULT_NULLS='-999, -999.25, -9999, 9999, 1e30, 1.70141e38';
+function parseNullList(t){const list=[],bad=[];for(let tok of String(t==null?'':t).split(/[\s;]+/)){tok=tok.replace(/,+$/,'');if(!tok)continue;const r=parseNumber(tok,{decimalComma:false});if(r.kind==='ok')list.push(r.value);else bad.push(tok)}return{list,bad}}
+const isNullVal=(v,list)=>{for(const s of list||[])if(v===s||Math.abs(v-s)<=1e-9*Math.abs(s))return s;return null};
+const looksLikeNull=v=>{const a=Math.abs(v),t=String(a);return a>=1e19||/^9{3,}(\.0*)?$/.test(t)||/^9{2,}\.99?$/.test(t)};
+// counts of the null handling, turned into the load message
+function NullLog(){return{hdr:0,sent:{},cand:{},dc:0,nonnum:0,nonnumLines:[]}}
+function nullNotes(N,hdrName){const w=[];if(N.hdr)w.push(N.hdr+' node'+(N.hdr>1?'s':'')+' equal to the null value of the file ('+hdrName+')');
+  for(const [v,c] of Object.entries(N.sent))w.push(c+' value'+(c>1?'s':'')+' equal to the null value '+v+(c>1?' were':' was')+' excluded');
+  for(const [v,c] of Object.entries(N.cand))if(c>=3)w.push('warning: '+v+' appears '+c+' times and may be a null value that is not in the list (not excluded)');
+  if(N.dc)w.push(N.dc+' value'+(N.dc>1?'s':'')+' written with a decimal comma (read as decimal)');
+  return w}
+function checkVal(v,N,nulls){if(!isFinite(v))return NaN;const s=isNullVal(v,nulls);if(s!=null){N.sent[s]=(N.sent[s]||0)+1;return NaN}if(looksLikeNull(v))N.cand[v]=(N.cand[v]||0)+1;return v}
+
+// =====================================================================  grids
+// grid g = {nx, ny, x0, y0, dx, dy, z: Float64Array (k = j·nx + i, j = 0 is the southern row, NaN = null), name}
+const mkGrid=(nx,ny,x0,y0,dx,dy,z,name)=>({nx,ny,x0,y0,dx,dy,z,name:name||'grid'});
+const NUM=/^[-+]?(\d+\.?\d*|\.\d+)([eEdD][-+]?\d+)?$/,toNum=x=>+String(x).replace(/[dD]/,'e');
+const splitLines=t=>{t=String(t);if(t.charCodeAt(0)===0xFEFF)t=t.slice(1);return t.split(/\r\n|\n|\r/)};
+// one token of a ZMAP+ / IRAP file: number, or a decimal comma (counted), else NaN (counted as non-numeric)
+function tokVal(x,N,line){if(NUM.test(x))return toNum(x);if(/^[-+]?\d+,\d+$/.test(x)){N.dc++;return +x.replace(',','.')}N.nonnum++;if(N.nonnumLines.length<5)N.nonnumLines.push(line);return NaN}
+// ZMAP+ grid: header between two '@' lines; values column by column from the north-west node
+function parseZmap(text,name,nulls){
+  const L=splitLines(text),at=[];L.forEach((l,i)=>{if(l.trim()[0]==='@')at.push(i)});
+  if(at.length<2)throw new Error('ZMAP+: the two “@” header lines were not found.');
+  const csv=s=>s.split(',').map(x=>x.trim()),t1=csv(L[at[0]].trim().slice(1));
+  if(t1[1]&&t1[1].toUpperCase()!=='GRID')throw new Error('ZMAP+ file of type '+t1[1]+': only GRID files are read.');
+  const hdr=[];for(let i=at[0]+1;i<at[1];i++){const t=L[i].trim();if(t&&t[0]!=='!')hdr.push(t)}
+  if(hdr.length<2)throw new Error('ZMAP+: header lines missing.');
+  const t2=csv(hdr[0]),t3=csv(hdr[1]).map(Number),width=+t2[0],nullTxt=t2[1]||t2[2]||'1e30',nullVal=NUM.test(nullTxt)?toNum(nullTxt):1e30;
+  if(t3.length<6||!t3.slice(0,6).every(isFinite))throw new Error('ZMAP+: the third header line must hold rows, columns, xmin, xmax, ymin, ymax.');
+  const [nr,nc,xmin,xmax,ymin,ymax]=t3;
+  if(!(nr>=2&&nc>=2&&Number.isInteger(nr)&&Number.isInteger(nc)))throw new Error('ZMAP+: invalid number of rows or columns.');
+  if(!(xmax>xmin&&ymax>ymin))throw new Error('ZMAP+: empty or inverted extent.');
+  const N=NullLog(),vals=new Float64Array(nr*nc);let k=0;
+  for(let i=at[1]+1;i<L.length;i++){const l=L[i],t=l.trim();if(!t||t[0]==='!'||(t[0]==='+'&&!NUM.test(t.split(/\s+/)[0])))continue;
+    let tk=t.split(/\s+/);
+    if(width>0&&l.length%width===0&&tk.some(x=>!NUM.test(x))){const c=[];for(let a=0;a<l.length;a+=width)c.push(l.slice(a,a+width).trim());if(c.every(x=>NUM.test(x)||!x))tk=c.filter(Boolean)}
+    for(const x of tk){if(k<vals.length)vals[k]=tokVal(x,N,i+1);k++}}
+  if(k!==nr*nc)throw new Error('ZMAP+: '+k+' values for '+nr+' × '+nc+' = '+nr*nc+' nodes.');
+  const z=new Float64Array(nr*nc);
+  for(let c=0;c<nc;c++)for(let r=0;r<nr;r++){const v=vals[c*nr+r];let o;
+    if(v===nullVal||Math.abs(v)>=1e29){N.hdr++;o=NaN}else o=checkVal(v,N,nulls);z[(nr-1-r)*nc+c]=o}
+  return{grid:mkGrid(nc,nr,xmin,ymin,(xmax-xmin)/(nc-1),(ymax-ymin)/(nr-1),z,name||t1[0]),format:'ZMAP+',N,hdrNull:nullTxt}}
+// IRAP Classic ASCII grid: "-996 ny dx dy / xmin xmax ymin ymax / nx rotation xrot yrot / 0 0 0 0 0 0 0", then the values
+// row by row from the south-west node (x fastest); null 9999900
+const IRAP_NULL=9999900;
+function parseIrapGrid(text,name,nulls){
+  const tk=String(text).replace(/^﻿/,'').trim().split(/\s+/);
+  if(+tk[0]!==-996)throw new Error('IRAP grid: the file does not start with -996.');
+  const h=tk.slice(1,19).map(Number);if(h.length<18||!h.every(isFinite))throw new Error('IRAP grid: header incomplete (19 numbers expected before the values).');
+  const [ny,dx,dy,xmin,xmax,ymin,ymax,nx,rot]=h;
+  if(!(Number.isInteger(nx)&&Number.isInteger(ny)&&nx>=2&&ny>=2))throw new Error('IRAP grid: invalid number of columns or rows.');
+  if(!(dx>0&&dy>0))throw new Error('IRAP grid: the increments must be positive.');
+  if(Math.abs(rot)>1e-9)throw new Error('IRAP grid: rotated grids (rotation '+rot+'°) are not supported.');
+  const notes=[];if(Math.abs(xmin+(nx-1)*dx-xmax)>1e-3*dx||Math.abs(ymin+(ny-1)*dy-ymax)>1e-3*dy)notes.push('IRAP header: xmax / ymax do not match the origin + (n − 1) × increment; the increments were used.');
+  const n=tk.length-19;if(n!==nx*ny)throw new Error('IRAP grid: '+n+' values for '+nx+' × '+ny+' = '+nx*ny+' nodes.');
+  const N=NullLog(),z=new Float64Array(nx*ny);
+  for(let k=0;k<nx*ny;k++){const v=tokVal(tk[19+k],N,null);if(v>=IRAP_NULL-1e-6||Math.abs(v)>=1e29){N.hdr++;z[k]=NaN}else z[k]=checkVal(v,N,nulls)}
+  return{grid:mkGrid(nx,ny,xmin,ymin,dx,dy,z,name),format:'IRAP Classic ASCII',N,hdrNull:String(IRAP_NULL),notes}}
+// x y value table on a regular lattice (missing lattice nodes are null)
+function parseXyzGrid(text,name,nulls,opt){
+  opt=opt||{};const T=parseTable(text,3);if(T.err)throw new Error(T.err);
+  let cx=findCol(T.head,/^(x|east|easting|e|lon|longitude)$/),cy=findCol(T.head,/^(y|north|northing|n|lat|latitude)$/);if(cx<0||cy<0||cx===cy){cx=0;cy=1}
+  let cz=opt.col!=null?opt.col:findCol(T.head,/^(z|chance|p|pos|cos|value|depth|twt|code|class|prob|probability)$/);if(cz<0||cz===cx||cz===cy)cz=[0,1,2,3].find(i=>i!==cx&&i!==cy);
+  const N=NullLog(),pts=[],skip={},add=(k,i)=>{const e=skip[k]||(skip[k]={n:0,lines:[]});e.n++;if(e.lines.length<5)e.lines.push(T.lineNos[i])};
+  T.rows.forEach((r,i)=>{const a=parseNumber(r[cx],{decimalComma:T.decComma}),b=parseNumber(r[cy],{decimalComma:T.decComma}),c=parseNumber(r[cz],{decimalComma:T.decComma});
+    for(const q of [a,b,c])if(q.kind!=='ok'){add(q.kind==='text'?'non-numeric':q.kind==='missing'?'missing':'below detection limit',i);return}
+    const s=isNullVal(c.value,nulls);if(s!=null){N.sent[s]=(N.sent[s]||0)+1;add('null value',i);return}
+    if(looksLikeNull(c.value))N.cand[c.value]=(N.cand[c.value]||0)+1;pts.push([a.value,b.value,c.value])});
+  if(pts.length<4)throw new Error('x y value table: fewer than 4 usable rows ('+T.rows.length+' rows read).');
+  const uniq=a=>[...new Set(a)].sort((p,q)=>p-q),cl=(u,tol)=>{const o=[u[0]];for(let i=1;i<u.length;i++)if(u[i]-o[o.length-1]>tol)o.push(u[i]);return o};
+  const ux=uniq(pts.map(p=>p[0])),uy=uniq(pts.map(p=>p[1])),gx=cl(ux,1e-9*Math.max(1,ux[ux.length-1]-ux[0])),gy=cl(uy,1e-9*Math.max(1,uy[uy.length-1]-uy[0]));
+  const step=u=>{if(u.length<2)return NaN;let m=Infinity;for(let i=1;i<u.length;i++)m=Math.min(m,u[i]-u[i-1]);return m};
+  const dx=step(gx),dy=step(gy);if(!(dx>0&&dy>0))throw new Error('x y value table: cannot find the node spacing (at least 2 distinct x and y needed).');
+  const nx=Math.round((gx[gx.length-1]-gx[0])/dx)+1,ny=Math.round((gy[gy.length-1]-gy[0])/dy)+1;
+  if(nx*ny>4e6)throw new Error('x y value table: lattice too large ('+nx+' × '+ny+').');
+  const z=new Float64Array(nx*ny).fill(NaN);let off=0,dup=0;
+  for(const [x,y,v] of pts){const fi=(x-gx[0])/dx,fj=(y-gy[0])/dy,i=Math.round(fi),j=Math.round(fj);if(Math.abs(fi-i)>1e-3||Math.abs(fj-j)>1e-3){off++;continue}
+    if(!isNaN(z[j*nx+i]))dup++;z[j*nx+i]=v}
+  if(off>0.01*pts.length)throw new Error('x y value table: '+off+' of '+pts.length+' points are off a regular lattice (spacing '+dx+' × '+dy+'): grid the data first (Map interpolation).');
+  const parts=Object.entries(skip).map(([k,e])=>k+': '+e.n+' (line'+(e.lines.length>1?'s':'')+' '+e.lines.join(', ')+(e.n>e.lines.length?', …':'')+')');
+  const notes=[T.rows.length+' rows read, '+(T.rows.length-pts.length)+' skipped'+(parts.length?': '+parts.join('; '):'')+'; column “'+T.head[cz]+'” used as the value'];
+  if(T.decComma)notes.push('decimal comma detected in the table');if(off||dup)notes.push(off+' off-lattice and '+dup+' duplicate points ignored or overwritten');
+  return{grid:mkGrid(nx,ny,gx[0],gy[0],dx,dy,z,name),format:'x y value table',N,notes,hdrNull:''}}
+function parseGrid(text,name,nulls){
+  const head=String(text).slice(0,4000).replace(/^﻿/,'').trimStart();let r;
+  if(/^\s*@/m.test(head)&&/^(!|@)/m.test(head))r=parseZmap(text,name,nulls);
+  else if(/^-996\b/.test(head))r=parseIrapGrid(text,name,nulls);
+  else r=parseXyzGrid(text,name,nulls);
+  const g=r.grid;let nv=0,mn=Infinity,mx=-Infinity;for(const v of g.z)if(v===v){nv++;if(v<mn)mn=v;if(v>mx)mx=v}
+  if(!nv)throw new Error(r.format+': every node is null.');
+  r.min=mn;r.max=mx;r.nValid=nv;
+  r.message=r.format+': '+g.nx+' × '+g.ny+' nodes, spacing '+fmt(g.dx)+' × '+fmt(g.dy)+', '+nv+' valid, values '+fmt(mn)+' to '+fmt(mx);
+  r.notes=(r.notes||[]).concat(nullNotes(r.N,r.hdrNull||'header'));if(r.N.nonnum)r.notes.push(r.N.nonnum+' non-numeric value(s) read as null'+(r.N.nonnumLines.length&&r.N.nonnumLines[0]!=null?' (lines '+r.N.nonnumLines.join(', ')+')':''));
+  return r}
+const fmt=v=>!isFinite(v)?'—':Math.abs(v)>=1e5||(Math.abs(v)<1e-3&&v!==0)?v.toExponential(3):String(+v.toPrecision(5));
+const fnum=v=>String(+(+v).toPrecision(12));
+function validRange(z){let mn=Infinity,mx=-Infinity;for(const v of z)if(v===v){if(v<mn)mn=v;if(v>mx)mx=v}return[mn,mx]}
+function writeZmap(g,label){const npl=5,width=20,nr=g.ny,nc=g.nx,[mn,mx]=validRange(g.z),sc=Math.max(Math.abs(isFinite(mn)?mn:0),Math.abs(isFinite(mx)?mx:0))||1;
+  const dec=Math.max(0,Math.min(15,Math.ceil(10-Math.log10(sc)))),lab=String(label||g.name||'GRID').replace(/[,@\r\n]/g,'_').slice(0,40)||'GRID';
+  const out=['!','! '+lab+' - written by POS map','!','@'+lab+', GRID, '+npl,width+', 1.0000000E+30, , '+dec+', 1',nr+', '+nc+', '+fnum(g.x0)+', '+fnum(g.x0+(nc-1)*g.dx)+', '+fnum(g.y0)+', '+fnum(g.y0+(nr-1)*g.dy),'0.0, 0.0, 0.0','@'];
+  for(let c=0;c<nc;c++){let s='',k=0;for(let r=0;r<nr;r++){const v=g.z[(nr-1-r)*nc+c];s+=(v===v?v.toFixed(dec):'1.0000000E+30').padStart(width);if(++k===npl||r===nr-1){out.push(s);s='';k=0}}}
+  return out.join('\r\n')+'\r\n'}
+function writeIrap(g){const f=v=>v===v?v.toFixed(6):IRAP_NULL.toFixed(6);
+  const out=['-996 '+g.ny+' '+fnum(g.dx)+' '+fnum(g.dy),fnum(g.x0)+' '+fnum(g.x0+(g.nx-1)*g.dx)+' '+fnum(g.y0)+' '+fnum(g.y0+(g.ny-1)*g.dy),g.nx+' 0.000000 '+fnum(g.x0)+' '+fnum(g.y0),'0 0 0 0 0 0 0'];
+  let line=[];for(let k=0;k<g.nx*g.ny;k++){line.push(f(g.z[k]));if(line.length===6){out.push(line.join(' '));line=[]}}if(line.length)out.push(line.join(' '));
+  return out.join('\n')+'\n'}
+function writeXyz(g,col,sep){sep=sep||',';const L=['x'+sep+'y'+sep+(col||'value')];
+  for(let j=0;j<g.ny;j++)for(let i=0;i<g.nx;i++){const v=g.z[j*g.nx+i];if(v===v)L.push(fnum(g.x0+i*g.dx)+sep+fnum(g.y0+j*g.dy)+sep+fnum(v))}
+  return L.join('\n')+'\n'}
+// value of grid s at the nodes of geometry G: 'linear' (bilinear; nearest node when a corner is null) or 'nearest'; outside the extent: NaN
+function resample(s,G,mode){const n=G.nx*G.ny,o=new Float64Array(n);
+  if(s.nx===G.nx&&s.ny===G.ny&&Math.abs(s.x0-G.x0)<1e-9*Math.max(1,Math.abs(G.x0))+1e-6*G.dx&&Math.abs(s.y0-G.y0)<1e-9*Math.max(1,Math.abs(G.y0))+1e-6*G.dy&&Math.abs(s.dx-G.dx)<1e-9*G.dx&&Math.abs(s.dy-G.dy)<1e-9*G.dy){o.set(s.z);return o}
+  for(let j=0;j<G.ny;j++)for(let i=0;i<G.nx;i++){const fx=(G.x0+i*G.dx-s.x0)/s.dx,fy=(G.y0+j*G.dy-s.y0)/s.dy,k=j*G.nx+i;
+    if(fx<-.5||fy<-.5||fx>s.nx-.5||fy>s.ny-.5){o[k]=NaN;continue}
+    const ni=Math.min(s.nx-1,Math.max(0,Math.round(fx))),nj=Math.min(s.ny-1,Math.max(0,Math.round(fy))),near=s.z[nj*s.nx+ni];
+    if(mode==='nearest'){o[k]=near;continue}
+    const i0=Math.min(s.nx-2,Math.max(0,Math.floor(fx))),j0=Math.min(s.ny-2,Math.max(0,Math.floor(fy))),u=Math.min(1,Math.max(0,fx-i0)),v=Math.min(1,Math.max(0,fy-j0));
+    const a=s.z[j0*s.nx+i0],b=s.z[j0*s.nx+i0+1],c=s.z[(j0+1)*s.nx+i0],d=s.z[(j0+1)*s.nx+i0+1];
+    o[k]=(a===a&&b===b&&c===c&&d===d)?(a*(1-u)+b*u)*(1-v)+(c*(1-u)+d*u)*v:near}
+  return o}
+const codeKey=v=>Math.abs(v-Math.round(v))<1e-6?String(Math.round(v)):String(+(+v).toPrecision(10));
+function classCodes(g){const m=new Map();for(const v of g.z)if(v===v){const k=codeKey(v);m.set(k,(m.get(k)||0)+1)}return[...m].sort((a,b)=>+a[0]-+b[0]).map(([code,n])=>({code,n}))}
+
+// =====================================================================  polygons: {outer:[[x,y]...], holes:[[[x,y]...]], key, name, code, chance}
+function openRing(r){r=r.filter(p=>isFinite(p[0])&&isFinite(p[1]));if(r.length>1&&r[0][0]===r[r.length-1][0]&&r[0][1]===r[r.length-1][1])r=r.slice(0,-1);return r}
+function ringArea(r){let s=0;for(let i=0,j=r.length-1;i<r.length;j=i++)s+=(r[j][0]+r[i][0])*(r[j][1]-r[i][1]);return Math.abs(s)/2}
+function inRing(x,y,r){let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const a=r[i],b=r[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
+function inPoly(x,y,p){if(!inRing(x,y,p.outer))return false;for(const h of p.holes)if(inRing(x,y,h))return false;return true}
+function finishPoly(p){p.outer=openRing(p.outer);p.holes=p.holes.map(openRing).filter(h=>h.length>=3);p.area=ringArea(p.outer)-p.holes.reduce((s,h)=>s+ringArea(h),0);
+  let a=Infinity,b=-Infinity,c=Infinity,d=-Infinity;for(const q of p.outer){if(q[0]<a)a=q[0];if(q[0]>b)b=q[0];if(q[1]<c)c=q[1];if(q[1]>d)d=q[1]}p.bbox=[a,b,c,d];return p}
+const CHANCE_KEY=/^(chance|pos|cos|p|prob|probability|pg)$/i;
+function propChance(props){for(const k of Object.keys(props||{}))if(CHANCE_KEY.test(k.trim())){const v=props[k];const c=typeof v==='number'?(v>=0&&v<=1?{value:v}:{err:'outside 0 to 1'}):parseChance(v);return c.err?{bad:String(v)}:{value:c.value}}return null}
+function parseGeoJSON(text){let o;try{o=JSON.parse(text)}catch(e){throw new Error('GeoJSON: '+e.message)}
+  const out=[],notes=[];let nb=0;
+  const add=(coords,props,idx)=>{if(!Array.isArray(coords)||!coords.length)return;const p=finishPoly({outer:coords[0].map(q=>[+q[0],+q[1]]),holes:coords.slice(1).map(r=>r.map(q=>[+q[0],+q[1]]))});
+    if(p.outer.length<3)return;props=props||{};const nm=props.class??props.name??props.code??props.id;p.name=nm!=null?String(nm):'polygon '+(idx+1);p.code=props.code!=null?String(props.code):null;p.key=p.name;
+    const c=propChance(props);if(c&&c.bad!=null)nb++;p.chance=c&&c.value!=null?c.value:null;out.push(p)};
+  const geom=(g,props,idx)=>{if(!g)return;if(g.type==='Polygon')add(g.coordinates,props,idx);else if(g.type==='MultiPolygon')g.coordinates.forEach(c=>add(c,props,idx));else if(g.type==='GeometryCollection')(g.geometries||[]).forEach(x=>geom(x,props,idx))};
+  const feats=o.type==='FeatureCollection'?o.features||[]:o.type==='Feature'?[o]:[{type:'Feature',geometry:o,properties:{}}];
+  feats.forEach((f,i)=>geom(f&&f.geometry,f&&f.properties,i));
+  if(nb)notes.push(nb+' polygon chance(s) in the properties are not numbers between 0 and 1: left empty in the table.');
+  return{polys:out,notes,format:'GeoJSON'}}
+// IRAP Classic lines: "x y z" per vertex, a 999 999 line closes each ring (as written by the Discrete map digitizer: z = class code,
+// a polygon's holes follow its outer ring with the same code). A ring inside the previous outer ring of the same code is a hole.
+function parseIrapLines(text){const rings=[];let cur=[],z=null,bad=0;const N=NullLog();
+  for(const l of splitLines(text)){const t=l.trim();if(!t||/^[#!]/.test(t))continue;const tk=t.split(/\s+/);if(tk.length<2){bad++;continue}
+    const x=tokVal(tk[0],N),y=tokVal(tk[1],N),v=tk.length>2?tokVal(tk[2],N):null;if(!isFinite(x)||!isFinite(y)){bad++;continue}
+    if(Math.abs(x-999)<1e-6&&Math.abs(y-999)<1e-6){if(cur.length>=3)rings.push({pts:cur,z});cur=[];z=null;continue}
+    cur.push([x,y]);if(z==null&&v!=null&&isFinite(v))z=v}
+  if(cur.length>=3)rings.push({pts:cur,z});
+  if(!rings.length)throw new Error('IRAP lines: no closed ring found (x y z lines, 999 999 999 after each ring).');
+  const polys=[];
+  for(const r of rings){const last=polys[polys.length-1],pts=openRing(r.pts);
+    if(last&&last.zc===r.z&&pts.every(q=>inRing(q[0],q[1],last.outer))&&ringArea(pts)<ringArea(last.outer)){last.holes.push(pts);continue}
+    polys.push({outer:pts,holes:[],zc:r.z})}
+  polys.forEach((p,i)=>{finishPoly(p);p.code=p.zc!=null?codeKey(p.zc):null;p.name=p.code!=null?'code '+p.code:'polygon '+(i+1);p.key=p.name;p.chance=null});
+  const notes=[];if(bad)notes.push(bad+' line(s) that are not “x y z” were skipped.');if(N.dc)notes.push(N.dc+' value(s) with a decimal comma read as decimal.');
+  return{polys,notes,format:'IRAP lines'}}
+// CSV: one vertex per row, columns x, y, a polygon id (polygon / id / name / class / code), optional ring, ring_type (outer / hole), chance.
+// The Discrete map digitizer writes polygon, ring, ring_type, code, class, vertex, x, y.
+function parsePolyCsv(text){const T=parseTable(text,3);if(T.err)throw new Error(T.err);if(!T.hasHead)throw new Error('Polygon CSV: a header line with x, y and a polygon column is needed.');
+  const h=T.head,cx=findCol(h,/^(x|east|easting)$/),cy=findCol(h,/^(y|north|northing)$/);if(cx<0||cy<0)throw new Error('Polygon CSV: columns x and y not found.');
+  const cid=[/^(polygon|poly|polygon_id|id|feature)$/,/^(name|prospect)$/,/^(class)$/,/^(code)$/].map(r=>findCol(h,r)).find(i=>i>=0);
+  if(cid==null)throw new Error('Polygon CSV: no polygon column (polygon, id, name, class or code).');
+  const cring=findCol(h,/^ring$/),ctype=findCol(h,/^(ring_type|type)$/),ccl=findCol(h,/^class$/),ccode=findCol(h,/^code$/),cnm=findCol(h,/^(name|prospect)$/),cch=findCol(h,CHANCE_KEY);
+  const by=new Map();let skip=0;
+  T.rows.forEach(r=>{const x=parseNumber(r[cx],{decimalComma:T.decComma}),y=parseNumber(r[cy],{decimalComma:T.decComma});if(x.kind!=='ok'||y.kind!=='ok'){skip++;return}
+    const id=r[cid];if(!by.has(id))by.set(id,{rings:new Map(),cls:ccl>=0?r[ccl]:null,code:ccode>=0?r[ccode]:null,nm:cnm>=0?r[cnm]:null,ch:cch>=0?r[cch]:null});const P=by.get(id),rk=cring>=0?r[cring]:'1';
+    if(!P.rings.has(rk))P.rings.set(rk,{pts:[],hole:ctype>=0&&/^hole/i.test(r[ctype]||'')});P.rings.get(rk).pts.push([x.value,y.value])});
+  const polys=[],notes=[];let nb=0;
+  for(const [id,P] of by){const R=[...P.rings.values()].map(r=>({pts:openRing(r.pts),hole:r.hole})).filter(r=>r.pts.length>=3);if(!R.length)continue;
+    const outer=R.find(r=>!r.hole)||R[0];const p={outer:outer.pts,holes:[]};
+    for(const r of R)if(r!==outer){if(r.hole||r.pts.every(q=>inRing(q[0],q[1],outer.pts)))p.holes.push(r.pts);else polys.push(meta(finishPoly({outer:r.pts,holes:[]}),id,P))}
+    polys.push(meta(finishPoly(p),id,P))}
+  function meta(p,id,P){p.name=String(P.cls||P.nm||id);p.code=P.code!=null?String(P.code):null;p.key=p.name;p.chance=null;
+    if(P.ch!=null&&String(P.ch).trim()!==''){const c=parseChance(P.ch);if(c.err)nb++;else p.chance=c.value}return p}
+  if(skip)notes.push(skip+' row(s) without numeric x, y skipped.');if(nb)notes.push(nb+' polygon chance(s) not between 0 and 1: left empty in the table.');
+  if(!polys.length)throw new Error('Polygon CSV: no polygon with at least 3 vertices.');
+  return{polys,notes,format:'polygon CSV'}}
+function parsePolygons(text){const t=String(text).replace(/^﻿/,'').trimStart();
+  if(t[0]==='{')return parseGeoJSON(t);
+  const first=t.split(/\r?\n/)[0]||'';if(/[a-z]/i.test(first.replace(/e[-+]?\d/gi,'')))return parsePolyCsv(t);
+  return parseIrapLines(t)}
+// rasterise: each node takes the value of the smallest polygon that contains it (nested outlines), else the background
+function rasterize(polys,vals,G,bg){const n=G.nx*G.ny,z=new Float64Array(n),which=new Int32Array(n).fill(-1);
+  for(let j=0;j<G.ny;j++){const y=G.y0+j*G.dy;for(let i=0;i<G.nx;i++){const x=G.x0+i*G.dx;let best=-1,ba=Infinity;
+    for(let p=0;p<polys.length;p++){const P=polys[p],b=P.bbox;if(x<b[0]||x>b[1]||y<b[2]||y>b[3]||P.area>=ba)continue;if(inPoly(x,y,P)){best=p;ba=P.area}}
+    which[j*G.nx+i]=best;z[j*G.nx+i]=best>=0?vals[best]:bg}}
+  return{z,which}}
+function polyNodes(p,G){const out=[];for(let j=0;j<G.ny;j++){const y=G.y0+j*G.dy;if(y<p.bbox[2]||y>p.bbox[3])continue;for(let i=0;i<G.nx;i++){const x=G.x0+i*G.dx;if(x>=p.bbox[0]&&x<=p.bbox[1]&&inPoly(x,y,p))out.push(j*G.nx+i)}}return out}
+// keys of a polygon set for the chance table (polygons of the same class share a row); chance prefilled when the file gives one consistently
+function polyKeys(polys){const m=new Map();for(const p of polys){const e=m.get(p.key)||{key:p.key,n:0,ch:new Set()};e.n++;if(p.chance!=null)e.ch.add(p.chance);m.set(p.key,e)}
+  return[...m.values()].map(e=>({key:e.key,n:e.n,p:e.ch.size===1?String([...e.ch][0]):''}))}
+
+// =====================================================================  chance maps of the play elements and the composite
+// el = {name, level 'play'|'prospect', src 'const'|'grid'|'classes'|'poly', p, grid, pct, table:[{key,p}], polys, bg}
+function elementMap(el,G){const n=G.nx*G.ny,warn=[];
+  if(el.src==='const'){const c=parseChance(el.p);if(c.err)return{err:'chance '+c.err};return{z:new Float64Array(n).fill(c.value),warn}}
+  if(el.src==='grid'){if(!el.grid)return{err:'no chance grid loaded'};const z=resample(el.grid,G,'linear');let bad=0,mn=Infinity,mx=-Infinity,nul=0;
+    for(let k=0;k<n;k++){let v=z[k];if(v!==v){nul++;continue}if(el.pct)v=z[k]=v/100;if(v<mn)mn=v;if(v>mx)mx=v;if(v<-1e-9||v>1+1e-9)bad++}
+    if(bad)return{err:bad+' node(s) outside 0 to 1 (values '+fmt(mn)+' to '+fmt(mx)+(mx>1&&!el.pct&&mx<=100?'; tick “values in %” if the grid is in percent':'')+'); not clipped'};
+    if(nul)warn.push(nul+' node(s) of the map are outside this grid or null: the composite is blank there');return{z,warn}}
+  const T=new Map();const errs=[];for(const r of el.table||[]){const c=parseChance(r.p);if(c.err)errs.push('“'+r.key+'”: '+c.err);else T.set(String(r.key),c.value)}
+  if(errs.length)return{err:'chance of '+errs.slice(0,3).join('; ')+(errs.length>3?' …':''),badKeys:(el.table||[]).filter(r=>parseChance(r.p).err).map(r=>String(r.key))};
+  if(el.src==='classes'){if(!el.grid)return{err:'no class grid loaded'};const c=resample(el.grid,G,'nearest'),z=new Float64Array(n);let miss=0,nul=0;
+    for(let k=0;k<n;k++){if(c[k]!==c[k]){z[k]=NaN;nul++;continue}const v=T.get(codeKey(c[k]));if(v==null){z[k]=NaN;miss++}else z[k]=v}
+    if(miss)warn.push(miss+' node(s) with a class missing from the table: blank');if(nul)warn.push(nul+' node(s) outside the class grid or null: blank');return{z,warn}}
+  if(el.src==='poly'){if(!el.polys||!el.polys.length)return{err:'no polygons loaded'};const b=parseChance(el.bg);if(b.err)return{err:'background chance '+b.err,badBg:true};
+    const r=rasterize(el.polys,el.polys.map(p=>T.has(String(p.key))?T.get(String(p.key)):NaN),G,b.value);let cov=0;for(const w of r.which)if(w>=0)cov++;
+    if(!cov)warn.push('no node of the map lies inside the polygons: the background chance applies everywhere (check the coordinates)');return{z:r.z,warn,covered:cov}}
+  return{err:'unknown source'}}
+// composite chance of success = product of the element chances at each node (null if any element is null);
+// play chance = product of the play-level elements (shared by the prospects of the play), prospect chance = product of the others.
+// The geometric mean (product^(1/n)) is returned for comparison only: it is not a chance.
+function composite(maps,levels){const n=maps.length?maps[0].length:0,comp=new Float64Array(n),play=new Float64Array(n),pros=new Float64Array(n),geo=new Float64Array(n),m=maps.length;
+  for(let k=0;k<n;k++){let a=1,b=1,bad=false;for(let e=0;e<m;e++){const v=maps[e][k];if(v!==v){bad=true;break}if(levels[e]==='play')a*=v;else b*=v}
+    if(bad||!m){comp[k]=play[k]=pros[k]=geo[k]=NaN;continue}play[k]=a;pros[k]=b;comp[k]=a*b;geo[k]=Math.pow(a*b,1/m)}
+  return{comp,play,pros,geo}}
+
+// =====================================================================  structure: spill-point analysis
+// d: depth positive down (TWT or depth). Hydrocarbons fill a structural high from its crest (shallowest node) down to the spill point.
+const toDepth=(z,posDown)=>{const o=new Float64Array(z.length);for(let k=0;k<z.length;k++)o[k]=posDown?z[k]:-z[k];return o};
+// a node is on the edge when it lies on the border of the grid or next to a null node: fluid reaching it leaves the mapped area
+function edgeMask(d,nx,ny){const e=new Uint8Array(nx*ny);for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const k=j*nx+i;if(d[k]!==d[k])continue;
+  if(i===0||j===0||i===nx-1||j===ny-1){e[k]=1;continue}for(let v=-1;v<=1&&!e[k];v++)for(let u=-1;u<=1;u++)if(d[(j+v)*nx+i+u]!==d[(j+v)*nx+i+u]){e[k]=1;break}}return e}
+// binary heap of node indices ordered by a key array
+function Heap(key){const h=[];return{size:()=>h.length,push(k){h.push(k);let i=h.length-1;while(i>0){const p=(i-1)>>1;if(key[h[p]]<=key[k])break;h[i]=h[p];i=p}h[i]=k},
+  pop(){const top=h[0],last=h.pop();if(h.length){let i=0;for(;;){let c=2*i+1;if(c>=h.length)break;if(c+1<h.length&&key[h[c+1]]<key[h[c]])c++;if(key[h[c]]>=key[last])break;h[i]=h[c];i=c}h[i]=last}return top}}}
+// priority-flood (Barnes, Lehman & Mulla 2014) on the depth taken as an elevation: the filled level of a node is the depth down to which
+// it is closed, i.e. the spill depth of the outermost closure that holds it (= its own depth outside any closure). 8 neighbours.
+function priorityFlood(d,nx,ny){const n=nx*ny,F=new Float64Array(n).fill(NaN),done=new Uint8Array(n),e=edgeMask(d,nx,ny),H=Heap(F);
+  for(let k=0;k<n;k++)if(e[k]){F[k]=d[k];done[k]=1;H.push(k)}
+  while(H.size()){const c=H.pop(),i=c%nx,j=(c-i)/nx;for(let v=-1;v<=1;v++){const y=j+v;if(y<0||y>=ny)continue;for(let u=-1;u<=1;u++){const x=i+u;if(x<0||x>=nx||(!u&&!v))continue;const q=y*nx+x;
+    if(done[q]||d[q]!==d[q])continue;done[q]=1;F[q]=Math.max(d[q],F[c]);H.push(q)}}}
+  return F}
+// closures: the nodes are swept from the shallowest down (union-find of 8-connected nodes). A node with no swept neighbour starts a
+// culmination (crest). A node that joins two culminations is a saddle: each closed culmination spills there (spill point) and the
+// merged structure goes on as a larger closure that contains both. A culmination that reaches an edge node, or joins a structure that
+// already leaks off the map, spills there. Each closure = the connected nodes shallower than its spill depth around its crest.
+function closures(d,nx,ny,dx,dy,opt){opt=opt||{};const n=nx*ny,minN=Math.max(1,opt.minNodes|0||1),minCol=+opt.minColumn||0,e=edgeMask(d,nx,ny);
+  const ord=[];for(let k=0;k<n;k++)if(d[k]===d[k])ord.push(k);ord.sort((a,b)=>d[a]-d[b]||a-b);
+  const par=new Int32Array(n).fill(-1),find=k=>{while(par[k]!==k){par[k]=par[par[k]];k=par[k]}return k},info=new Map(),recs=[];
+  for(const k of ord){const i=k%nx,j=(k-i)/nx,R=new Set();
+    for(let v=-1;v<=1;v++){const y=j+v;if(y<0||y>=ny)continue;for(let u=-1;u<=1;u++){const x=i+u;if(x<0||x>=nx||(!u&&!v))continue;const q=y*nx+x;if(par[q]>=0)R.add(find(q))}}
+    par[k]=k;const edge=!!e[k];
+    if(!R.size){info.set(k,{crest:k,open:edge,kids:[]});continue}
+    const roots=[...R],anyOpen=roots.some(r=>info.get(r).open),open=anyOpen||edge,spill=roots.length>1||edge,ids=[];
+    if(spill)for(const r of roots){const c=info.get(r);if(c.open)continue;ids.push(recs.length);
+      recs.push({crestNode:c.crest,spillNode:k,spill:d[k],kids:c.kids,type:open?(anyOpen?'spills into a structure open to the edge':'spills at the map edge or a null area'):'saddle'})}
+    const root=roots[0];let crest=info.get(root).crest;for(const r of roots.slice(1)){par[r]=root;const c=info.get(r).crest;if(d[c]<d[crest])crest=c;info.delete(r)}par[k]=root;
+    info.set(root,{crest,open,kids:open?[]:spill?ids:info.get(root).kids})}
+  recs.forEach((r,id)=>r.kids.forEach(c=>recs[c].parent=id));
+  // nodes of each closure: flood from the crest through the nodes shallower than the spill depth
+  const mark=new Int32Array(n).fill(-1),out=[];
+  recs.forEach((r,id)=>{const st=[r.crestNode],nodes=[];mark[r.crestNode]=id;
+    while(st.length){const c=st.pop();nodes.push(c);const i=c%nx,j=(c-i)/nx;for(let v=-1;v<=1;v++){const y=j+v;if(y<0||y>=ny)continue;for(let u=-1;u<=1;u++){const x=i+u;if(x<0||x>=nx||(!u&&!v))continue;const q=y*nx+x;if(mark[q]!==id&&d[q]<r.spill){mark[q]=id;st.push(q)}}}}
+    r.nodes=Int32Array.from(nodes);r.crest=d[r.crestNode];r.column=r.spill-r.crest;r.id=id;r.area=nodes.length*dx*dy;
+    if(nodes.length>=minN&&r.column>minCol)out.push(r)});
+  const keep=new Set(out.map(r=>r.id));
+  out.sort((a,b)=>a.crest-b.crest||b.area-a.area);out.forEach((r,i)=>r.name='C'+(i+1));
+  const byId=new Map(out.map(r=>[r.id,r]));
+  for(const r of out){let p=r.parent;while(p!=null&&!keep.has(p))p=recs[p].parent;r.parentName=p!=null?byId.get(p).name:null}
+  for(const r of out){r.kidNames=out.filter(q=>q.parentName===r.name).map(q=>q.name)}
+  return out}
+// gross rock volume above a contact: sum over the closure nodes of max(0, contact − depth) × cell area (prism / top-to-contact integration)
+function grv(d,nodes,contact,cellArea){let s=0;for(const k of nodes){const h=contact-d[k];if(h>0)s+=h}return s*cellArea}
+// statistics of a map inside an outline (node set; equal cells, so the node mean is the area-weighted mean)
+function statsIn(z,nodes,crestNode){let s=0,c=0,mn=Infinity,mx=-Infinity,nul=0;for(const k of nodes){const v=z[k];if(v!==v){nul++;continue}s+=v;c++;if(v<mn)mn=v;if(v>mx)mx=v}
+  return{mean:c?s/c:NaN,min:c?mn:NaN,max:c?mx:NaN,crest:crestNode!=null&&crestNode>=0?z[crestNode]:NaN,n:c,nNull:nul}}
+// contour segments of a field at one level (marching squares on the node lattice), in node coordinates [i, j]
+function contour(z,nx,ny,L){const seg=[],T=[[],[[3,0]],[[0,1]],[[3,1]],[[1,2]],[[3,0],[1,2]],[[0,2]],[[3,2]],[[2,3]],[[0,2]],[[0,1],[2,3]],[[1,2]],[[1,3]],[[0,1]],[[3,0]],[]];
+  for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){const a=z[j*nx+i],b=z[j*nx+i+1],c=z[(j+1)*nx+i+1],d=z[(j+1)*nx+i];if(a!==a||b!==b||c!==c||d!==d)continue;
+    const idx=(a>=L?1:0)|(b>=L?2:0)|(c>=L?4:0)|(d>=L?8:0);if(idx===0||idx===15)continue;
+    const P=ed=>{const t=(p,q)=>(L-p)/((q-p)||1e-30);return ed===0?[i+t(a,b),j]:ed===1?[i+1,j+t(b,c)]:ed===2?[i+1-t(c,d),j+1]:[i,j+1-t(d,a)]};
+    for(const [p,q] of T[idx])seg.push([P(p),P(q)])}
+  return seg}
+
+// =====================================================================  Prospect risking file (shared contract D: format 'prospect-risk', version 1)
+const STATS={crest:'value at the crest',mean:'area-weighted mean in the outline',min:'minimum in the outline',max:'maximum in the outline'};
+function prospectRisk(name,els,info){if(!els||!els.length)throw new Error('no element: a prospect needs at least one chance element');
+  const elements=els.map((e,i)=>{const p=+e.p;if(!(p>=0&&p<=1))throw new Error('element '+(i+1)+' (“'+e.name+'”): chance '+e.p+' is not between 0 and 1');
+    return{name:String(e.name||'Element '+(i+1)),level:e.level==='play'?'play':'prospect',p:+p.toFixed(6)}});
+  const o={format:'prospect-risk',version:1,name:String(name||'Prospect'),elements};if(info)o.posmap=info;return o}
+function gcosSplit(els){let play=1,pros=1;for(const e of els){if(e.level==='play')play*=e.p;else pros*=e.p}return{play,prospect:pros,gcos:play*pros}}
+
+// =====================================================================  example (synthetic, fictitious): files as text, so that the readers are used
+function example(){const nx=101,ny=76,dx=200,dy=200,x0=0,y0=0,n=nx*ny,dep=new Float64Array(n);
+  const domes=[[6500,9000,170,1500],[10500,10000,170,1300],[13200,5200,130,1400],[3800,3400,70,900]];
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const x=x0+i*dx,y=y0+j*dy;let d=1800+.016*x+.012*(15000-y);for(const [cx,cy,a,w] of domes)d-=a*Math.exp(-((x-cx)**2+(y-cy)**2)/(2*w*w));dep[j*nx+i]=+d.toFixed(2)}
+  const G=mkGrid(nx,ny,x0,y0,dx,dy,dep,'Top_reservoir_depth');
+  // source / charge: a semicolon CSV with a decimal comma, chance falling away from the kitchen in the south-east; a -999 null row
+  const src=['x;y;chance'];for(let j=0;j<ny;j+=2)for(let i=0;i<nx;i+=2){const x=i*dx,y=j*dy,r=Math.hypot(x-21000,y+1000);src.push(x+';'+y+';'+String(+(Math.max(.25,Math.min(.95,1.05-r/26000))).toFixed(3)).replace('.',','))}
+  src.splice(5,0,'0;99999;-999');
+  // reservoir presence: GeoJSON polygons (a fan with a shale-prone hole, a channel belt), background 0.3
+  const fan={type:'Feature',properties:{class:'Fan lobe',chance:.85},geometry:{type:'Polygon',coordinates:[[[2000,6000],[11000,6500],[12500,12500],[4500,13500],[1500,10000],[2000,6000]],[[4200,10600],[5200,10400],[5400,11400],[4400,11600],[4200,10600]]]}};
+  const ch={type:'Feature',properties:{class:'Channel belt',chance:.7},geometry:{type:'Polygon',coordinates:[[[10500,2500],[16500,3500],[16000,7500],[11500,7800],[10500,2500]]]}};
+  const gj=JSON.stringify({type:'FeatureCollection',features:[fan,ch]});
+  // seal: class grid (ZMAP+), traffic-light classes 1 / 2 / 3 from a seal thickness trend
+  const sc=new Float64Array(n);for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const x=i*dx,y=j*dy,t=.6*x/20000+.5*y/15000-.15*Math.sin(x/3000);sc[j*nx+i]=t<.45?1:t<.75?2:3}
+  // reservoir effectiveness: IRAP grid of chance falling with depth (porosity loss), from the depth map
+  const re=new Float64Array(n);for(let k=0;k<n;k++)re[k]=+Math.max(.3,Math.min(.92,.92-(dep[k]-1900)/900)).toFixed(4);
+  const wells='name,x,y\nW-1,5200,7400\nW-2,15800,10800\nW-3,12400,3300\n';
+  return{depth:writeZmap(G,'Top_reservoir_depth'),depthName:'example_depth.zmap',wells,
+    elements:[{name:'Source / charge',level:'play',src:'grid',file:src.join('\n'),fileName:'example_charge.csv'},
+      {name:'Reservoir presence',level:'play',src:'poly',file:gj,fileName:'example_reservoir.geojson',bg:'0.3'},
+      {name:'Migration & timing',level:'play',src:'const',p:'0.85'},
+      {name:'Trap / closure',level:'prospect',src:'const',p:'0.75'},
+      {name:'Seal',level:'prospect',src:'classes',file:writeZmap(mkGrid(nx,ny,x0,y0,dx,dy,sc,'Seal_class'),'Seal_class'),fileName:'example_seal_classes.zmap',
+        table:[{key:'1',name:'red: thin / breached',p:'0.35'},{key:'2',name:'amber: uncertain',p:'0.6'},{key:'3',name:'green: thick shale',p:'0.85'}]},
+      {name:'Reservoir effectiveness',level:'prospect',src:'grid',file:writeIrap(mkGrid(nx,ny,x0,y0,dx,dy,re,'Res_eff')),fileName:'example_reservoir_effectiveness.irap'}]}}
+
+return{parseNumber,parseChance,detectDelimiter,parseTable,parseNullList,isNullVal,DEFAULT_NULLS,mkGrid,parseZmap,parseIrapGrid,parseXyzGrid,parseGrid,
+  writeZmap,writeIrap,writeXyz,resample,codeKey,classCodes,ringArea,inRing,inPoly,parseGeoJSON,parseIrapLines,parsePolyCsv,parsePolygons,rasterize,polyNodes,polyKeys,
+  elementMap,composite,toDepth,edgeMask,priorityFlood,closures,grv,statsIn,contour,STATS,prospectRisk,gcosSplit,example,fmt,IRAP_NULL}})();
+</script>
+<script>
+(function(){
+'use strict';
+const P=window.POSMAP,$=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fm=P.fmt,pc=v=>isFinite(v)?(100*v).toFixed(v<.1?1:0)+' %':'—',f3=v=>isFinite(v)?v.toFixed(3):'—';
+// download-begin
+function download(name,data,mime){const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type:mime||'text/plain;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+// download-end
+let msgT=null;function topMsg(m){$('topMsg').textContent=m;clearTimeout(msgT);msgT=setTimeout(()=>{$('topMsg').textContent=''},4000)}
+const readFile=f=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>ko(r.error);r.readAsText(f)});
+// ---- colours: CRS traffic light (domain convention, validated: adjacent CVD ΔE ≥ 9.7, red–green 6.4 so the class limits are also drawn as lines and named in the legend)
+const CRS=['#d03b3b','#eda100','#1d7a45'],CRSN=['low','moderate','high'];
+function oklch(L,C,h){const f=c=>{const a=c*Math.cos(h*Math.PI/180),b=c*Math.sin(h*Math.PI/180),l=(L+.3963377774*a+.2158037573*b)**3,m=(L-.1055613458*a-.0638541728*b)**3,q=(L-.0894841775*a-1.291485548*b)**3;
+  return[4.0767416621*l-3.3077115913*m+.2309699292*q,-1.2684380046*l+2.6097574011*m-.3413193965*q,-.0041960863*l-.7034186147*m+1.707614701*q]};
+  let c=C,v=f(c);for(let i=0;i<40&&!v.every(x=>x>=-1e-4&&x<=1+1e-4);i++){c*=.95;v=f(c)}
+  return'#'+v.map(x=>{x=Math.min(1,Math.max(0,x));x=x<=.0031308?12.92*x:1.055*x**(1/2.4)-.055;return Math.round(x*255).toString(16).padStart(2,'0')}).join('')}
+const hexRgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+// sequential ramps (one hue, light = low): chance green h 150 L 0.76 → 0.25; depth blue h 250 L 0.77 → 0.25 (light = shallow)
+const LUT=(L0,L1,C,h)=>Array.from({length:64},(_,i)=>hexRgb(oklch(L0-(L0-L1)*i/63,C,h)));
+const GRN=LUT(.76,.25,.11,150),BLU=LUT(.77,.25,.11,250);
+const lutCol=(T,u)=>T[Math.max(0,Math.min(63,Math.round(u*63)))];
+
+// ---- state
+const S={depth:null,depthText:null,depthName:'',outlines:null,els:[],wells:[],sel:null,contacts:{},elTarget:-1};window.RGM_STATE=S;  // read by the shared start screen (has())
+const nulls=()=>P.parseNullList($('sNull').value).list;
+$('sNull').value=P.DEFAULT_NULLS;
+const newEl=(o)=>Object.assign({name:'Element',level:'prospect',src:'const',p:'0.7',pct:false,table:[],bg:'0.5',grid:null,polys:null,text:null,fileName:'',msg:'',err:''},o||{});
+
+// ---- element editors
+function elHtml(e,i){const lv=`<select data-i="${i}" data-k="level"><option value="play"${e.level==='play'?' selected':''}>play (shared)</option><option value="prospect"${e.level!=='play'?' selected':''}>prospect</option></select>`;
+  const src=`<select data-i="${i}" data-k="src">${[['const','constant'],['grid','chance grid'],['classes','class grid (traffic light)'],['poly','polygons']].map(([v,t])=>`<option value="${v}"${e.src===v?' selected':''}>${t}</option>`).join('')}</select>`;
+  let b='';
+  if(e.src==='const')b=`<div class="pg"><span>Chance</span><input type="text" data-i="${i}" data-k="p" value="${esc(e.p)}" inputmode="decimal"></div>`;
+  else{b=`<div class="row"><button data-load="${i}">Load ${e.src==='poly'?'polygons':e.src==='classes'?'class grid':'chance grid'}…</button><span class="mut">${esc(e.fileName)}</span></div>`;
+    if(e.src==='grid')b+=`<label class="inl"><input type="checkbox" data-i="${i}" data-k="pct"${e.pct?' checked':''}>values in % (0 to 100)</label>`;
+    if((e.src==='classes'||e.src==='poly')&&e.table.length)b+=`<table class="ed ct"><thead><tr><th>${e.src==='poly'?'Polygon class':'Code'}</th><th>n</th>${e.src==='classes'?'<th>Name</th>':''}<th>Chance</th></tr></thead><tbody>${e.table.map((r,k)=>`<tr><td class="l">${esc(r.key)}</td><td class="num">${r.n}</td>${e.src==='classes'?`<td><input type="text" class="cn" data-i="${i}" data-t="${k}" data-k="name" value="${esc(r.name||'')}"></td>`:''}<td><input type="text" class="sm" data-i="${i}" data-t="${k}" data-k="p" value="${esc(r.p)}" inputmode="decimal"></td></tr>`).join('')}</tbody></table>`;
+    if(e.src==='poly')b+=`<div class="pg"><span>Background chance<span class="tt" tabindex="0" data-tip="Chance of the nodes outside every polygon.">?</span></span><input type="text" data-i="${i}" data-k="bg" value="${esc(e.bg)}" inputmode="decimal"></div>`}
+  return`<div class="el" data-el="${i}"><div class="elh"><i class="sw" style="background:${['#2a78d6','#eb6834','#1baf7a','#eda100','#e87ba4','#008300','#6250d6','#e34948'][i%8]}"></i><input type="text" class="nm" data-i="${i}" data-k="name" value="${esc(e.name)}" aria-label="Element name"><button data-del="${i}" title="Remove this element">×</button></div>
+   <div class="pg"><span>Level</span>${lv}<span>Source</span>${src}</div>${b}<div class="msg${e.err?' err':''}" id="elMsg${i}">${esc(e.err||e.msg)}</div></div>`}
+function renderEls(){$('elList').innerHTML=S.els.map(elHtml).join('')||'<div class="hint">No element yet.</div>'}
+$('elList').addEventListener('input',ev=>{const t=ev.target,i=+t.dataset.i;if(!(i>=0)||!S.els[i])return;const e=S.els[i],k=t.dataset.k;
+  if(t.dataset.t!=null){e.table[+t.dataset.t][k]=t.value}else if(k==='pct')e.pct=t.checked;else if(k&&k!=='level'&&k!=='src')e[k]=t.value;sched()});
+$('elList').addEventListener('change',ev=>{const t=ev.target,i=+t.dataset.i;if(!(i>=0)||!S.els[i])return;const e=S.els[i],k=t.dataset.k;
+  if(k==='level'){e.level=t.value;sched()}
+  if(k==='src'){e.src=t.value;e.grid=null;e.polys=null;e.text=null;e.fileName='';e.table=[];e.msg='';e.err='';renderEls();sched()}});
+$('elList').addEventListener('click',ev=>{const t=ev.target;
+  if(t.dataset.del!=null){S.els.splice(+t.dataset.del,1);renderEls();sched()}
+  if(t.dataset.load!=null){S.elTarget=+t.dataset.load;$('fEl').value='';$('fEl').click()}});
+$('bAddEl').onclick=()=>{S.els.push(newEl({name:'Element '+(S.els.length+1)}));renderEls();sched()};
+// load the file of an element (contract B: a failed load clears the element's previous data)
+function loadElText(e,text,name){e.text=text;e.fileName=name;e.grid=null;e.polys=null;e.err='';e.msg='';
+  try{if(e.src==='poly'){const r=P.parsePolygons(text);e.polys=r.polys;const keys=P.polyKeys(r.polys),old=new Map(e.table.map(x=>[x.key,x.p]));
+      e.table=keys.map(k=>({key:k.key,n:k.n,p:old.has(k.key)&&old.get(k.key)!==''?old.get(k.key):k.p}));e.msg=r.format+': '+r.polys.length+' polygon(s), '+keys.length+' class(es)'+(r.notes.length?'; '+r.notes.join(' '):'')+(e.table.some(x=>x.p==='')?' — type the missing chances.':'')}
+    else{const r=P.parseGrid(text,name,nulls());e.grid=r.grid;e.msg=r.message+(r.notes.length?'; '+r.notes.join('; '):'');
+      if(e.src==='classes'){const cc=P.classCodes(r.grid);if(cc.length>40)throw new Error('more than 40 distinct values: this looks like a continuous grid, not classes (use “chance grid”).');
+        const old=new Map(e.table.map(x=>[x.key,x]));e.table=cc.map(c=>{const o=old.get(c.code);return{key:c.code,n:c.n,name:o?o.name:'',p:o?o.p:''}})}}}
+  catch(err){e.grid=null;e.polys=null;e.table=e.src==='poly'||e.src==='classes'?[]:e.table;e.err='Load failed: '+err.message;e.msg=''}}
+$('fEl').onchange=async()=>{const f=$('fEl').files[0],e=S.els[S.elTarget];if(!f||!e)return;loadElText(e,await readFile(f),f.name);renderEls();sched()};
+
+// ---- depth grid, outlines, wells
+function loadDepth(text,name){S.depthText=text;S.depthName=name;S.depth=null;S.sel=null;S.contacts={};
+  try{const r=P.parseGrid(text,name,nulls());S.depth=r.grid;$('mDepth').className='msg';$('mDepth').textContent=r.message+(r.notes.length?'; '+r.notes.join('; '):'')}
+  catch(err){$('mDepth').className='msg err';$('mDepth').textContent='Load failed: '+err.message+' The previous grid was removed.'}}
+$('bDepth').onclick=()=>{$('fDepth').value='';$('fDepth').click()};
+$('fDepth').onchange=async()=>{const f=$('fDepth').files[0];if(!f)return;loadDepth(await readFile(f),f.name);sched()};
+$('bDepthX').onclick=()=>{S.depth=null;S.depthText=null;$('mDepth').textContent='';sched()};
+$('bOut').onclick=()=>{$('fOut').value='';$('fOut').click()};
+$('fOut').onchange=async()=>{const f=$('fOut').files[0];if(!f)return;S.outlines=null;S.sel=null;S.contacts={};
+  try{const r=P.parsePolygons(await readFile(f));S.outlines=r.polys;$('mOut').className='msg';$('mOut').textContent=r.format+': '+r.polys.length+' outline(s)'+(r.notes.length?'; '+r.notes.join(' '):'')}
+  catch(err){$('mOut').className='msg err';$('mOut').textContent='Load failed: '+err.message}sched()};
+$('sMode').onchange=()=>{$('clOpt').hidden=$('sMode').value!=='cl';$('olOpt').hidden=$('sMode').value==='cl';S.sel=null;sched()};
+function loadWells(text){S.wells=[];const T=P.parseTable(text,3);if(T.err||!T.hasHead)throw new Error(T.err||'a header line with name, x, y is needed');
+  const h=T.head.map(s=>s.toLowerCase().trim()),cx=h.findIndex(s=>/^(x|east|easting)$/.test(s)),cy=h.findIndex(s=>/^(y|north|northing)$/.test(s));let cn=h.findIndex(s=>/^(name|well|uwi|id)$/.test(s));
+  if(cx<0||cy<0)throw new Error('columns x and y not found');if(cn<0)cn=[0,1,2].find(i=>i!==cx&&i!==cy);let sk=0;
+  for(const r of T.rows){const x=P.parseNumber(r[cx],{decimalComma:T.decComma}),y=P.parseNumber(r[cy],{decimalComma:T.decComma});if(x.kind!=='ok'||y.kind!=='ok'){sk++;continue}S.wells.push({name:r[cn],x:x.value,y:y.value})}
+  return T.rows.length+' rows read, '+sk+' skipped: '+S.wells.length+' well(s)'}
+$('bWells').onclick=()=>{$('fWells').value='';$('fWells').click()};
+$('fWells').onchange=async()=>{const f=$('fWells').files[0];if(!f)return;try{$('mWells').className='msg';$('mWells').textContent=loadWells(await readFile(f))}catch(err){S.wells=[];$('mWells').className='msg err';$('mWells').textContent='Load failed: '+err.message}sched()};
+$('bWellsX').onclick=()=>{S.wells=[];$('mWells').textContent='';sched()};
+$('sNull').onchange=()=>{if(S.depthText)loadDepth(S.depthText,S.depthName);for(const e of S.els)if(e.text&&e.src!=='poly')loadElText(e,e.text,e.fileName);renderEls();sched()};
+['sDown','sMinN','sMinC','sCol','sTe1','sTe2','sTc1','sTc2','sCi','sStat','sView','sUz','sUxy'].forEach(id=>{$(id).addEventListener('input',sched);$(id).addEventListener('change',sched)});
+
+// ---- example
+$('bEx').onclick=()=>{const E=P.example();S.sel=null;S.contacts={};$('sMode').value='cl';$('sMode').onchange();$('sDown').value='1';$('sUz').value='m';$('sUxy').value='m';
+  loadDepth(E.depth,E.depthName);S.els=E.elements.map(x=>{const e=newEl({name:x.name,level:x.level,src:x.src,p:x.p||'0.7',bg:x.bg||'0.5',table:(x.table||[]).map(r=>Object.assign({n:0},r))});if(x.file)loadElText(e,x.file,x.fileName);return e});
+  $('mWells').className='msg';$('mWells').textContent=loadWells(E.wells);renderEls();compute()};
+
+// ---- computation
+let R=null,tm=null;function sched(){clearTimeout(tm);tm=setTimeout(compute,180)}
+const num=id=>{const r=P.parseNumber($(id).value,{decimalComma:true});return r.kind==='ok'?r.value:NaN};
+function workGrid(){if(S.depth)return{G:S.depth,from:'depth grid'};const e=S.els.find(x=>(x.src==='grid'||x.src==='classes')&&x.grid);if(e)return{G:e.grid,from:'grid of “'+e.name+'”'};
+  const polys=[].concat(...S.els.filter(x=>x.src==='poly'&&x.polys).map(x=>x.polys),S.outlines||[]);if(!polys.length)return null;
+  let a=Infinity,b=-Infinity,c=Infinity,d=-Infinity;for(const p of polys){a=Math.min(a,p.bbox[0]);b=Math.max(b,p.bbox[1]);c=Math.min(c,p.bbox[2]);d=Math.max(d,p.bbox[3])}
+  const w=(b-a)*1.1||1,h=(d-c)*1.1||1,dx=Math.max(w,h)/150;const nx=Math.ceil(w/dx)+1,ny=Math.ceil(h/dx)+1;return{G:P.mkGrid(nx,ny,(a+b)/2-(nx-1)*dx/2,(c+d)/2-(ny-1)*dx/2,dx,dx,null,'map'),from:'extent of the polygons (150 cells)'}}
+function compute(){const errs=[],posDown=$('sDown').value==='1';R=null;
+  const W=workGrid();
+  S.els.forEach((e,i)=>{e.res=null});
+  if(!W){show(null,['No map area yet: load a depth grid, an element grid or polygons (or press Example).'],true);return}
+  const G=W.G,n=G.nx*G.ny;
+  if(!S.els.length)errs.push('No play element: add at least one (an empty product would read 100 %).');
+  const maps=[];S.els.forEach((e,i)=>{const r=P.elementMap(e,G);e.res=r;const m=$('elMsg'+i);
+    if(r.err){errs.push('“'+e.name+'”: '+r.err+'.');if(m){m.className='msg err';m.textContent=(e.err?e.err+' ':'')+r.err}}
+    else{maps.push(r.z);if(m){m.className='msg'+(e.err?' err':'');m.textContent=[e.err||e.msg].concat(r.warn||[]).filter(Boolean).join(' · ')}}
+    document.querySelectorAll(`[data-i="${i}"][data-k="p"]`).forEach(x=>{const bad=e.src==='const'?!!r.err:!!(r.badKeys&&r.badKeys.includes(String(e.table[+x.dataset.t]&&e.table[+x.dataset.t].key)));x.classList.toggle('bad',bad)});
+    document.querySelectorAll(`[data-i="${i}"][data-k="bg"]`).forEach(x=>x.classList.toggle('bad',!!r.badBg))});
+  const thE=[num('sTe1'),num('sTe2')],thC=[num('sTc1'),num('sTc2')];
+  for(const [t,nm] of [[thE,'element'],[thC,'composite']])if(!(t[0]>0&&t[1]>t[0]&&t[1]<1))errs.push('The '+nm+' class limits must satisfy 0 < low < high < 1.');
+  if(errs.length){show(null,errs,true);return}
+  const C=P.composite(maps,S.els.map(e=>e.level));
+  const d=S.depth?P.toDepth(S.depth.z,posDown):null;
+  // prospects
+  let pros=[];const ca=G.dx*G.dy,mode=$('sMode').value;
+  if(mode==='cl'&&d){const mn=Math.max(1,Math.round(num('sMinN'))||1),mc=num('sMinC');
+    pros=P.closures(d,G.nx,G.ny,G.dx,G.dy,{minNodes:mn,minColumn:isFinite(mc)?mc:0}).map(c=>({name:c.name,nodes:c.nodes,crestNode:c.crestNode,crest:c.crest,spill:c.spill,spillNode:c.spillNode,type:c.type,parent:c.parentName,kids:c.kidNames,closure:true}))}
+  else if(mode==='ol'&&S.outlines){S.outlines.forEach((p,i)=>{const nodes=P.polyNodes(p,G);if(!nodes.length)return;let cn=-1;
+    if(d){for(const k of nodes)if(d[k]===d[k]&&(cn<0||d[k]<d[cn]))cn=k}
+    if(cn<0){let sx=0,sy=0;for(const k of nodes){sx+=k%G.nx;sy+=Math.floor(k/G.nx)}sx/=nodes.length;sy/=nodes.length;let bd=Infinity;for(const k of nodes){const q=(k%G.nx-sx)**2+(Math.floor(k/G.nx)-sy)**2;if(q<bd){bd=q;cn=k}}}
+    let deep=NaN;if(d)for(const k of nodes)if(d[k]===d[k]&&!(d[k]<=deep))deep=d[k];
+    pros.push({name:p.name+(S.outlines.filter(q=>q.name===p.name).length>1?' #'+(i+1):''),nodes,crestNode:cn,crest:d?d[cn]:NaN,spill:deep,spillNode:-1,type:'outline',poly:p,closure:false})})}
+  const stat=$('sStat').value;
+  for(const p of pros){p.column=p.spill-p.crest;p.area=p.nodes.length*ca;
+    const ct=S.contacts[p.name];let c=p.spill,cnote='';if(ct!=null&&ct!==''){const q=P.parseNumber(ct,{decimalComma:true});if(q.kind==='ok'){const cd=posDown?q.value:-q.value;if(p.closure&&cd>p.spill)cnote='below the spill depth: the spill depth is used';else c=cd}else cnote='not a number'}
+    p.contact=c;p.cnote=cnote;p.grv=d&&isFinite(c)?P.grv(d,p.nodes,c,ca):NaN;
+    p.st=S.els.map((e,i)=>P.statsIn(maps[i],p.nodes,p.crestNode));p.comp=P.statsIn(C.comp,p.nodes,p.crestNode);
+    p.ch=S.els.map((e,i)=>({name:e.name,level:e.level,p:p.st[i][stat]}));const g=p.ch.some(x=>!isFinite(x.p))?null:P.gcosSplit(p.ch);p.play=g?g.play:NaN;p.prospect=g?g.prospect:NaN;p.gcos=g?g.gcos:NaN}
+  R={G,from:W.from,maps,C,d,pros,thE,thC,posDown,stat};
+  if(S.sel&&!pros.some(p=>p.name===S.sel))S.sel=null;
+  show(R,[],false)}
+
+// ---- output
+function show(r,errs,bad){$('err').hidden=!errs.length;$('err').innerHTML=errs.length?'<b>No results</b><ul>'+errs.map(e=>'<li>'+esc(e)+'</li>').join('')+'</ul>':'';
+  $('res').hidden=!r;$('empty').hidden=!!r||errs.length>0;if(!r){$('tiles').innerHTML='';return}
+  const G=r.G,uxy=$('sUxy').value.trim(),uz=$('sUz').value.trim();let mx=-1,mxk=-1,nv=0;for(let k=0;k<r.C.comp.length;k++){const v=r.C.comp[k];if(v===v){nv++;if(v>mx){mx=v;mxk=k}}}
+  const nP=r.pros.length,best=r.pros.reduce((a,p)=>isFinite(p.gcos)&&(!a||p.gcos>a.gcos)?p:a,null);
+  $('tiles').innerHTML=[['Map grid',G.nx+' × '+G.ny+' nodes','from the '+r.from],['Elements',S.els.length,S.els.filter(e=>e.level==='play').length+' play, '+S.els.filter(e=>e.level!=='play').length+' prospect'],
+    ['Highest composite COS',pc(mx),mxk>=0?'at x '+fm(G.x0+(mxk%G.nx)*G.dx)+', y '+fm(G.y0+Math.floor(mxk/G.nx)*G.dy):''],
+    [$('sMode').value==='cl'?'Closures':'Prospect outlines',nP,S.depth||$('sMode').value==='ol'?'':'load a depth grid for closures'],
+    ['Best prospect gCOS',best?pc(best.gcos):'—',best?best.name+' ('+P.STATS[r.stat]+')':'']]
+    .map(([a,b,c],i)=>`<div class="tile${i===4?' key':''}"><small>${esc(a)}</small><b>${esc(b)}</b><small>${esc(c)}</small></div>`).join('');
+  drawMain();
+  $('elCards').innerHTML=S.els.map((e,i)=>`<div class="card"><h3><i class="sw" style="background:${['#2a78d6','#eb6834','#1baf7a','#eda100','#e87ba4','#008300','#6250d6','#e34948'][i%8]}"></i>${esc(e.name)} <span class="chip ${e.level==='play'?'ok':'masked'}">${e.level==='play'?'play':'prospect'}</span><span class="sp"></span><button data-png="cvE${i}">PNG</button></h3><canvas id="cvE${i}" class="map sm"></canvas></div>`).join('');
+  S.els.forEach((e,i)=>drawMap($('cvE'+i),r.maps[i],'chance',r.thE,e.name));
+  renderTable();renderDetail()}
+function viewField(){const v=$('sView').value,r=R;return v==='depth'?(r.d?{z:r.d,kind:'depth',t:'Depth'}:{z:r.C.comp,kind:'chance',t:'Composite COS (no depth grid)'}):{z:r.C[v],kind:v==='geo'?'geo':'chance',t:$('sView').selectedOptions[0].textContent}}
+function drawMain(){const f=viewField();drawMap($('cvMain'),f.z,f.kind,R.thC,f.t,true)}
+
+// ---- map drawing (canvas): image of the nodes, depth contours, class limits, outlines, crests, spill points, wells, legend
+const niceStep=(span,n)=>{const r=span/n,p=Math.pow(10,Math.floor(Math.log10(r))),m=r/p;return(m<1.5?1:m<3.5?2:m<7.5?5:10)*p};
+function drawMap(cv,z,kind,th,title,main){if(!cv)return;const G=R.G,dpr=window.devicePixelRatio||1,W=cv.clientWidth||600,H=cv.clientHeight||400;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle='#fff';c.fillRect(0,0,W,H);
+  const ml=60,mr=main?150:132,mt=10,mb=34,ex=[G.x0-G.dx/2,G.x0+(G.nx-.5)*G.dx,G.y0-G.dy/2,G.y0+(G.ny-.5)*G.dy],sc=Math.min((W-ml-mr)/(ex[1]-ex[0]),(H-mt-mb)/(ex[3]-ex[2]));
+  const pw=(ex[1]-ex[0])*sc,ph=(ex[3]-ex[2])*sc,X=x=>ml+(x-ex[0])*sc,Y=y=>mt+ph-(y-ex[2])*sc;cv._tf={ex,sc,ml,mt,ph,z,kind};
+  // image
+  let lo=Infinity,hi=-Infinity;if(kind==='depth')for(const v of z)if(v===v){if(v<lo)lo=v;if(v>hi)hi=v}
+  const seq=$('sCol').value==='seq'||kind==='geo',img=document.createElement('canvas');img.width=G.nx;img.height=G.ny;const ic=img.getContext('2d'),id=ic.createImageData(G.nx,G.ny);
+  for(let j=0;j<G.ny;j++)for(let i=0;i<G.nx;i++){const v=z[j*G.nx+i],o=((G.ny-1-j)*G.nx+i)*4;if(v!==v){id.data[o+3]=0;continue}
+    const col=kind==='depth'?lutCol(BLU,(v-lo)/((hi-lo)||1)):seq?lutCol(GRN,v):hexRgb(CRS[v<th[0]?0:v<th[1]?1:2]);id.data[o]=col[0];id.data[o+1]=col[1];id.data[o+2]=col[2];id.data[o+3]=255}
+  ic.putImageData(id,0,0);c.save();c.imageSmoothingEnabled=false;c.drawImage(img,X(ex[0]),Y(ex[3]),pw,ph);c.restore();
+  // node coordinates -> canvas
+  const NX=i=>X(G.x0+i*G.dx),NY=j=>Y(G.y0+j*G.dy),seg=(S2,style,w)=>{c.strokeStyle=style;c.lineWidth=w;c.beginPath();for(const [a,b] of S2){c.moveTo(NX(a[0]),NY(a[1]));c.lineTo(NX(b[0]),NY(b[1]))}c.stroke()};
+  c.save();c.beginPath();c.rect(X(ex[0]),Y(ex[3]),pw,ph);c.clip();
+  if(R.d){const civ=$('sCi').value.trim(),[a,b]=(()=>{let a=Infinity,b=-Infinity;for(const v of R.d)if(v===v){if(v<a)a=v;if(v>b)b=v}return[a,b]})();
+    const ci=civ===''?niceStep(b-a,12):+P.parseNumber(civ,{decimalComma:true}).value;
+    if(ci>0&&(b-a)/ci<400)for(let L=Math.ceil(a/ci)*ci;L<=b;L+=ci)seg(P.contour(R.d,G.nx,G.ny,L),kind==='depth'?'rgba(35,34,32,.45)':'rgba(35,34,32,.28)',.7)}
+  if(!seq&&kind!=='depth')for(const t of th)seg(P.contour(z,G.nx,G.ny,t),'rgba(35,34,32,.7)',.8);
+  // outlines
+  const lab=[];
+  for(const p of R.pros){const sel=S.sel===p.name,ind=new Float64Array(G.nx*G.ny);for(const k of p.nodes)ind[k]=1;
+    seg(P.contour(ind,G.nx,G.ny,.5),sel?'#232220':'rgba(35,34,32,.8)',sel?2.6:(p.kids&&p.kids.length?1.1:1.6));
+    if(p.spillNode>=0){const sx=NX(p.spillNode%G.nx),sy=NY(Math.floor(p.spillNode/G.nx));c.strokeStyle='#232220';c.lineWidth=1.5;c.beginPath();c.moveTo(sx-4,sy-4);c.lineTo(sx+4,sy+4);c.moveTo(sx+4,sy-4);c.lineTo(sx-4,sy+4);c.stroke()}
+    if(p.crestNode>=0)lab.push({x:NX(p.crestNode%G.nx),y:NY(Math.floor(p.crestNode/G.nx)),t:p.name,crest:true,sel})}
+  for(const w of S.wells)lab.push({x:X(w.x),y:Y(w.y),t:w.name,well:true});
+  c.restore();
+  // markers and labels, skipping labels that would overlap
+  const boxes=[];c.font='600 11px Inter,system-ui,sans-serif';c.textBaseline='middle';
+  for(const l of lab){if(l.x<ml-2||l.x>ml+pw+2||l.y<mt-2||l.y>mt+ph+2)continue;
+    if(l.well){c.fillStyle='#fff';c.strokeStyle='#232220';c.lineWidth=1.5;c.beginPath();c.arc(l.x,l.y,4.5,0,7);c.fill();c.stroke()}
+    else{c.fillStyle='#232220';c.beginPath();c.moveTo(l.x,l.y-5);c.lineTo(l.x+4.5,l.y+3.5);c.lineTo(l.x-4.5,l.y+3.5);c.closePath();c.fill()}
+    const tw=c.measureText(l.t).width;let bx=null;for(const [dx,dy] of [[7,-8],[7,8],[-7-tw,-8],[-7-tw,8]]){const b=[l.x+dx-2,l.y+dy-7,tw+4,14];if(b[0]<ml||b[0]+b[2]>ml+pw||b[1]<mt||b[1]+b[3]>mt+ph)continue;if(!boxes.some(q=>b[0]<q[0]+q[2]&&q[0]<b[0]+b[2]&&b[1]<q[1]+q[3]&&q[1]<b[1]+b[3])){bx=b;break}}
+    if(!bx)continue;boxes.push(bx);c.fillStyle='rgba(255,255,255,.85)';c.fillRect(bx[0],bx[1],bx[2],bx[3]);c.fillStyle='#232220';c.fillText(l.t,bx[0]+2,bx[1]+7)}
+  // frame and axes
+  c.strokeStyle='#9a968a';c.lineWidth=1;c.strokeRect(X(ex[0]),Y(ex[3]),pw,ph);c.fillStyle='#5c5a52';c.font='10px Inter,system-ui,sans-serif';
+  const sx=niceStep(ex[1]-ex[0],main?7:4);c.textAlign='center';c.textBaseline='top';for(let x=Math.ceil(ex[0]/sx)*sx;x<=ex[1];x+=sx){c.fillRect(X(x),mt+ph,1,4);c.fillText(fm(x),X(x),mt+ph+6)}
+  const sy=niceStep(ex[3]-ex[2],main?6:4);c.textAlign='right';c.textBaseline='middle';for(let y=Math.ceil(ex[2]/sy)*sy;y<=ex[3];y+=sy){c.fillRect(ml-4,Y(y),4,1);c.fillText(fm(y),ml-6,Y(y))}
+  c.textAlign='center';c.fillText('x ('+$('sUxy').value+')',ml+pw/2,mt+ph+20);c.save();c.translate(12,mt+ph/2);c.rotate(-Math.PI/2);c.fillText('y ('+$('sUxy').value+')',0,0);c.restore();
+  // legend (inside the canvas, so that the PNG carries it)
+  const lx=ml+pw+12;let ly=mt+4;c.textAlign='left';c.textBaseline='middle';c.font='600 11px Inter,system-ui,sans-serif';c.fillStyle='#232220';
+  const ttl=kind==='depth'?'Depth ('+$('sUz').value+')':kind==='geo'?'Geometric mean':'Chance';c.fillText(ttl,lx,ly+4);ly+=18;c.font='11px Inter,system-ui,sans-serif';
+  if(kind==='depth'||seq){const T=kind==='depth'?BLU:GRN,h=Math.min(150,ph-60);for(let k=0;k<h;k++){const col=lutCol(T,k/h);c.fillStyle=`rgb(${col})`;c.fillRect(lx,ly+k,14,1.5)}
+    c.fillStyle='#232220';const a=kind==='depth'?lo:0,b=kind==='depth'?hi:1;c.fillText(kind==='depth'?fm(a)+' shallow':'0',lx+19,ly+4);c.fillText(kind==='depth'?fm(b)+' deep':'1',lx+19,ly+h-4);ly+=h+10;
+    if(kind==='geo'){c.fillStyle='#8a4e2c';c.fillText('not a chance:',lx,ly+4);c.fillText('comparison only',lx,ly+18);ly+=32}}
+  else{for(let k=2;k>=0;k--){c.fillStyle=CRS[k];c.fillRect(lx,ly,14,14);c.strokeStyle='#232220';c.lineWidth=.5;c.strokeRect(lx,ly,14,14);c.fillStyle='#232220';
+    c.fillText((main?CRSN[k]+' ':'')+(k===2?'≥ '+th[1]:k===1?th[0]+'–'+th[1]:'< '+th[0]),lx+19,ly+7);ly+=19}ly+=4}
+  c.fillStyle='#232220';c.beginPath();c.moveTo(lx+7,ly);c.lineTo(lx+11.5,ly+8.5);c.lineTo(lx+2.5,ly+8.5);c.closePath();c.fill();c.fillText('crest',lx+19,ly+5);ly+=16;
+  if(R.pros.some(p=>p.spillNode>=0)){c.strokeStyle='#232220';c.lineWidth=1.5;c.beginPath();c.moveTo(lx+3,ly+1);c.lineTo(lx+11,ly+9);c.moveTo(lx+11,ly+1);c.lineTo(lx+3,ly+9);c.stroke();c.fillText('spill point',lx+19,ly+5);ly+=16}
+  if(S.wells.length){c.fillStyle='#fff';c.strokeStyle='#232220';c.beginPath();c.arc(lx+7,ly+5,4.5,0,7);c.fill();c.stroke();c.fillStyle='#232220';c.fillText('well',lx+19,ly+5)}}
+// ---- hover tooltip
+function onMove(ev){const cv=ev.target;if(!cv._tf||!R)return;const t=cv._tf,b=cv.getBoundingClientRect(),G=R.G,x=t.ex[0]+(ev.clientX-b.left-t.ml)/t.sc,y=t.ex[2]+(t.mt+t.ph-(ev.clientY-b.top))/t.sc;
+  const i=Math.round((x-G.x0)/G.dx),j=Math.round((y-G.y0)/G.dy),tip=$('tip');if(i<0||j<0||i>=G.nx||j>=G.ny){tip.style.display='none';return}const k=j*G.nx+i;
+  const inP=R.pros.filter(p=>p.nodes.includes(k)).map(p=>p.name);
+  tip.innerHTML=`x ${fm(x)}, y ${fm(y)}`+(R.d?`<br>depth ${fm(R.d[k])} ${esc($('sUz').value)}`:'')+S.els.map((e,n)=>`<br>${esc(e.name)}: <b>${f3(R.maps[n][k])}</b>`).join('')+
+    `<br>play ${f3(R.C.play[k])} × prospect ${f3(R.C.pros[k])}<br>composite COS <b>${f3(R.C.comp[k])}</b>`+(inP.length?'<br>inside '+esc(inP.join(', ')):'');
+  tip.style.display='block';const tw=tip.offsetWidth,th=tip.offsetHeight;tip.style.left=Math.min(innerWidth-tw-8,ev.clientX+14)+'px';tip.style.top=Math.max(8,Math.min(innerHeight-th-8,ev.clientY+14))+'px'}
+document.addEventListener('mousemove',ev=>{if(ev.target.classList&&ev.target.classList.contains('map'))onMove(ev);else $('tip').style.display='none'});
+document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('[data-png]');if(!b)return;const cv=$(b.dataset.png);if(cv)cv.toBlob(bl=>download('posmap_'+b.dataset.png+'.png',bl),'image/png')});
+// ---- prospect table
+const uA=()=>{const u=$('sUxy').value.trim();return u?u+'²':''},grvU=()=>{const z=$('sUz').value.trim(),xy=$('sUxy').value.trim();return xy==='m'&&z==='m'?'10⁶ m³':(xy||'xy')+'² × '+(z||'z')},
+  grvV=v=>$('sUxy').value.trim()==='m'&&$('sUz').value.trim()==='m'?v/1e6:v,arV=v=>$('sUxy').value.trim()==='m'?v/1e6:v,arU=()=>$('sUxy').value.trim()==='m'?'km²':uA();
+function renderTable(){const r=R,ps=r.pros;$('pCount').textContent=ps.length?ps.length+' row(s)':'';
+  if(!ps.length){$('pTab').innerHTML='<div class="empty">'+($('sMode').value==='cl'?(S.depth?'No closure above the minimum size on this grid.':'Load a depth grid to find the closures, or switch to outlines.'):'Load prospect outlines (panel 1).')+'</div>';return}
+  const hd=`<tr><th class="l">Prospect</th><th class="l">Spill</th><th>Crest</th><th>${ps[0].closure?'Spill depth':'Deepest node'}</th><th>Column</th><th>Area, ${arU()}</th><th>Contact<span class="tt" tabindex="0" data-tip="Type a contact shallower than the spill depth (same sign convention as the grid) to limit the GRV; empty = the spill depth (closures) or the deepest node in the outline.">?</span></th><th>GRV, ${grvU()}</th><th>COS mean</th><th>COS crest</th><th>COS min–max</th><th>Play</th><th>Prospect</th><th>gCOS</th><th></th></tr>`;
+  const sp=p=>p.closure?(p.type==='saddle'?'saddle, in '+p.parent:p.type.replace('spills ','')):'outline';
+  $('pTab').innerHTML='<table class="vt pt"><thead>'+hd+'</thead><tbody>'+ps.map(p=>`<tr data-p="${esc(p.name)}"${S.sel===p.name?' class="sel"':''}><td class="l"><b>${esc(p.name)}</b>${p.kids&&p.kids.length?' <span class="mut">holds '+esc(p.kids.join(', '))+'</span>':''}</td><td class="l mut">${esc(sp(p))}</td>
+   <td>${fm(p.crest)}</td><td>${fm(p.spill)}</td><td>${fm(p.column)}</td><td>${fm(arV(p.area))}</td><td><input type="text" class="sm${p.cnote?' badc':''}" data-c="${esc(p.name)}" value="${esc(S.contacts[p.name]||'')}" placeholder="${p.closure?'spill':'deepest'}" title="${esc(p.cnote)}"></td><td>${fm(grvV(p.grv))}</td>
+   <td>${pc(p.comp.mean)}</td><td>${pc(p.comp.crest)}</td><td>${pc(p.comp.min)}–${pc(p.comp.max)}</td><td>${pc(p.play)}</td><td>${pc(p.prospect)}</td><td><b>${pc(p.gcos)}</b></td><td><button data-file="${esc(p.name)}" title="Prospect risking file (prospect-risk, version 1) with the chance of each element (${esc(P.STATS[r.stat])})">File</button></td></tr>`).join('')+'</tbody></table>'}
+$('pTab').addEventListener('click',ev=>{const f=ev.target.dataset&&ev.target.dataset.file;if(f!=null){saveRisk(f);return}if(ev.target.tagName==='INPUT')return;const tr=ev.target.closest('tr[data-p]');if(!tr)return;S.sel=S.sel===tr.dataset.p?null:tr.dataset.p;renderTable();renderDetail();drawMain();S.els.forEach((e,i)=>drawMap($('cvE'+i),R.maps[i],'chance',R.thE,e.name))});
+$('pTab').addEventListener('change',ev=>{const n=ev.target.dataset&&ev.target.dataset.c;if(n==null)return;S.contacts[n]=ev.target.value.trim();compute()});
+function renderDetail(){const p=R&&R.pros.find(q=>q.name===S.sel);if(!p){$('dTitle').textContent='Element statistics';$('dTab').innerHTML='<div class="empty">Click a prospect in the table.</div>';$('dMsg').textContent='';return}
+  $('dTitle').textContent='Element statistics in '+p.name;const used=R.stat;
+  $('dTab').innerHTML='<table class="vt"><thead><tr><th class="l">Element</th><th class="l">Level</th><th>Mean</th><th>Crest</th><th>Min</th><th>Max</th><th>Used</th></tr></thead><tbody>'+S.els.map((e,i)=>{const s=p.st[i];return`<tr><td class="l">${esc(e.name)}</td><td class="l">${e.level==='play'?'play':'prospect'}</td><td>${f3(s.mean)}</td><td>${f3(s.crest)}</td><td>${f3(s.min)}</td><td>${f3(s.max)}</td><td><b>${f3(s[used])}</b></td></tr>`}).join('')+
+   `<tr><td class="l"><b>Composite COS</b></td><td class="l mut">map</td><td>${f3(p.comp.mean)}</td><td>${f3(p.comp.crest)}</td><td>${f3(p.comp.min)}</td><td>${f3(p.comp.max)}</td><td></td></tr><tr><td class="l"><b>gCOS = play × prospect</b></td><td class="l mut">${f3(p.play)} × ${f3(p.prospect)}</td><td colspan="4"></td><td><b>${f3(p.gcos)}</b></td></tr></tbody></table>`;
+  const n=p.st[0]?p.st[0].nNull:0;$('dMsg').textContent=p.nodes.length+' node(s) in the outline'+(n?', '+n+' with a null element':'')+'. Chance used: '+P.STATS[used]+(used==='mean'?' — the product of the means ('+f3(p.gcos)+') differs from the mean of the composite ('+f3(p.comp.mean)+').':'.')}
+function rowInfo(p){const G=R.G,xy=k=>k>=0?[+(G.x0+(k%G.nx)*G.dx).toPrecision(10),+(G.y0+Math.floor(k/G.nx)*G.dy).toPrecision(10)]:null,r6=v=>isFinite(v)?+v.toPrecision(8):null;
+  return{source:p.closure?'closure of the depth grid (spill-point analysis)':'prospect outline',crestXY:xy(p.crestNode),crestDepth:r6(p.crest),spillDepth:r6(p.spill),spillXY:xy(p.spillNode),spillType:p.closure?p.type:null,nestedIn:p.parent||null,holds:p.kids||[],
+    column:r6(p.column),area:r6(p.area),contact:r6(p.contact),grv:r6(p.grv),units:{xy:$('sUxy').value,depth:$('sUz').value+(R.posDown?' (positive down)':' (elevation input, shown positive down)')},
+    chanceStatistic:P.STATS[R.stat],composite:{mean:r6(p.comp.mean),crest:r6(p.comp.crest),min:r6(p.comp.min),max:r6(p.comp.max)},
+    note:'Volumes are not written: enter them in Prospect risking (the GRV above is in xy units² × depth units).',computedBy:'POS map, '+new Date().toISOString().slice(0,10)}}
+function saveRisk(name){const p=R.pros.find(q=>q.name===name);if(!p)return;try{const o=P.prospectRisk(p.name,p.ch,rowInfo(p));download('prospect_'+String(p.name).replace(/[^A-Za-z0-9_.-]+/g,'_')+'.json',JSON.stringify(o,null,1),'application/json');
+  topMsg('Saved: gCOS '+pc(p.gcos)+' ('+p.ch.length+' elements). Open it in Prospect risking to enter the volumes.')}catch(err){topMsg('Not saved: '+err.message)}}
+const csvQ=s=>{s=String(s==null?'':s);return/[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+$('bCsv').onclick=()=>{if(!R||!R.pros.length){topMsg('No prospect to export.');return}const hd=['prospect','spill','nested_in','crest_x','crest_y','crest_depth','spill_depth','column','area','contact','grv','cos_mean','cos_crest','cos_min','cos_max','play_chance','prospect_chance','gcos'].concat(S.els.map(e=>e.name+' ('+R.stat+')'));
+  download('posmap_prospects.csv',[hd.map(csvQ).join(',')].concat(R.pros.map(p=>{const I=rowInfo(p);return[p.name,I.spillType||'outline',p.parent||'',I.crestXY&&I.crestXY[0],I.crestXY&&I.crestXY[1],I.crestDepth,I.spillDepth,I.column,I.area,I.contact,I.grv,p.comp.mean,p.comp.crest,p.comp.min,p.comp.max,p.play,p.prospect,p.gcos].concat(p.ch.map(c=>c.p)).map(v=>csvQ(typeof v==='number'?(isFinite(v)?+v.toPrecision(8):''):v)).join(',')})).join('\n')+'\n','text/csv;charset=utf-8')};
+$('bJson').onclick=()=>{if(!R||!R.pros.length){topMsg('No prospect to export.');return}
+  download('posmap_prospects.json',JSON.stringify({tool:'POS map',date:new Date().toISOString().slice(0,10),chanceStatistic:P.STATS[R.stat],elements:S.els.map(e=>({name:e.name,level:e.level,source:e.src,file:e.fileName||null})),
+    prospects:R.pros.map(p=>Object.assign({name:p.name,play:p.play,prospect:p.prospect,gcos:p.gcos},rowInfo(p),{elements:S.els.map((e,i)=>({name:e.name,level:e.level,mean:p.st[i].mean,crest:p.st[i].crest,min:p.st[i].min,max:p.st[i].max}))}))},null,1),'application/json')};
+$('bGrid').onclick=()=>{if(!R){topMsg('Nothing to export.');return}const k=$('xMap').value,f=$('xFmt').value,G=R.G,g=P.mkGrid(G.nx,G.ny,G.x0,G.y0,G.dx,G.dy,R.C[k],'POS_'+k),nm='posmap_'+k;
+  if(f==='zmap')download(nm+'.zmap',P.writeZmap(g,'POS_'+k));else if(f==='irap')download(nm+'.irap',P.writeIrap(g));else download(nm+'.csv',P.writeXyz(g,k==='comp'?'cos':k+'_chance'),'text/csv')};
+window.addEventListener('resize',()=>{if(R)sched()});
+document.querySelectorAll('.panel h2').forEach(h=>h.addEventListener('click',ev=>{if(ev.target.closest('.tt'))return;h.parentElement.classList.toggle('collapsed')}));
+renderEls();compute();
+})();
+</script><script id="start-cfg">
+RGM.start({title:'Where is the probability of success highest?',
+  lead:'Load a depth or TWT grid, then add the play elements (charge, reservoir, seal…) as grids or polygons. The page combines them into a common risk segment map and a POS map.',
+  drop:'Drop a depth or TWT grid here',note:'ZMAP+ or another grid format — nothing is uploaded',choose:()=>document.getElementById('bDepth').click(),chooseLabel:'Choose file…',sideExample:'bEx',
+  examples:[{label:'Synthetic example',desc:'Depth grid, six play elements from the different sources and three wells',run:document.getElementById('bEx').onclick}],
+  has:()=>RGM_STATE.depth||RGM_STATE.els.length,
+  blocks:[['Structure','A depth or TWT grid; closures of the grid can define the prospects, or you load outlines.'],['Play elements','Each element from a class grid, a probability grid or polygons, with its own source.'],['Result','Composite chance, common risk segment map, and the table per prospect.']]});
+</script>
+<script id="tt-fix">
+// Hints ("?"): placed below (or above, when the window is too short below) their "?", inside the window, never cut by the scrolling sidebar.
+(function(){
+  function place(t){
+    var r=t.getBoundingClientRect(),vw=document.documentElement.clientWidth,vh=window.innerHeight,cs=getComputedStyle(t,'::after');
+    var px=(parseFloat(cs.paddingLeft)||0)+(parseFloat(cs.paddingRight)||0),py=(parseFloat(cs.paddingTop)||0)+(parseFloat(cs.paddingBottom)||0);
+    var w=Math.min(300,vw-16),x=r.right+6-w;if(x<8)x=Math.max(8,r.left-6);if(x+w>vw-8)x=Math.max(8,vw-8-w);
+    var s=t.style;s.setProperty('--ttx',x+'px');s.setProperty('--ttw',(w-px)+'px');s.setProperty('--tty',(r.bottom+6)+'px');t.classList.add('ttfix');
+    var h=parseFloat(getComputedStyle(t,'::after').height)+py;if(!(h>0))h=vh*0.4;
+    if(r.bottom+6+h>vh-8){var y=r.top-6-h;if(y<8)y=Math.max(8,vh-8-h);s.setProperty('--tty',y+'px')}
+  }
+  function on(e){var t=e.target&&e.target.closest?e.target.closest('.tt'):null;if(t)place(t)}
+  document.addEventListener('mouseover',on);document.addEventListener('focusin',on);
+  document.addEventListener('scroll',function(){var a=document.querySelectorAll('.tt.ttfix');for(var i=0;i<a.length;i++)if(a[i].matches(':hover,:focus'))place(a[i])},true);
+})();
+</script>
+<script id="rgm-js">
+/* rgm: shared "Method & sources" panel for the tool pages. Data object D = {what, method:[html], sources:[[item,source,status]], validation:[html], limits:[html]} */
+(function(D){
+  const css=`
+.rgm-btn{font:inherit;font-size:.8rem;border:1px solid rgba(245,243,237,.55);background:transparent;color:#f5f3ed;border-radius:4px;padding:.2rem .6rem;cursor:pointer;margin-left:8px}
+.rgm-btn:hover,.rgm-btn.on{background:#f5f3ed;color:#4a5a4e;border-color:#f5f3ed}
+#rgm{position:fixed;left:0;right:0;bottom:0;top:56px;overflow:auto;background:var(--bg,#eeece6);color:var(--fg,#232220);z-index:40;display:none;font:14px/1.5 Inter,system-ui,sans-serif}
+#rgm.on{display:block}
+#rgm .rgdoc{max-width:1000px;margin:0 auto;padding:18px 18px 70px}
+#rgm h2{font:600 1.15rem "Space Grotesk",Inter,sans-serif;margin:26px 0 8px}
+#rgm h2:first-child{margin-top:4px}
+#rgm p{max-width:82ch;margin:6px 0}
+#rgm ul{max-width:82ch;margin:6px 0 6px 20px;padding:0}
+#rgm li{margin:4px 0}
+#rgm table{width:100%;border-collapse:collapse;background:var(--card,#f5f3ed);border:1px solid var(--line,#c9c4b6);font-size:.84rem;margin:8px 0 14px}
+#rgm th,#rgm td{text-align:left;vertical-align:top;padding:6px 9px;white-space:normal;border-bottom:1px solid var(--line,#c9c4b6)}
+#rgm th{background:var(--alt,#e2ded3);position:static}
+#rgm td.rgst{white-space:normal;width:12em;min-width:9em}
+#rgm .rgchip{display:inline-block;padding:0 7px;border-radius:9px;font-size:.72rem;font-weight:600;background:#e3dfd2;color:#5c5a52}
+#rgm .rgchip.ok{background:rgba(74,90,78,.2);color:#3a4a3e}
+#rgm .rgchip.warn{background:rgba(168,98,58,.2);color:#8a4e2c}
+#rgm .rgleg{color:var(--mut,#5c5a52);font-size:.78rem;max-width:90ch}
+@media(max-width:700px){#rgm table{display:block;overflow-x:auto}}`;
+  const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
+  const chip=s=>{const l=String(s).toLowerCase(),c=l.startsWith('published')?'ok':(/^(supplied|memory)|not retrieved|to add|to complete|to verify/.test(l)?'warn':'');return `<span class="rgchip ${c}">${s}</span>`};
+  let h='<div class="rgdoc">';
+  h+=`<h2>What it does</h2><p>${D.what}</p>`;
+  if(D.method&&D.method.length)h+='<h2>Method</h2><ul>'+D.method.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  if(D.sources&&D.sources.length){h+='<h2>Sources and status</h2><table><thead><tr><th>Item</th><th>Source</th><th>Status</th></tr></thead><tbody>'+D.sources.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td class="rgst">${chip(r[2])}</td></tr>`).join('')+'</tbody></table>';
+    h+='<p class="rgleg">Status tags: <b>published (read)</b> the content for the number or method concerned was read in the publication or standard; <b>published (metadata verified)</b> the reference exists and its citation (authors, year, title, journal, volume, pages) was checked in Crossref or another scholarly metadata service, but its content was not re-read; <b>to verify</b> a citation that could not be verified, with what is missing; <b>published (second hand)</b> as reported by a secondary page; <b>figure</b> values read off a published figure, not from a table; <b>supplied</b> numbers supplied by the site author, not checked against the paper; <b>derived</b> own derivation from a mass balance or first principles; <b>memory</b> written from memory, not checked; <b>existence confirmed</b> the reference exists (title, year), its content was not read; <b>classical</b> standard method, reference still to add; <b>on the page</b> the rule or default is shown and editable in the tool itself. A reference is listed only when its existence was confirmed; when only the record is known, the details are left out rather than guessed.</p>'}
+  if(D.validation&&D.validation.length)h+='<h2>Validation</h2><ul>'+D.validation.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  if(D.limits&&D.limits.length)h+='<h2>Limits and not implemented</h2><ul>'+D.limits.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  h+=`<p class="rgleg">Last updated ${D.date||'12 October 2026'}.</p></div>`;
+  const box=document.createElement('div');box.id='rgm';box.innerHTML=h;document.body.appendChild(box);
+  const top=document.querySelector('.top'),btn=document.createElement('button');btn.type='button';btn.className='rgm-btn';btn.textContent='Method & sources';
+  const bar=top&&top.querySelector('.bar'),back=top&&Array.from(top.children).find(e=>e.tagName==='A');
+  if(bar)bar.appendChild(btn);else if(top)top.insertBefore(btn,back||null);else{btn.style.cssText='position:fixed;right:10px;top:10px;z-index:50;background:#4a5a4e';document.body.appendChild(btn)}
+  function set(on){box.classList.toggle('on',on);btn.classList.toggle('on',on);btn.textContent=on?'← Back to the tool':'Method & sources';
+    if(on){const r=top?top.getBoundingClientRect():{bottom:0};box.style.top=Math.max(0,Math.round(r.bottom))+'px';box.scrollTop=0}}
+  btn.onclick=()=>set(!box.classList.contains('on'));
+  // ---- Tools menu: switch between the tool pages without going back to the site
+  (function(){
+    const CAT=[['Workflow canvas',[['Workflow canvas','workflow']]],['0 · Prepare the data',[['LAS checker','las-checker'],['LAS merge','las-merge'],['Log predictor','logpred'],['ZMAP checker','zmap-checker'],['Plot digitizer','digitizer'],['Continuous map digitizer','mapdigitizer'],['Discrete map digitizer','discretemap'],['Well-log digitizer','logdigitizer']]],['1 · Stratigraphic and depositional framework',[['Log correlation (DTW)','logcorr'],['Lithology from well logs','lithology'],['Multimineral solver','multimineral'],['TR cycles','tr-cycles'],['GDE map generator','gdemap3']]],['2 · Map the play',[['Map interpolation','gridding'],['Facies mapping','facies'],['Variogram','variogram'],['Grid attributes','gridattr']]],['3 · Source rock and charge',[['Rock-Eval QC','rockeval'],['Source rock potential','source'],['TOC from well logs','toclog'],['Biomarkers','biomarkers'],['Chromatogram','chromatogram'],['Ternary diagram','ternary'],['PVT fluid behaviour','pvt']]],['4 · Burial, heat and timing',[['BHT correction','bht'],['Compaction fit','compaction'],['Burial history (1D)','burial'],['Source rock kinetics','kinetics'],['Thermal maturity','maturity'],['Petroleum system events','psec']]],['5 · Prospect: volumes and risk',[['Distribution fitting','distfit'],['Contact and well POS','wellpos'],['Gas volumetrics','gasvol'],['CO2 storage capacity','co2'],['Prospect risking','risking'],['POS map','posmap'],['Traps and drainage areas','drainage']]],['6 · Portfolio and decision',[['Portfolio consolidation','portfolio'],['Decision tree & VOI','voi'],['Fiscal regimes','fiscal'],['MCDA AHP','mcda-ahp'],['MCDA PROMETHEE','mcda-promethee'],['Field development screening','fdp'],['Decline curve analysis','dca']]],['7 · Utilities',[['Colour-blind check','cvd'],['Convex & concave hulls','hull'],['Clustering','clustering']]]];
+    const top=document.querySelector('.top');if(!top)return;
+    const cur=(location.pathname.replace(/\/index\.html$/,'/').split('/').filter(Boolean).pop()||'');
+    const st=document.createElement('style');st.textContent=`
+.rgnav{position:relative;display:inline-block}
+.rgnav>button{font:inherit;font-size:.8rem;border:1px solid rgba(245,243,237,.55);background:transparent;color:#f5f3ed;border-radius:4px;padding:.2rem .6rem;cursor:pointer}
+.rgnav>button:hover,.rgnav>button[aria-expanded=true]{background:#f5f3ed;color:#4a5a4e;border-color:#f5f3ed}
+.rgnav .rgmenu{display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:80;background:#f5f3ed;color:#232220;border:1px solid #c9c4b6;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.22);padding:12px 14px;width:max-content;max-width:min(92vw,760px);font:13px/1.4 Inter,system-ui,sans-serif;columns:2 230px;column-gap:22px}
+.rgnav.on .rgmenu{display:block}
+.rgnav .rgmenu h3{font:600 .72rem Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:#5c5a52;margin:0 0 4px;break-after:avoid}
+.rgnav .rgmenu div{break-inside:avoid;margin-bottom:12px}
+.rgnav .rgmenu a{display:block;color:#232220;text-decoration:none;border:0;opacity:1;font-size:.84rem;padding:3px 6px;border-radius:4px}
+.rgnav .rgmenu a:hover{background:#e2ded3}
+.rgnav .rgmenu a.cur{background:rgba(74,90,78,.18);font-weight:600}
+.rgnav .rgmenu a.home{margin-bottom:10px;border-bottom:1px solid #c9c4b6;border-radius:0;column-span:all}
+@media(max-width:700px){.rgnav{position:static}.rgnav .rgmenu{position:fixed;left:8px;right:8px;top:56px;width:auto;max-width:none;columns:1;max-height:calc(100vh - 70px);overflow:auto}}`;
+    document.head.appendChild(st);
+    const w=document.createElement('span');w.className='rgnav';
+    const b=document.createElement('button');b.type='button';b.textContent='Tools ▾';b.setAttribute('aria-haspopup','true');b.setAttribute('aria-expanded','false');
+    const m=document.createElement('nav');m.className='rgmenu';m.setAttribute('aria-label','Tools');
+    m.innerHTML='<a class="home" href="../">← Back to the site</a>'+CAT.map(([c,l])=>'<div><h3>'+c+'</h3>'+l.map(([n,s])=>'<a href="../'+s+'/"'+(s===cur?' class="cur" aria-current="page"':'')+'>'+n+'</a>').join('')+'</div>').join('');
+    w.appendChild(b);w.appendChild(m);
+    const h1=top.querySelector('h1');if(h1&&h1.nextSibling)top.insertBefore(w,h1.nextSibling);else top.appendChild(w);
+    const set=on=>{w.classList.toggle('on',on);b.setAttribute('aria-expanded',on?'true':'false')};
+    b.onclick=e=>{e.stopPropagation();set(!w.classList.contains('on'))};
+    document.addEventListener('click',e=>{if(!w.contains(e.target))set(false)});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&w.classList.contains('on')){set(false);b.focus()}});
+  })();
+
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&box.classList.contains('on'))set(false)});
+  window.addEventListener('resize',()=>{if(box.classList.contains('on'))set(true)});
+})
+({"what":"Runs entirely in your browser: nothing you load leaves your machine. Common risk segment (CRS) mapping of a play: each play element (source / charge, reservoir presence, reservoir effectiveness, seal, trap, …) is a map of its chance of being adequate, from a chance grid, a class (traffic-light) grid or polygons, or a constant. The composite chance of success (COS) map is their product. A depth or time grid gives the closures by spill-point analysis (crest, spill point, column, area, GRV), or you load prospect outlines; for each prospect the page gives the chances inside the outline, the geological chance split into a play and a prospect part as in Prospect risking, and writes a Prospect risking file.","method":["<b>Element maps.</b> Every element is evaluated on the nodes of one map grid: the depth grid when loaded, else the first element grid, else the extent of the polygons (150 cells). Chance grids are resampled bilinearly (nearest node where a corner is null; null outside their extent); class grids by the nearest node, each class code taking the chance typed in its table; polygons are rasterised by a point-in-polygon test (ray casting, holes excluded; where polygons overlap the smallest one wins), nodes outside every polygon take the background chance. A chance outside 0 to 1 (or a grid with such values) is an error: nothing is clipped; a percent sign or the “values in %” box divides by 100.","<b>Composite.</b> COS = product of the element chances at each node (the elements are taken as independent, as in a prospect's geological chance); blank where an element is null. Play chance = product of the play-level elements (shared by all the prospects of the play), prospect chance = product of the prospect-level elements (independent from prospect to prospect), COS = play × prospect, the vocabulary of the Prospect risking tool. The geometric mean (COS to the power 1 / number of elements) is offered as a view for comparison only: it is not a chance and is always above the product.","<b>Colours.</b> CRS classes in the traffic-light convention of risk maps, red (low) / amber / green (high), with limits you set (default 0.4 and 0.7 for the elements, 0.1 and 0.3 for the products, which are lower); the class limits are also drawn as thin lines and named in the legend, so that the classes do not rest on colour alone (the red–green pair is weak for colour-blind readers). Continuous option: one green ramp, light = low chance. Depth: one blue ramp, light = shallow.","<b>Closures (spill-point analysis).</b> The depth (positive down; an elevation grid is negated) is swept from the shallowest node down, joining 8-connected nodes (union-find). A node with no swept neighbour starts a culmination (crest). A node that joins two culminations is a saddle: each closed culmination spills there and the merged structure continues as a larger closure that holds both (nested closures are listed, with “saddle, in C…”). A culmination that reaches an edge node (border of the grid or next to a null node), or joins a structure already open to the edge, spills there. The closure is the set of connected nodes shallower than its spill depth around its crest; column = spill depth − crest. The same spill depths are given by the priority-flood depression filling of the depth taken as an elevation (checked in the test). Closures below a minimum number of nodes or column are not listed.","<b>Area and GRV.</b> Area = number of nodes × cell area (node-centred cells). GRV = Σ over the closure nodes of max(0, contact − depth) × cell area (prism integration from the top surface to the contact); contact = spill depth unless a shallower contact is typed. The base of the reservoir is not used: this is the gross rock volume between the top surface and the contact, not reduced for a thin reservoir.","<b>Prospects and statistics.</b> For each closure or outline: area-weighted mean (equal cells, so the node mean), value at the crest node (shallowest node; for an outline without a depth grid the node nearest its centre), minimum and maximum of each element and of the composite. The chance of each element used for gCOS and the export is the statistic chosen in panel 4 (crest by default: where the well would test the crest). gCOS = play × prospect from these chances; with the mean statistic the product of the means differs from the mean of the composite map, both are shown.","<b>Files.</b> Grids: ZMAP+ (the null of the header is excluded), IRAP Classic ASCII (header −996, values row by row from the south-west node, null 9999900, rotated grids refused), x,y,value text on a regular lattice (delimiter, header and decimal comma detected; skipped rows counted with their reasons). The null values listed in panel 1 are excluded from every grid and counted; a value that looks like a null but is not in the list is reported, not excluded. Polygons: GeoJSON (Polygon, MultiPolygon; chance read from a property chance / p / pos / cos / prob), IRAP lines (x y z, 999 999 999 after each ring; a ring inside the previous ring of the same code is its hole, as written by the Discrete map digitizer), polygon CSV (x, y, polygon id, optional ring, ring_type, chance; the Discrete map digitizer layout is read). A failed load removes the previous data of that element and is reported. Exports: composite, play or prospect chance grid as ZMAP+, IRAP ASCII or CSV; prospect table as CSV or JSON; one Prospect risking file per prospect (format prospect-risk, version 1: name, elements with name, level play / prospect and chance; a posmap block records the crest, spill, column, area, GRV and the statistic used; no volumes are written); PNG of each map with its legend."],"sources":[["Play fairway analysis and common risk segment mapping: element maps combined into a composite chance map","Grant, S. M., Milton, N. J. &amp; Thompson, M. (1996), Play fairway analysis and risk mapping: an example using the Middle Jurassic Brent Group in the northern North Sea, in <i>Quantification and Prediction of Hydrocarbon Resources</i>, Norwegian Petroleum Society (NPF) Special Publications, Elsevier, 167–181, doi 10.1016/S0928-8937(07)80017-8 (title, pages and book checked in Crossref, authors in OpenAlex; content not re-read)","published (metadata verified)"],["Risk assessment and play fairway analysis in frontier basins (play-level and prospect-level risk, risk maps)","Fugelli, E. M. G. &amp; Olsen, T. R. (2005), Risk assessment and play fairway analysis in frontier basins: Part 2—Examples from offshore mid-Norway, AAPG Bulletin 89(7), 883–896, doi 10.1306/02110504030; companion paper Fugelli &amp; Olsen (2005), Screening for deep-marine reservoirs in frontier basins: Part 1—Examples from offshore mid-Norway, AAPG Bulletin 89(7), 853–882, doi 10.1306/02110504029 (Part 1 is titled “Screening for deep-marine reservoirs…”, not “Risk assessment…”; citations checked in Crossref; content not re-read)","published (metadata verified)"],["Geological chance as the product of independent elements; play (shared) and prospect (independent) chances","Rose, P. R. (2001), <i>Risk Analysis and Management of Petroleum Exploration Ventures</i>, AAPG Methods in Exploration Series 12, doi 10.1306/mth12792 (record checked in OpenAlex; not re-read); White, D. A. (1993), Geologic risking guide for prospects and plays, AAPG Bulletin 77(12), 2048–2061, doi 10.1306/bdff8fce-1718-11d7-8645000102c1865d (checked in OpenAlex; not re-read). Same convention as the Prospect risking tool of this site","published (metadata verified)"],["Spill depths by depression filling: priority-flood from the edge cells","Barnes, R., Lehman, C. &amp; Mulla, D. (2014), Priority-flood: an optimal depression-filling and watershed-labeling algorithm for digital elevation models, Computers &amp; Geosciences 62, 117–127, doi 10.1016/j.cageo.2013.04.024 (checked in Crossref; the year is 2014, online 2013; not re-read). Used in the test to check the spill depths of the closures","published (metadata verified)"],["Depression filling of digital elevation models (the problem solved upside down for traps)","Planchon, O. &amp; Darboux, F. (2002), A fast, simple and versatile algorithm to fill the depressions of digital elevation models, Catena 46(2–3), 159–176, doi 10.1016/S0341-8162(01)00164-3 (checked in Crossref; not re-read; the page does not use their algorithm, it is cited for the definition of the filled surface)","published (metadata verified)"],["Sweep of the nodes by depth with union-find, nested closures at saddles, edge rule","Written for this page (the same idea as the merge tree of a surface); checked against the priority-flood fill and against hand computations on synthetic domes","derived"],["GRV and area by node-centred prisms; analytic checks (paraboloid π h² / (2a), cone π R² h / 3)","Elementary integration; analytic volumes of a paraboloid and a cone","derived"],["Point in polygon by ray casting (even-odd rule)","Classical computational geometry; checked in the test on squares with holes","classical"],["Traffic-light classes and their default limits (0.4 / 0.7 elements, 0.1 / 0.3 composite), example chances","Choices of the site author, editable; the colours follow the risk-map convention and were checked with a colour-vision-deficiency palette validator","on the page (no publication)"],["IRAP Classic ASCII grid and lines layouts, ZMAP+ layout","File layouts as read and written by the other grid tools of this site (ZMAP checker, Map interpolation, Discrete map digitizer); no publication","on the page (no publication)"],["Example data","Synthetic and fictitious: a depth grid with a regional dip and five domes, a charge grid, reservoir polygons, a seal class grid, a reservoir effectiveness grid falling with depth, three wells","on the page (no publication)"]],"validation":["Regression test scripts/posmap_test.mjs (11 groups). Composite = product of the element maps, play × prospect split, null propagation; geometric mean above the product.","Polygons: point in polygon with a hole and a nested polygon (the smaller wins), background outside, 96 nodes inside a 10 × 10 square with a 2 × 2 hole; GeoJSON, IRAP lines (hole after its outer ring) and the Discrete map digitizer CSV read back; a chance of 1.2 in the table is an error, not clipped.","Files: ZMAP+ and IRAP ASCII written and read back node for node with a null; x;y;value with decimal comma, a −999 null row excluded and counted, “n.d.” and text rows skipped and counted (9 rows read, 3 skipped), −99999 appearing 3 times reported as a candidate null; a decimal comma inside ZMAP+ data read and reported; truncated files refused.","One paraboloid dome d = 1000 + 10⁻⁴ r² on a ±2000 m grid: crest 1000, spill 1400 at the map edge, column 400, area within 1 % of π·2000², GRV within 0.5 % of π h² / (2a) (computed 2 × 10⁻⁶ relative), also with a contact 200 m above spill. Cone of slope 0.1: GRV within 1 % of π R² h / 3 to the spill and to a contact 100 m above it.","Two cones (crests 1000 and 1050 m, slope 0.1, flat at 1300 m): by hand the saddle is at x = 250 m, 1125 m deep. The page finds two culminations spilling at that saddle (columns 125 and 75 m), nested in a combined closure spilling at 1300 m; areas within 2 % of π·1250² and π·750² (1941 nodes against π·25² = 1963.5 lattice cells: the nodes on the spill contour are excluded), combined area within 1 % of the union of two disks, GRV within 1–2 % of the cone volumes; the priority-flood fill equals 1300 m on every node of the combined closure.","Prospect risking file: written, read by the Prospect risking reader (fromFile) without notes, gCOS = 0.8 × 0.7 × 0.6 × 0.5 with play 0.56 and prospect 0.30; a chance above 1 or an empty element list is refused. The example loads every reader and finds five closures, two of them nested."],"limits":["The elements are multiplied as independent chances; dependence between elements (for example seal and trap) is not modelled. Conditional chances, likelihood ratios and ESL belong to Prospect risking: open the exported file there.","A prospect gets one chance per element from a statistic of the map inside its outline; the variation inside the outline is shown (min, max) but not carried into Prospect risking.","GRV is the volume between the top surface and the contact (prism sum on the grid nodes): no base reservoir or thickness map, no fault juxtaposition or fault-seal, no time-to-depth conversion (a TWT grid gives a closure in time; its GRV is in area × ms and is not a volume). Closure areas carry a lattice error of about one cell width along the outline.","Spill analysis works on the grid as given: faults, unmapped areas and null nodes are treated as open (fluid leaving the map), so closures against a fault or a null area are not found unless the grid closes them. 8-connected nodes: a one-node saddle on a diagonal connects.","Volumes are not written to the Prospect risking file; enter them there. No saving of a session yet: reload the files.","Rotated IRAP grids and other formats (Surfer, Esri ASCII) are not read here; convert them in Grid attributes."],"date":"1 December 2026"});
+</script>
+<p id="build-stamp" style="margin:0;padding:14px 12px 18px;text-align:center;font:11px/1.4 system-ui,sans-serif;color:#8a867b;letter-spacing:.02em">Last updated <time datetime="2026-12-17T18:47:41Z">2026-12-17 18:47 UTC</time><span id="build-size"></span> · <a href="../privacy/" style="color:inherit">Privacy</a></p><style>@media print{#build-stamp{display:none}}</style><script>(function(){var t=document.querySelector('#build-stamp time');if(!t)return;var d=new Date(t.getAttribute('datetime'));if(isNaN(d))return;try{t.textContent=d.toLocaleString(undefined,{year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}catch(e){}})();(function(){var s=document.getElementById('build-size');if(!s||!window.fetch)return;fetch('../' + 'site-size.json').then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.bytes>0)s.textContent=' \u00b7 '+(j.bytes/1e6).toFixed(1)+' MB'}).catch(function(){})})()</script></body></html>

@@ -1,0 +1,884 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Continuous map digitizer</title>
+<link rel="canonical" href="https://RomainGiboreau.github.io/My_Website/mapdigitizer/">
+<meta name="description" content="Extract a regular XY grid of values from a colour-filled map of a continuous property (depth, thickness, porosity…) using its colour bar legend. Runs entirely in your browser.">
+<link rel="stylesheet" href="../stylesheets/fonts.css">
+<style>
+:root{--bg:#eeece6;--card:#f5f3ed;--alt:#e2ded3;--fg:#232220;--mut:#5c5a52;--line:#c9c4b6;--acc:#4a5a4e;--acc2:#a8623a}
+html{color-scheme:light only}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,sans-serif}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;margin:0}
+.top{background:var(--acc);color:#f5f3ed;display:flex;gap:6px 24px;flex-wrap:wrap;align-items:baseline;justify-content:space-between;padding:12px 18px}
+.top h1{font-size:1.15rem;font-weight:700}
+.top a{color:#f5f3ed;opacity:.88;font-size:.85rem;text-decoration:none;border-bottom:1px solid rgba(245,243,237,.45)}
+.layout{display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px;padding:14px 16px 32px}
+.side{display:flex;flex-direction:column;gap:12px;min-width:0}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.panel h2{font-size:.95rem;font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:8px}
+.panel h2 .n{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--acc);color:#f5f3ed;font-size:.72rem}
+.hint{color:var(--mut);font-size:.78rem;margin:2px 0 8px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
+button,select,input[type=text],input[type=number]{font:inherit;font-size:.85rem;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:4px;padding:.3rem .55rem}
+button{cursor:pointer;background:var(--card)}
+button:hover{border-color:var(--acc)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#f5f3ed}
+button.on{background:var(--alt);border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+button:disabled{opacity:.5;cursor:default}
+.grid2{display:grid;grid-template-columns:auto 1fr 90px;gap:4px 8px;align-items:center;font-size:.82rem}
+.grid2 input{width:100%}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--line)}
+.dot.ok{background:var(--acc)}
+.stage{position:relative;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;height:max(430px,64vh);touch-action:none}
+canvas#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tools{position:absolute;left:8px;top:8px;display:flex;gap:6px;z-index:2}
+.tools button{background:rgba(245,243,237,.94)}
+#loupe{position:absolute;right:8px;top:8px;width:150px;height:150px;border:2px solid var(--acc);border-radius:6px;background:#fff;z-index:2;display:none;image-rendering:pixelated}
+.ro{position:absolute;left:8px;bottom:8px;background:rgba(245,243,237,.94);border:1px solid var(--line);border-radius:4px;padding:2px 8px;font-size:.78rem;color:var(--mut);z-index:2;font-variant-numeric:tabular-nums}
+.drop{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--mut);pointer-events:none;padding:24px}
+.drop b{font-family:"Space Grotesk",Inter,sans-serif;font-size:1.1rem;color:var(--fg)}
+.msg{font-size:.8rem;color:var(--mut);min-height:1.2em}
+.msg.err{color:var(--acc2)}
+.dpanel{margin-top:12px}
+.side{position:sticky;top:8px;align-self:start;max-height:calc(100vh - 16px);overflow-y:auto;padding-right:2px}
+.banner{pointer-events:none;position:absolute;left:50%;top:10px;transform:translateX(-50%);max-width:80%;z-index:3;background:var(--fg);color:#f5f3ed;border-radius:6px;padding:7px 14px;font-size:.84rem;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.banner.err{background:var(--acc2)}
+.tw{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:6px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:.8rem;font-variant-numeric:tabular-nums}
+th,td{padding:3px 8px;text-align:right;border-bottom:1px solid var(--line)}
+th{position:sticky;top:0;background:#d6d1c2;font-family:"Space Grotesk",Inter,sans-serif;font-weight:600}
+tbody tr{cursor:pointer}tbody tr.sel{background:rgba(74,90,78,.16)}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.sw{display:inline-block;width:22px;height:22px;border-radius:4px;border:1px solid var(--line);vertical-align:middle;background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/8px 8px}
+label.inl{display:flex;gap:6px;align-items:center;font-size:.82rem}
+.note{color:var(--mut);font-size:.74rem;line-height:1.4;margin-top:10px}
+.panel h2{cursor:pointer;user-select:none;margin-bottom:0}
+.panel h2 .tt{margin-left:auto}
+.panel h2 .chev{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--mut);transition:transform .15s}
+.panel.collapsed h2 .chev{transform:rotate(-90deg)}
+.panel .body{margin-top:6px}
+.panel.collapsed .body{display:none}
+.tt{position:relative;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--mut);font:600 .68rem Inter,sans-serif;cursor:help;flex:none}
+.tt:hover,.tt:focus{border-color:var(--acc);color:var(--acc);outline:none}
+.tt::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);right:-6px;width:260px;padding:8px 10px;background:var(--fg);color:#f5f3ed;border-radius:6px;font:400 .76rem/1.4 Inter,sans-serif;text-align:left;white-space:normal;box-shadow:0 4px 14px rgba(0,0,0,.22);z-index:20;opacity:0;visibility:hidden;transition:opacity .12s;pointer-events:none}
+.tt:hover::after,.tt:focus::after{opacity:1;visibility:visible}
+.top .tt{background:transparent;border-color:rgba(245,243,237,.55);color:#f5f3ed}
+.top .tt:hover,.top .tt:focus{border-color:#fff;color:#fff}
+.top .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.top .bar select,.top .bar button{padding:.2rem .5rem;font-size:.8rem}
+.top .bar button.pri{background:#f5f3ed;color:var(--acc);border-color:#f5f3ed}
+.top .bar label{display:flex;gap:4px;align-items:center;font-size:.8rem}
+.top .bar .msg{color:#f5f3ed;opacity:.9;min-height:0;font-size:.78rem}
+.top{align-items:center}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+
+.lut{display:block;width:100%;height:14px;border:1px solid var(--line);border-radius:3px;margin:4px 0 2px;background:var(--alt)}
+.crow{display:grid;grid-template-columns:30px 1fr 1fr 22px;gap:4px;align-items:center;font-size:.8rem;margin:3px 0}.crow input{width:100%}.crow button{padding:0 4px}
+.tick{display:grid;grid-template-columns:34px 1fr 90px 22px;gap:4px;align-items:center;font-size:.8rem;margin:3px 0}
+.tick input{width:100%}.tick .sw{width:22px;height:22px}.tick button{padding:0 4px;line-height:1.2}
+.grid3{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:4px 8px;align-items:center;font-size:.82rem}
+.grid3 input{width:100%}
+.tools .sep{width:1px;background:var(--line);margin:0 2px}
+.dpanel{margin-top:12px}
+.stage{position:sticky;top:8px}
+[hidden]{display:none!important}
+.alt-tool{font-size:.76rem;color:var(--mut);margin:0 0 4px}.alt-tool a{color:var(--acc)}
+/* Hints: the sticky sidebar scrolls (overflow-y:auto also clips x) and some "?" sit near the window edges, so the tt-fix script places every hint in fixed position inside the window */
+.tt.ttfix::after{position:fixed!important;left:var(--ttx)!important;right:auto!important;top:var(--tty)!important;bottom:auto!important;width:var(--ttw)!important;margin:0!important;z-index:60}
+</style><script data-goatcounter="https://romaingiboreau.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+<style id="rgm-start-css">
+/* Shared start screen and example menu (scripts/shared/start.css, synced into every tool page by scripts/sync_start.mjs). Do not edit inside a page. */
+.rgm-wrap{position:absolute;inset:0;z-index:20;background:var(--bg);overflow:auto;padding:0 0 12px}
+.rgm-empty{position:relative}
+.intro{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:28px 30px;max-width:900px}
+.intro h2{font:700 1.7rem/1.2 "Space Grotesk",Inter,sans-serif;margin:0 0 8px}
+.intro p{color:var(--mut);max-width:62ch;margin:0 0 18px}
+.intro .dz{border:2px dashed var(--line);border-radius:10px;padding:26px 18px;text-align:center;margin-bottom:22px}
+.intro .dz b{font:600 .95rem "Space Grotesk",Inter,sans-serif;color:var(--fg)}
+.intro .dz .dzn{color:var(--mut);font-size:.84rem}
+.intro .dz .row{justify-content:center;margin-top:10px}
+.intro .dz button{padding:.45rem 1rem;font-size:.9rem}
+.intro dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px 26px;margin:0}
+.intro dt{font:600 .9rem "Space Grotesk",Inter,sans-serif;margin-bottom:2px}
+.intro dd{margin:0;color:var(--mut);font-size:.82rem}
+body.dragging .intro .dz{border-color:var(--acc);background:rgba(74,90,78,.08)}
+.exsplit{display:inline-flex;vertical-align:middle}
+.exsplit>button:first-child{border-top-right-radius:0;border-bottom-right-radius:0}
+.exsplit>.excar{border-top-left-radius:0;border-bottom-left-radius:0;border-left-width:0;padding-left:.45rem;padding-right:.45rem;font-size:.7rem;line-height:1}
+.exmenu{position:fixed;z-index:1000;min-width:240px;max-width:340px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 22px rgba(0,0,0,.18);padding:4px;display:flex;flex-direction:column;text-align:left}
+.exmenu[hidden]{display:none}
+.exmenu button.exitem{display:block;width:100%;text-align:left;background:transparent;border:0;border-radius:6px;padding:6px 9px;font:inherit;color:var(--fg);cursor:pointer}
+.exmenu button.exitem:hover,.exmenu button.exitem:focus{background:var(--alt);outline:0}
+.exmenu .exitem b{display:block;font-weight:600;font-size:.84rem}
+.exmenu .exitem small{display:block;color:var(--mut);font-size:.74rem;line-height:1.3;margin-top:1px}
+.exmenu .extag{display:inline-block;margin-left:6px;padding:0 .4rem;border:1px solid var(--line);border-radius:999px;font-size:.66rem;font-weight:500;color:var(--mut);vertical-align:1px}
+.exmenu .exsep{font-size:.68rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);padding:6px 9px 2px}
+</style><script id="rgm-start">
+// Shared start screen and example menu (scripts/shared/start.js, synced into every tool page by scripts/sync_start.mjs). Do not edit inside a page.
+// RGM.examples(button, list): one example -> the button runs it; several -> the same button runs list[0] (the default) and a caret opens the menu of all.
+//   list item: {label, desc, tag, run}.   RGM.startCard(cfg): the card as a DOM node.   RGM.start(cfg): card laid over the page's main area while cfg.has() is false.
+//   cfg: {title, lead, drop, note, choose (function, or id of an <input type=file>, or null), chooseLabel, examples, exLabel, blocks:[[title,text]], has, host, sideExample (button id)}
+(function(){
+  var W=window.RGM=window.RGM||{};
+  function el(t,c,h){var e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e}
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  var menu=null,menuFor=null;
+  function closeMenu(){if(menu){menu.hidden=true;menuFor=null}}
+  function openMenu(anchor,list){
+    if(!menu){menu=el('div','exmenu');menu.hidden=true;menu.setAttribute('role','menu');document.body.appendChild(menu)}
+    if(menuFor===anchor&&!menu.hidden){closeMenu();return}
+    menu.innerHTML='';var group=null;
+    list.forEach(function(it){
+      if(it.group&&it.group!==group){group=it.group;menu.appendChild(el('div','exsep',esc(group)))}
+      var b=el('button','exitem','<b>'+esc(it.label)+(it.tag?'<span class="extag">'+esc(it.tag)+'</span>':'')+'</b>'+(it.desc?'<small>'+esc(it.desc)+'</small>':''));
+      b.type='button';b.setAttribute('role','menuitem');b.onclick=function(){closeMenu();it.run()};menu.appendChild(b)});
+    menu.hidden=false;menuFor=anchor;
+    var r=anchor.getBoundingClientRect(),vw=document.documentElement.clientWidth,vh=window.innerHeight;
+    var w=menu.offsetWidth,h=menu.offsetHeight,x=Math.min(Math.max(8,r.left),vw-w-8),y=r.bottom+4;
+    if(y+h>vh-8)y=Math.max(8,r.top-4-h);
+    menu.style.left=x+'px';menu.style.top=y+'px';
+    var f=menu.querySelector('button');if(f)f.focus()}
+  document.addEventListener('click',function(e){if(menu&&!menu.hidden&&!menu.contains(e.target)&&!(e.target.closest&&e.target.closest('.exsplit')))closeMenu()});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')closeMenu()});
+  addEventListener('resize',closeMenu);
+  W.examples=function(btn,list){
+    if(typeof btn==='string')btn=document.getElementById(btn);
+    if(!btn||!list||!list.length)return btn;
+    btn.type='button';
+    btn.onclick=function(){closeMenu();list[0].run()};
+    if(list.length<2)return btn;
+    var wrap=el('span','exsplit');btn.parentNode.insertBefore(wrap,btn);wrap.appendChild(btn);
+    var car=el('button','excar','▾');car.type='button';car.title='Choose an example';car.setAttribute('aria-label','Choose an example');car.setAttribute('aria-haspopup','true');
+    car.onclick=function(e){e.stopPropagation();openMenu(wrap,list)};wrap.appendChild(car);
+    btn.title=(btn.title?btn.title+' — ':'')+'default example: '+list[0].label;
+    return wrap};
+  // Replaces a <select> of named examples (first option = placeholder) by the same button + menu; picking runs the page's own change handler.
+  W.examplesFromSelect=function(sel){
+    if(typeof sel==='string')sel=document.getElementById(sel);
+    if(!sel)return;
+    var list=[].slice.call(sel.options).filter(function(o){return o.value!==''}).map(function(o){return{label:o.textContent,run:function(){sel.value=o.value;sel.dispatchEvent(new Event('change'))}}});
+    var b=el('button','','Example');b.id=sel.id+'Btn';b.title='Load an example';sel.parentNode.insertBefore(b,sel);sel.hidden=true;sel.style.display='none';
+    return W.examples(b,list)};
+  function chooseFn(c){if(typeof c==='function')return c;if(typeof c==='string')return function(){var i=document.getElementById(c);if(i)i.click()};return null}
+  W.startCard=function(cfg){
+    var s=el('section','intro rgm-start');
+    s.appendChild(el('h2','',esc(cfg.title)));
+    if(cfg.lead)s.appendChild(el('p','',esc(cfg.lead)));
+    var dz=el('div','dz');
+    dz.appendChild(el('b','',esc(cfg.drop||'Drop files here')));
+    if(cfg.note)dz.appendChild(el('div','dzn',esc(cfg.note)));
+    var row=el('div','row'),ch=chooseFn(cfg.choose);
+    if(ch){var b=el('button','pri',esc(cfg.chooseLabel||'Choose files…'));b.type='button';b.onclick=ch;row.appendChild(b)}
+    if(cfg.examples&&cfg.examples.length){var e=el('button','',esc(cfg.exLabel||'Try the example'));row.appendChild(e);W.examples(e,cfg.examples)}
+    if(row.childNodes.length)dz.appendChild(row);
+    s.appendChild(dz);
+    if(cfg.blocks&&cfg.blocks.length){var dl=el('dl');cfg.blocks.forEach(function(b){dl.appendChild(el('div','','<dt>'+esc(b[0])+'</dt><dd>'+esc(b[1])+'</dd>'))});s.appendChild(dl)}
+    return s};
+  W.start=function(cfg){
+    var host=typeof cfg.host==='string'?document.querySelector(cfg.host):(cfg.host||document.querySelector('main'));
+    if(!host)return;
+    if(cfg.sideExample!==false&&cfg.examples){var sb=document.getElementById(cfg.sideExample||'bExample');if(sb){sb.textContent='Example';sb.classList.remove('pri');W.examples(sb,cfg.examples)}}
+    var wrap=el('div','rgm-wrap');wrap.appendChild(W.startCard(cfg));host.appendChild(wrap);
+    var last=null;
+    function sync(){var e=!cfg.has();if(e===last)return;last=e;wrap.hidden=!e;host.classList.toggle('rgm-empty',e);host.style.minHeight=e?(wrap.firstChild.offsetHeight+12)+'px':''}
+    var q=0;function later(){if(!q)q=requestAnimationFrame(function(){q=0;sync()})}
+    new MutationObserver(later).observe(document.body,{childList:true,subtree:true,characterData:true});
+    document.addEventListener('change',later,true);document.addEventListener('click',function(){setTimeout(sync,0);later()},true);
+    if(window.ResizeObserver)new ResizeObserver(function(){if(!wrap.hidden)host.style.minHeight=(wrap.firstChild.offsetHeight+12)+'px'}).observe(wrap.firstChild);
+    sync();W.startSync=sync;return wrap};
+  addEventListener('dragover',function(){document.body.classList.add('dragging')});
+  addEventListener('dragleave',function(e){if(!e.relatedTarget)document.body.classList.remove('dragging')});
+  addEventListener('drop',function(){document.body.classList.remove('dragging')});
+})();
+</script><style id="rgm-fit-css">
+/* Window-fit layout: on a desktop window the page itself never scrolls vertically. The header keeps its height, .layout takes the rest of the window, and each column (left, centre, right) scrolls inside itself when its content is taller than the window. Below 901 px wide (phones) the normal stacked layout is kept. */
+@media (min-width:901px) and (min-height:460px){
+html{overflow-y:hidden}
+.layout{height:calc(100vh - var(--fitTop,60px));min-height:0;overflow:hidden;align-items:stretch;grid-template-rows:minmax(0,1fr)}
+.layout>.side,.layout>.rside{position:static;max-height:none;height:100%;align-self:stretch;overflow-y:auto}
+.layout>.rsz{position:static;align-self:stretch}
+.layout>main{height:100%;min-height:0;align-self:stretch;overflow-y:auto}
+}
+</style><script id="rgm-fit">
+/* --fitTop = distance from the top of the window to the top of the visible .layout (header height, which wraps on narrow windows) */
+(function(){var d=document.documentElement;function f(){var l=[].slice.call(document.querySelectorAll('.layout')).filter(function(e){return e.offsetParent!==null})[0];if(l)d.style.setProperty('--fitTop',Math.round(l.getBoundingClientRect().top+(window.pageYOffset||0))+'px')}
+addEventListener('resize',f);addEventListener('load',f);
+document.addEventListener('DOMContentLoaded',function(){f();var t=document.querySelector('.top');if(t&&window.ResizeObserver)new ResizeObserver(f).observe(t)})})();
+</script><script id="rgm-a11y">
+// SPDX-License-Identifier: GPL-3.0-or-later
+/* Accessible names for form controls. Source of truth for the <script id="rgm-a11y"> block copied into the tool pages by scripts/sync_a11y.mjs.
+   Every input / select / textarea that has no accessible name (no <label>, aria-label, aria-labelledby or title) gets an aria-label (data-a11y="auto"), taken from
+   its context: table column header + row label, else the text just before it, else the text of its container, else its placeholder, else its id.
+   Nothing visible changes. Controls created later by the page (tables rebuilt with innerHTML) are handled by a MutationObserver. */
+(function(){
+var SKIP={hidden:1,button:1,submit:1,reset:1,image:1};
+function clean(s){return(s||'').replace(/\s+/g,' ').replace(/[?:*]+\s*$/,'').trim()}
+function own(el){ // visible text of el without its controls, hints ("?"), scripts and styles
+  var c=el.cloneNode(true),k=c.querySelectorAll('select,textarea,input,button,script,style,.tt,svg,canvas,option');
+  for(var i=0;i<k.length;i++)k[i].parentNode.removeChild(k[i]);
+  return clean(c.textContent);
+}
+function named(e){
+  if((e.getAttribute('aria-label')||'').trim()||e.getAttribute('aria-labelledby')||(e.title||'').trim())return true;
+  return !!(e.labels&&e.labels.length&&[].some.call(e.labels,function(l){return clean(l.textContent)}));
+}
+function before(e){ // text of the previous siblings, nearest first, stopping at another control
+  var n=e.previousSibling,t='';
+  while(n){
+    if(n.nodeType===3)t=n.textContent+t;
+    else if(n.nodeType===1){
+      if(/^(INPUT|SELECT|TEXTAREA|BUTTON|BR|TABLE)$/.test(n.tagName)&&clean(t))break;
+      if(/^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(n.tagName)){n=n.previousSibling;continue}
+      t=own(n)+' '+t;
+    }
+    if(clean(t))break;
+    n=n.previousSibling;
+  }
+  return clean(t);
+}
+function cellName(e){
+  var td=e.closest('td,th'),tr=td&&td.parentNode,tb=tr&&tr.closest('table');
+  if(!td||!tb)return '';
+  var idx=0,c=td.previousElementSibling;while(c){idx+=c.colSpan||1;c=c.previousElementSibling}
+  var head='',rows=tb.tHead?tb.tHead.rows:[],hr=rows.length?rows[rows.length-1]:null;
+  if(!hr&&tb.rows.length&&tb.rows[0]!==tr&&tb.rows[0].querySelector('th'))hr=tb.rows[0];
+  if(hr){var p=0;for(var i=0;i<hr.cells.length;i++){var w=hr.cells[i].colSpan||1;if(idx>=p&&idx<p+w){head=own(hr.cells[i]);break}p+=w}}
+  var row='',f=tr.cells[0];
+  if(f&&f!==td){row=own(f);if(!row){var fi=f.querySelector('input[type=text],input:not([type]),select');if(fi)row=clean(fi.value||(fi.selectedOptions&&fi.selectedOptions[0]&&fi.selectedOptions[0].text))}}
+  var own1=td.children.length===1?'':before(e);
+  return clean([head,own1,row?'(row '+row+')':''].filter(Boolean).join(' '));
+}
+function nameOf(e){
+  var s=cellName(e);if(s)return s;
+  s=before(e);if(s)return s;
+  if(e.type==='checkbox'||e.type==='radio'){var a=e.nextSibling;s=a&&a.nodeType===3?clean(a.textContent):'';if(s)return s}
+  for(var p=e.parentElement,d=0;p&&d<3&&p!==document.body;p=p.parentElement,d++){s=own(p);if(s&&s.length<=70)return s}
+  if(e.placeholder)return clean(e.placeholder);
+  if(e.type==='file')return 'Open file';
+  return e.id||e.name||e.type||e.tagName.toLowerCase();
+}
+function run(root){
+  var a=(root||document).querySelectorAll('input,select,textarea');
+  for(var i=0;i<a.length;i++){var e=a[i];
+    if(SKIP[e.type]||named(e))continue;
+    var s=nameOf(e);if(s.length>90)s=s.slice(0,87)+'…';
+    e.setAttribute('aria-label',s);e.setAttribute('data-a11y','auto');
+  }
+}
+var tm=0;function later(){clearTimeout(tm);tm=setTimeout(function(){run()},120)}
+function start(){run();new MutationObserver(later).observe(document.body,{childList:true,subtree:true})}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+window.RGA11Y={run:run};
+})();
+</script></head><body>
+<div class="top"><h1>Continuous map digitizer</h1>
+ <div class="bar"><span style="opacity:.85;font-size:.8rem">Export</span>
+  <label><input type="checkbox" id="skipNaN" checked>Skip empty nodes</label>
+  <button class="pri" id="bCopy" title="Copy x, y, value as tab-separated text, ready to paste into Excel">Copy XYZ</button>
+  <button id="bCsv">XYZ CSV</button>
+  <button id="bMat" title="Matrix CSV: one row per y (top = ymax), one column per x">Matrix CSV</button>
+  <button id="bGrd" title="Surfer ASCII grid (DSAA), empty nodes = 1.70141e38">Surfer .grd</button>
+  <button id="bZmapGrid" title="ZMAP+ grid, null 1.0E+30; the header comments keep the calibration, legend and parameters">ZMAP+</button>
+  <select id="zsign" title="Sign of the values written in the ZMAP+ file" aria-label="ZMAP+ value sign"><option value="pos">values as read</option><option value="neg">multiply by -1</option></select>
+  <button id="bAudit" title="JSON: source file, calibration, legend ticks, tolerance, window, counts, reading uncertainty">Audit JSON</button>
+  <span class="msg" id="exportMsg"></span>
+  <span class="tt" tabindex="0" data-tip="Everything runs locally in your browser: the images are never uploaded. The value of each grid node is read from its colour by matching it to the colour bar (CIE Lab distance), then the median over a small pixel window is kept. Colours that do not match the legend (text, white background, contour lines) give empty nodes. Nodes at the colour of an end of the bar are flagged possibly saturated (exported as flag = saturated in the XYZ files).">?</span>
+ </div>
+ <a href="https://romaingiboreau.github.io/My_Website/">← Back to site</a></div>
+<div class="layout">
+<aside class="side">
+ <section class="panel"><h2><span class="n">1</span>Map image<span class="tt" tabindex="0" data-tip="Open a file, drop it on the canvas, or paste a screenshot with Ctrl+V. The map should be a flat colour-filled map (no perspective). The image never leaves your browser.">?</span><i class="chev"></i></h2>
+  <div class="body"><div class="row"><button class="pri" id="bOpen">Open map…</button><button id="bExample">Try an example</button></div>
+  <input type="file" id="file" accept="image/*" hidden><input type="file" id="fileLeg" accept="image/*" hidden>
+  </div>
+ </section>
+ <section class="panel"><h2><span class="n">2</span>Legend<span class="tt" tabindex="0" data-tip="Colour bar (continuous property, e.g. depth): only the two ends of the bar are needed: click its minimum end, type its value, then click its maximum end and type its value. The colours in between are read from the bar pixels along the line joining the two ends, and the values in between are interpolated (linear or log). Add an intermediate tick only if the bar is not linear. The legend can be inside the map image or in a separate image.">?</span><i class="chev"></i></h2>
+  <div class="body"><p class="alt-tool">For facies or other class maps, use the <a href="../discretemap/">Discrete map digitizer</a>.</p>
+  <div class="row"><label class="inl">Legend in <select id="legSrc"><option value="same">the map image</option><option value="sep">a separate image</option></select></label><button id="bOpenLeg" hidden>Open legend…</button></div>
+  <div class="row"><label class="inl">Value scale <select id="vs"><option value="lin">linear</option><option value="log">log</option></select></label></div>
+  <div class="tick"><span>Min</span><button id="bMin">Click end</button><input type="text" id="vMin" placeholder="value" aria-label="Minimum value"><span class="sw" id="swMin"></span></div>
+  <div class="tick"><span>Max</span><button id="bMax">Click end</button><input type="text" id="vMax" placeholder="value" aria-label="Maximum value"><span class="sw" id="swMax"></span></div>
+  <div id="tickList"></div>
+  <div class="row"><button id="bMid">+ intermediate tick</button><button id="bTickClear">Reset legend</button></div>
+  <canvas class="lut" id="lutC" width="300" height="14"></canvas>
+  <div class="msg" id="lutMsg"></div>
+  </div>
+ </section>
+ <section class="panel"><h2><span class="n">3</span>Map coordinates<span class="tt" tabindex="0" data-tip="Add control points: click a spot of the map whose coordinates you know (a corner, a graticule crossing, a labelled tick), then type its X and Y in the two boxes. 2 points are enough if the map is not rotated (they must differ in both X and Y); 3 or more points fit a full affine transform by least squares and handle rotation. Without any control point, the grid is defined in image pixels (y downward).">?</span><i class="chev"></i></h2>
+  <div class="body"><div class="row"><button id="bCal">+ Add control point</button><button id="bCalReset">Reset</button></div>
+  <div id="calList"></div>
+  <div class="msg" id="calMsg"></div></div>
+ </section>
+ <section class="panel"><h2><span class="n">4</span>Grid<span class="tt" tabindex="0" data-tip="Regular grid in map coordinates. Draw a region on the map to set the bounds, or use the calibration extent. Nodes are xmin, xmin+dx, … up to xmax (same for y).">?</span><i class="chev"></i></h2>
+  <div class="body"><div class="row"><button id="tRegion">Draw region</button><button id="bExtent">Calibration extent</button></div>
+  <div class="grid3"><span>xmin</span><input type="text" id="gx0"><span>xmax</span><input type="text" id="gx1">
+   <span>ymin</span><input type="text" id="gy0"><span>ymax</span><input type="text" id="gy1">
+   <span>dx</span><input type="text" id="gdx"><span>dy</span><input type="text" id="gdy"></div>
+  <div class="msg" id="gMsg"></div></div>
+ </section>
+ <section class="panel"><h2><span class="n">5</span>Extract<span class="tt" tabindex="0" data-tip="Rejection tolerance: maximum CIE Lab distance between a pixel and its closest legend colour (about 2 is barely visible, 10 is clearly different). It does not change the value read: the value is always that of the nearest legend colour; the tolerance only decides which pixels (text, isolines, background) are rejected. “Saturated” rings nodes whose colour is that of an end of the bar: the true value may lie beyond it. Window: half-size in pixels of the square around each node whose matching pixels are median-filtered; it removes isolines and labels. Min. matching: share of window pixels that must match the legend, otherwise the node stays empty. “Unmatched pixels” tints in red every pixel of the map whose colour is not in the legend at the current tolerance.">?</span><i class="chev"></i></h2>
+  <div class="body"><label class="inl">Rejection tolerance <input type="range" id="tol" min="2" max="40" value="12"><span id="tolV" style="width:28px;text-align:right">12</span></label>
+  <div class="row"><label class="inl">Window ± <input type="number" id="win" min="0" max="15" value="2" style="width:52px">px</label>
+   <label class="inl">Min. matching <input type="number" id="minf" min="1" max="100" value="30" style="width:56px">%</label></div>
+  <div class="row"><button class="pri" id="bExtract">Extract grid</button></div>
+  <div class="row"><label class="inl"><input type="checkbox" id="showR" checked>Raster</label><label class="inl"><input type="checkbox" id="showN">Nodes</label><label class="inl"><input type="checkbox" id="showU">Unmatched pixels</label><label class="inl"><input type="checkbox" id="showS" checked>Saturated</label></div>
+  <div class="msg" id="exMsg"></div></div>
+ </section>
+</aside>
+<main>
+ <div class="stage" id="stage">
+  <div class="drop" id="drop"></div>
+  <canvas id="cv"></canvas>
+  <div class="tools"><button id="zIn" title="Zoom in">+</button><button id="zOut" title="Zoom out">−</button><button id="zFit" title="Fit to window">Fit</button><button id="z11" title="Actual size">1:1</button>
+   <span class="sep" id="vsep" hidden></span><button id="vMap" class="on" hidden>Map</button><button id="vLeg" hidden>Legend</button></div>
+  <div class="banner" id="banner" hidden></div>
+  <canvas id="loupe" width="150" height="150"></canvas>
+  <div class="ro" id="ro">—</div>
+ </div>
+ <div class="dpanel"><div class="tw"><table><thead><tr><th>#</th><th id="thX">X</th><th id="thY">Y</th><th id="thV">Value</th></tr></thead><tbody id="tb"></tbody></table></div></div>
+</main>
+</div>
+<script id="md-continuous-core">
+/* Continuous map digitizer core: colour matching, saturation flags, reading uncertainty, ZMAP+ writer. No DOM access; exposed as window.MDC. */
+(function(W){
+function lab(r,g,b){const f=c=>{c/=255;return c<=.04045?c/12.92:Math.pow((c+.055)/1.055,2.4)};
+  const R=f(r),G=f(g),B=f(b);
+  let X=(R*.4124564+G*.3575761+B*.1804375)/.95047,Y=(R*.2126729+G*.7151522+B*.072175),Z=(R*.0193339+G*.119192+B*.9503041)/1.08883;
+  const h=t=>t>.008856?Math.cbrt(t):7.787*t+16/116;X=h(X);Y=h(Y);Z=h(Z);return[116*Y-16,500*(X-Y),200*(Y-Z)]}
+// index of the closest legend colour (Lab distance); labs = Float32Array(3N)
+function nearest(l,labs,N){let best=1e18,bi=-1;for(let k=0;k<N;k++){const a=l[0]-labs[3*k],b=l[1]-labs[3*k+1],c=l[2]-labs[3*k+2],d=a*a+b*b+c*c;if(d<best){best=d;bi=k}}return[bi,best]}
+// A colour matching the first or last ~0.6 % of the bar is the colour of the bar's extreme: the true value may lie beyond the bar (the map clips it)
+const satMargin=N=>Math.max(2,Math.round(.006*N));
+const isSat=(id,N)=>id>=0&&(id<=satMargin(N)||id>=N-1-satMargin(N));
+function satFlags(idx,N){const flags=new Uint8Array(idx.length);let count=0;for(let k=0;k<idx.length;k++)if(isSat(idx[k],N)){flags[k]=1;count++}return{flags,count}}
+// order of magnitude of the reading error, measured on synthetic maps: ~0.2 % of the range (PNG), up to ~1 % (strong JPEG); quant = half a step of the 512-sample bar
+const uncertainty=(range,N)=>({png:.002*range,jpeg:.01*range,quant:range/(N-1)/2});
+const fnum=v=>String(+(+v).toPrecision(12));
+const NULL_ZMAP='1.0000000E+30';
+// ZMAP+ (same writer as the Grid attributes page): g={nx,ny,dx,dy,x0,y1,z} with z row 0 = top (ymax); o={label,sign,audit:[text],npl,width}
+function writeZmap(g,o){o=o||{};const npl=o.npl||5,width=o.width||20,nr=g.ny,nc=g.nx,sg=o.sign===-1?-1:1;
+  let mn=Infinity,mx=-Infinity;for(const v of g.z)if(v===v){const w=v*sg;if(w<mn)mn=w;if(w>mx)mx=w}
+  const sc=Math.max(Math.abs(mn),Math.abs(mx))||1,dec=o.dec!=null?o.dec:Math.max(0,Math.min(15,Math.ceil(10-Math.log10(sc))));
+  const label=String(o.label||'GRID').replace(/[,@\r\n]/g,'_').slice(0,40)||'GRID';
+  const xmax=g.x0+(nc-1)*g.dx,ymin=g.y1-(nr-1)*g.dy;
+  const out=['!','! '+label+' - written by Continuous map digitizer','!'];
+  (o.audit||[]).forEach(t=>out.push('! '+String(t).replace(/[\r\n]+/g,' ')));
+  out.push('!',`@${label}, GRID, ${npl}`,`${width}, ${NULL_ZMAP}, , ${dec}, 1`,`${nr}, ${nc}, ${fnum(g.x0)}, ${fnum(xmax)}, ${fnum(ymin)}, ${fnum(g.y1)}`,'0.0, 0.0, 0.0','@');
+  for(let c=0;c<nc;c++){let s='',k=0;for(let r=0;r<nr;r++){const v=g.z[r*nc+c]*sg;s+=(v===v?v.toFixed(dec):NULL_ZMAP).padStart(width);if(++k===npl||r===nr-1){out.push(s);s='';k=0}}}
+  return out.join('\r\n')+'\r\n'}
+W.MDC={lab,nearest,satMargin,isSat,satFlags,uncertainty,writeZmap};
+})(window);
+</script>
+<script>
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d'),loupe=$('loupe'),lg=loupe.getContext('2d');
+const newDoc=()=>({img:null,imgC:null,imgData:null,w:0,h:0,s:1,tx:0,ty:0});
+const S={map:newDoc(),leg:newDoc(),sep:false,view:'map',tool:null,space:false,
+  cal:{pts:[]},T:{min:{p:null,v:''},max:{p:null,v:''},mid:[]},R:null,tickTarget:null};
+const LD=()=>S.sep?S.leg:S.map;           // document holding the legend
+const CUR=()=>(S.view==='leg'&&S.sep)?S.leg:S.map;
+const esc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+document.querySelectorAll('.panel h2').forEach(h=>h.addEventListener('click',e=>{if(e.target.closest('.tt'))return;h.parentElement.classList.toggle('collapsed')}));
+let toastT=null;function toast(m){const e=$('exportMsg');e.textContent=m;clearTimeout(toastT);toastT=setTimeout(()=>{e.textContent=''},2500)}
+let banT=null;function banner(m,err){const b=$('banner');b.textContent=m;b.className='banner'+(err?' err':'');b.hidden=false;clearTimeout(banT);banT=setTimeout(()=>{b.hidden=true},err?9000:6000)}
+function fmt(v){if(!isFinite(v))return'—';const a=Math.abs(v);return(a!==0&&(a<1e-3||a>=1e7))?v.toExponential(5):String(+v.toPrecision(7))}
+const num=t=>parseFloat(String(t).replace(',','.'));
+
+// ---------- colour ----------
+const rgb2lab=MDC.lab;   // CIE Lab, see md-continuous-core
+
+// ---------- map calibration: control points -> affine ----------
+function solve3(A,b){ // Gauss elimination on a 3x3 system
+  const M=A.map((r,i)=>[...r,b[i]]);
+  for(let c=0;c<3;c++){let p=c;for(let r=c+1;r<3;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;
+    if(Math.abs(M[p][c])<1e-12)return null;[M[c],M[p]]=[M[p],M[c]];
+    for(let r=0;r<3;r++)if(r!==c){const f=M[r][c]/M[c][c];for(let k=c;k<4;k++)M[r][k]-=f*M[c][k]}}
+  return M.map((r,i)=>r[3]/r[i])}
+function buildCal(){
+  const P=S.cal.pts;if(!P.length)return null;
+  const Q=P.filter(q=>q.p&&isFinite(num(q.X))&&isFinite(num(q.Y)));
+  if(Q.length<P.length||P.length<2)return{err:P.length<2?'Add at least 2 control points.':'Type X and Y for every control point (a point still needs both values).',partial:true};
+  const px=Q.map(q=>q.p[0]),py=Q.map(q=>q.p[1]),X=Q.map(q=>num(q.X)),Y=Q.map(q=>num(q.Y)),n=Q.length;
+  let f,inv;
+  if(n===2){
+    if(px[0]===px[1]||X[0]===X[1])return{err:'With 2 points, X and the pixel column must differ between them (or add a 3rd point).'};
+    if(py[0]===py[1]||Y[0]===Y[1])return{err:'With 2 points, Y and the pixel row must differ between them (or add a 3rd point).'};
+    const a=(X[1]-X[0])/(px[1]-px[0]),b=X[0]-a*px[0],c=(Y[1]-Y[0])/(py[1]-py[0]),d=Y[0]-c*py[0];
+    f=p=>[a*p[0]+b,c*p[1]+d];inv=(x,y)=>[(x-b)/a,(y-d)/c]}
+  else{
+    const A=[[0,0,0],[0,0,0],[0,0,0]],bx=[0,0,0],by=[0,0,0];
+    for(let i=0;i<n;i++){const r=[px[i],py[i],1];for(let u=0;u<3;u++){for(let v=0;v<3;v++)A[u][v]+=r[u]*r[v];bx[u]+=r[u]*X[i];by[u]+=r[u]*Y[i]}}
+    const sx=solve3(A,bx),sy=solve3(A,by);if(!sx||!sy)return{err:'The control points are aligned: place them so they are not on one line.'};
+    const det=sx[0]*sy[1]-sx[1]*sy[0];if(Math.abs(det)<1e-14)return{err:'Degenerate control points.'};
+    f=p=>[sx[0]*p[0]+sx[1]*p[1]+sx[2],sy[0]*p[0]+sy[1]*p[1]+sy[2]];
+    inv=(x,y)=>{const u=x-sx[2],v=y-sy[2];return[(sy[1]*u-sx[1]*v)/det,(-sy[0]*u+sx[0]*v)/det]}}
+  let rms=0;for(let i=0;i<n;i++){const q=inv(X[i],Y[i]);rms+=(q[0]-px[i])**2+(q[1]-py[i])**2}rms=Math.sqrt(rms/n);
+  return{f,inv,rms,n,ext:{x0:Math.min(...X),x1:Math.max(...X),y0:Math.min(...Y),y1:Math.max(...Y)}}}
+const PXCAL={f:p=>[p[0],p[1]],inv:(X,Y)=>[X,Y],px:true};
+let CAL=null;
+const GEO=()=>(CAL&&!CAL.err)?CAL:PXCAL;
+function renderCal(){$('calList').innerHTML=S.cal.pts.map((q,i)=>`<div class="crow"><span>P${i+1}</span><input type="text" data-c="${i}" data-a="X" value="${esc(q.X)}" placeholder="X" aria-label="P${i+1} X"><input type="text" data-c="${i}" data-a="Y" value="${esc(q.Y)}" placeholder="Y" aria-label="P${i+1} Y"><button data-d="${i}" title="Remove">×</button></div>`).join('')}
+function recal(){CAL=buildCal();const ok=CAL&&!CAL.err,m=$('calMsg');
+  m.textContent=!S.cal.pts.length?'No control point: the grid will be in image pixels.':CAL&&CAL.err?CAL.err:`Calibrated ✓ (${CAL.n} points, residual ${CAL.rms.toFixed(2)} px)`;
+  m.className='msg'+(CAL&&CAL.err&&S.cal.pts.length>=2&&!CAL.partial?' err':'');
+  $('thX').textContent=ok?'X':'X (px)';$('thY').textContent=ok?'Y':'Y (px)';draw()}
+$('calList').addEventListener('change',e=>{const i=e.target.dataset.c;if(i==null)return;const q=S.cal.pts[+i];let v=e.target.value;
+  if(e.target.dataset.a==='X'&&q.Y===''){const m=v.match(/^\s*([-+]?[\d.]+(?:[eE][-+]?\d+)?)\s*(?:;|\s|,(?=.*\.))\s*([-+]?[\d.]+(?:[eE][-+]?\d+)?)\s*$/);if(m){q.X=m[1];q.Y=m[2];renderCal();recal();return}}
+  q[e.target.dataset.a]=v;recal()});
+$('calList').addEventListener('input',e=>{const i=e.target.dataset.c;if(i==null)return;S.cal.pts[+i][e.target.dataset.a]=e.target.value;CAL=buildCal();recal()});
+$('calList').addEventListener('click',e=>{const d=e.target.dataset.d;if(d==null)return;S.cal.pts.splice(+d,1);renderCal();recal()});
+$('bCal').onclick=()=>{if(!S.map.img)return;if(S.cal.pts.length>=8)return;setView('map');setTool('cal')};
+$('bCalReset').onclick=()=>{S.cal.pts=[];renderCal();if(S.tool==='cal')setTool(null);recal()};
+
+// ---------- images ----------
+function setImage(doc,img){
+  const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;
+  const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0);
+  doc.img=img;doc.imgC=c;doc.w=c.width;doc.h=c.height;doc.imgData=g.getImageData(0,0,doc.w,doc.h);
+}
+function afterLoad(doc){
+  if(doc===S.map){S.R=null;S.region=null;$('drop').style.display='none'}
+  if(doc===LD())resetTicks();
+  fit();recal();buildLUT();renderTable();$('exMsg').textContent=''}
+function loadFile(f,target){if(!f||!f.type.startsWith('image/'))return;const u=URL.createObjectURL(f),i=new Image();
+  i.onload=()=>{const doc=target==='leg'&&S.sep?S.leg:S.map;setImage(doc,i);doc.name=f.name||'pasted image';URL.revokeObjectURL(u);afterLoad(doc)};i.src=u}
+const curTarget=()=>(S.view==='leg'&&S.sep)?'leg':'map';
+$('bOpen').onclick=()=>{$('file').dataset.t='map';$('file').click()};
+$('file').onchange=e=>{loadFile(e.target.files[0],'map');e.target.value=''};
+$('bOpenLeg').onclick=()=>$('fileLeg').click();
+$('fileLeg').onchange=e=>{loadFile(e.target.files[0],'leg');setView('leg');e.target.value=''};
+['dragover','dragenter'].forEach(ev=>$('stage').addEventListener(ev,e=>e.preventDefault()));
+$('stage').addEventListener('drop',e=>{e.preventDefault();loadFile(e.dataTransfer.files[0],curTarget())});
+document.addEventListener('paste',e=>{if(/INPUT|TEXTAREA/.test(document.activeElement.tagName)&&document.activeElement.type==='text')return;
+  for(const it of e.clipboardData.items)if(it.type.startsWith('image/')){loadFile(it.getAsFile(),curTarget());e.preventDefault();return}});
+$('legSrc').onchange=e=>{S.sep=e.target.value==='sep';$('bOpenLeg').hidden=!S.sep;['vsep','vMap','vLeg'].forEach(i=>$(i).hidden=!S.sep);
+  resetTicks();setView('map');buildLUT();draw()};
+function setView(v){if(v==='leg'&&!S.sep)v='map';const ch=S.view!==v;S.view=v;$('vMap').classList.toggle('on',v==='map');$('vLeg').classList.toggle('on',v==='leg');if(ch)fit()}  // refit only when the view really changes: arming a tool must not reset the user's zoom/pan
+
+$('vMap').onclick=()=>setView('map');$('vLeg').onclick=()=>setView('leg');
+
+// ---------- example (drawn procedurally) ----------
+// "Illustrative data": a fictitious faulted anticline, top-reservoir time structure map (TWT, ms), generated by this code.
+// Not a published map and not derived from any real survey or grid. Deterministic (no Math.random).
+const VIR=[[68,1,84],[59,82,139],[33,145,140],[94,201,98],[253,231,37]];
+function vir(t){t=Math.min(1,Math.max(0,t))*4;const i=Math.min(3,Math.floor(t)),f=t-i;return VIR[i].map((c,k)=>Math.round(c+(VIR[i+1][k]-c)*f))}
+const EX={X0:508000,Y0:6182000,LX:20000,LY:14000,zmin:1500,zmax:2200,ci:25,
+  // faults: [x1,y1,x2,y2 (km in the local frame), throw (ms; >0 = left side of P1->P2 goes down; <0 = right side goes down)]
+  faults:[[7.2,1.5,9.0,12.5,-85],[11.2,2.0,12.4,9.5,70],[2.0,3.0,6.0,8.0,-55],[14.5,13.0,18.5,8.5,60],[4.0,10.0,7.0,11.5,40]]};
+// hash-based value noise, seeded by integer coordinates only
+function exHash(i,j){let h=Math.imul(i,374761393)^Math.imul(j,668265263);h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296}
+function exNoise(x,y){const i=Math.floor(x),j=Math.floor(y),fx=x-i,fy=y-j,sx=fx*fx*(3-2*fx),sy=fy*fy*(3-2*fy);
+  const a=exHash(i,j),b=exHash(i+1,j),c=exHash(i,j+1),d=exHash(i+1,j+1);return(a+(b-a)*sx)*(1-sy)+(c+(d-c)*sx)*sy-.5}
+// u,v in km; returns {z (TWT, ms), key (bit mask of fault sides, to detect a fault crossing)}
+function exSurface(u,v){
+  const gauss=(cx,cy,a,sa,sb,A)=>{const c=Math.cos(a),s=Math.sin(a),dx=u-cx,dy=v-cy,p=(dx*c+dy*s)/sa,q=(-dx*s+dy*c)/sb;return A*Math.exp(-(p*p+q*q))};
+  let z=1700+14*u+9*v;                                   // regional dip, down toward the ENE
+  z+=gauss(8.6,6.6,.62,4.6,2.3,-300);                   // main anticline, elongated NE-SW, closes against the faults
+  z+=gauss(15.2,10.2,.2,2.4,1.5,-95);                   // secondary closure
+  z+=gauss(3.0,11.5,-.4,1.8,1.1,-75);                   // small high, NW
+  z+=gauss(11.8,11.2,.9,3.2,1.6,90);                    // syncline
+  z+=gauss(2.8,2.2,.3,2.5,1.5,70);                      // SW low
+  const sx=16.6,sy=3.3,du=u-sx,dv=v-sy,r=Math.hypot(du*.8+dv*.3,dv*1.15-du*.2)*(1+.12*exNoise(Math.atan2(dv,du)*1.3+5,2.2)),R=1.6;  // salt dome: steep flanks + rim syncline
+  z+=-380*Math.exp(-Math.pow(r/R,3))+55*Math.exp(-Math.pow((r-1.35*R)/(.45*R),2));
+  let key=0;
+  EX.faults.forEach((f,k)=>{const dx=f[2]-f[0],dy=f[3]-f[1],L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L,
+    t=(u-f[0])*ux+(v-f[1])*uy-L/2,s=-(u-f[0])*uy+(v-f[1])*ux,w=t/(L/2),tp=Math.abs(w)<1?Math.pow(1-w*w,.8):0;
+    const th=f[4]*tp;if(s>0){z+=th;if(Math.abs(th)>3)key|=1<<k}});
+  // seismic-survey-like small-scale noise: two octaves + a faint acquisition footprint along y
+  z+=5*exNoise(u*2.4+31.7,v*2.4+7.3)+2*exNoise(u*8+2.1,v*8+9.9)+1.2*Math.sin(2*Math.PI*v/.45+3*exNoise(u*.7,3.3));
+  return{z,key}}
+function makeExample(){
+  const W=860,H=560,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
+  g.fillStyle='#fff';g.fillRect(0,0,W,H);
+  const px0=96,py0=64,pw=560,ph=400,{zmin,zmax,X0,Y0,LX,LY,ci}=EX;
+  const Z=new Float32Array(pw*ph),K=new Int32Array(pw*ph),im=g.createImageData(pw,ph);
+  for(let j=0;j<ph;j++)for(let i=0;i<pw;i++){const u=(i+.5)/pw*LX/1000,v=(1-(j+.5)/ph)*LY/1000,s=exSurface(u,v),o=j*pw+i;Z[o]=s.z;K[o]=s.key;
+    const [r,gg,b]=vir(1-(s.z-zmin)/(zmax-zmin));im.data[4*o]=r;im.data[4*o+1]=gg;im.data[4*o+2]=b;im.data[4*o+3]=255}
+  g.putImageData(im,px0,py0);
+  // contours: marching squares on the pixel grid; a cell crossed by a fault is skipped so that lines stop at the fault, like on an interpreted map
+  const seg=(lv,x1,y1,x2,y2)=>{g.strokeStyle=lv%100===0?'rgba(0,0,0,.6)':'rgba(0,0,0,.22)';g.lineWidth=lv%100===0?1.1:.5;g.beginPath();g.moveTo(px0+x1,py0+y1);g.lineTo(px0+x2,py0+y2);g.stroke()};
+  for(let lv=Math.ceil(zmin/ci)*ci;lv<=zmax;lv+=ci)for(let j=0;j<ph-1;j++)for(let i=0;i<pw-1;i++){
+    const o=j*pw+i,a=Z[o],b=Z[o+1],d=Z[o+pw],e=Z[o+pw+1];
+    if(K[o]!==K[o+1]||K[o]!==K[o+pw]||K[o]!==K[o+pw+1])continue;
+    const mn=Math.min(a,b,d,e),mx=Math.max(a,b,d,e);if(lv<=mn||lv>mx)continue;
+    const p=[];const ed=(za,zb,xa,ya,xb,yb)=>{if((za<lv)!==(zb<lv)){const t=(lv-za)/(zb-za);p.push([xa+(xb-xa)*t,ya+(yb-ya)*t])}};
+    ed(a,b,i+.5,j+.5,i+1.5,j+.5);ed(b,e,i+1.5,j+.5,i+1.5,j+1.5);ed(d,e,i+.5,j+1.5,i+1.5,j+1.5);ed(a,d,i+.5,j+.5,i+.5,j+1.5);
+    if(p.length>=2)seg(lv,p[0][0],p[0][1],p[1][0],p[1][1]);if(p.length===4)seg(lv,p[2][0],p[2][1],p[3][0],p[3][1])}
+  // fault traces
+  g.strokeStyle='#111';g.lineWidth=1.4;
+  EX.faults.forEach(f=>{g.beginPath();g.moveTo(px0+f[0]*1000/LX*pw,py0+ph-f[1]*1000/LY*ph);g.lineTo(px0+f[2]*1000/LX*pw,py0+ph-f[3]*1000/LY*ph);g.stroke()});
+  g.strokeStyle='#000';g.lineWidth=1;g.strokeRect(px0+.5,py0+.5,pw,ph);
+  // projected coordinates: ticks every 4 km (easting) and 2 km (northing), crosses at graticule nodes
+  g.fillStyle='#000';g.font='12px sans-serif';g.textAlign='center';
+  for(let x=0;x<=LX;x+=4000){const xx=px0+x/LX*pw;g.beginPath();g.moveTo(xx+.5,py0+ph);g.lineTo(xx+.5,py0+ph+5);g.stroke();g.fillText((X0+x).toLocaleString('en-US').replace(/,/g,' '),xx,py0+ph+19)}
+  g.textAlign='right';
+  for(let y=0;y<=LY;y+=2000){const yy=py0+ph-y/LY*ph;g.beginPath();g.moveTo(px0-5,yy+.5);g.lineTo(px0,yy+.5);g.stroke();g.fillText((Y0+y).toLocaleString('en-US').replace(/,/g,' '),px0-8,yy+4)}
+  g.strokeStyle='rgba(0,0,0,.7)';
+  for(let x=4000;x<LX;x+=4000)for(let y=2000;y<LY;y+=2000){const xx=px0+x/LX*pw,yy=py0+ph-y/LY*ph;g.beginPath();g.moveTo(xx-4,yy+.5);g.lineTo(xx+5,yy+.5);g.moveTo(xx+.5,yy-4);g.lineTo(xx+.5,yy+5);g.stroke()}
+  g.textAlign='center';g.fillText('Easting (m, projected)',px0+pw/2,py0+ph+38);
+  g.save();g.translate(24,py0+ph/2);g.rotate(-Math.PI/2);g.fillText('Northing (m, projected)',0,0);g.restore();
+  g.textAlign='left';g.font='bold 14px sans-serif';g.fillText('Top reservoir, time structure map (TWT, ms)',px0,py0-30);
+  g.font='italic 12px sans-serif';g.fillText('Illustrative data — fictitious faulted anticline, contour interval '+ci+' ms',px0,py0-12);
+  g.font='12px sans-serif';
+  const bx=px0+pw+34,bw=22;
+  for(let j=0;j<ph;j++){const [r,gg,b]=vir(j/(ph-1));g.fillStyle=`rgb(${r},${gg},${b})`;g.fillRect(bx,py0+j,bw,1)}
+  g.strokeStyle='#000';g.strokeRect(bx+.5,py0+.5,bw,ph-1);g.fillStyle='#000';
+  for(let z=zmin;z<=zmax;z+=100){const yy=py0+ph-1-(z-zmin)/(zmax-zmin)*(ph-1);g.beginPath();g.moveTo(bx+bw,yy+.5);g.lineTo(bx+bw+5,yy+.5);g.stroke();g.fillText(z,bx+bw+8,yy+4)}
+  g.fillText('TWT (ms)',bx,py0-12);
+  return{canvas:c,geo:{px0,py0,pw,ph,bx,bw,zmin,zmax}}}
+$('bExample').onclick=()=>{const e=makeExample();const i=new Image();i.onload=()=>{S.sep=false;$('legSrc').value='same';$('bOpenLeg').hidden=true;['vsep','vMap','vLeg'].forEach(k=>$(k).hidden=true);setView('map');
+  setImage(S.map,i);S.map.name='Illustrative data (synthetic, drawn by the page)';window.EXGEO=e.geo;afterLoad(S.map)};i.src=e.canvas.toDataURL('image/png')};
+// ---------- view ----------
+function size(){const r=$('stage').getBoundingClientRect(),dpr=window.devicePixelRatio||1;cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr);return{w:r.width,h:r.height,dpr}}
+function fit(){const {w,h}=size(),D=CUR();if(!D.img){draw();return}D.s=Math.min(w/D.w,h/D.h)*.96;D.tx=(w-D.w*D.s)/2;D.ty=(h-D.h*D.s)/2;draw()}
+function zoomAt(f,cx,cy){const {w,h}=size(),D=CUR();cx=cx??w/2;cy=cy??h/2;const ns=Math.min(60,Math.max(.05,D.s*f));
+  D.tx=cx-(cx-D.tx)*ns/D.s;D.ty=cy-(cy-D.ty)*ns/D.s;D.s=ns;draw()}
+$('zIn').onclick=()=>zoomAt(1.4);$('zOut').onclick=()=>zoomAt(1/1.4);$('zFit').onclick=fit;
+$('z11').onclick=()=>{const {w,h}=size(),D=CUR();D.s=1;D.tx=(w-D.w)/2;D.ty=(h-D.h)/2;draw()};
+window.addEventListener('resize',fit);
+const toImg=(sx,sy)=>{const D=CUR();return[(sx-D.tx)/D.s,(sy-D.ty)/D.s]},toScr=(x,y)=>{const D=CUR();return[x*D.s+D.tx,y*D.s+D.ty]};
+const evPos=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+
+// ---------- legend ----------
+let LUT=null,lutCache=new Map();
+const allTicks=()=>[S.T.min,S.T.max,...S.T.mid].filter(t=>t.p);
+function resetTicks(){S.T={min:{p:null,v:''},max:{p:null,v:''},mid:[]};$('vMin').value='';$('vMax').value='';renderTicks();buildLUT()}
+function swatch(el,t){const D=LD();if(!t||!t.p||!D.img){el.style.background='';return}
+  const x=Math.round(t.p[0]),y=Math.round(t.p[1]);if(x<0||y<0||x>=D.w||y>=D.h){el.style.background='';return}
+  const o=(y*D.w+x)*4,d=D.imgData.data;el.style.background=`rgb(${d[o]},${d[o+1]},${d[o+2]})`}
+function renderTicks(){
+  $('bMin').textContent=S.T.min.p?'✓ placed':'Click end';$('bMax').textContent=S.T.max.p?'✓ placed':'Click end';
+  swatch($('swMin'),S.T.min);swatch($('swMax'),S.T.max);
+  $('tickList').innerHTML=S.T.mid.map((t,i)=>`<div class="tick"><span>T${i+1}</span><span class="px" style="color:var(--mut);font-size:.74rem">${t.p?t.p[0].toFixed(0)+', '+t.p[1].toFixed(0):'click on the bar'}</span><input type="text" data-i="${i}" value="${esc(t.v)}" placeholder="value" aria-label="Tick ${i+1} value"><button data-d="${i}" title="Remove">×</button></div>`).join('')}
+$('tickList').addEventListener('input',e=>{const i=e.target.dataset.i;if(i==null)return;S.T.mid[+i].v=e.target.value;lutLater()});
+$('tickList').addEventListener('click',e=>{const d=e.target.dataset.d;if(d==null)return;S.T.mid.splice(+d,1);renderTicks();buildLUT()});
+let lutT=null;const lutLater=()=>{clearTimeout(lutT);lutT=setTimeout(buildLUT,150)};
+$('vMin').oninput=e=>{S.T.min.v=e.target.value;lutLater()};$('vMax').oninput=e=>{S.T.max.v=e.target.value;lutLater()};
+function armTick(k){if(!LD().img)return;setView(S.sep?'leg':'map');S.tickTarget=k;setTool('tick')}
+$('bMin').onclick=()=>armTick('min');$('bMax').onclick=()=>armTick('max');
+$('bMid').onclick=()=>{S.T.mid.push({p:null,v:''});renderTicks();armTick('m'+(S.T.mid.length-1))};
+$('bTickClear').onclick=()=>{if(S.tool==='tick')setTool(null);resetTicks()};
+$('vs').onchange=buildLUT;
+function median(a,n){a=a.subarray(0,n).sort();return a[n>>1]}
+function buildLUT(){
+  LUT=null;lutCache=new Map();const m=$('lutMsg'),lc=$('lutC'),lx=lc.getContext('2d');lx.clearRect(0,0,lc.width,lc.height);
+  m.className='msg';
+  swatch($('swMin'),S.T.min);swatch($('swMax'),S.T.max);
+  if(!S.T.min.p||!S.T.max.p){m.textContent='Click the minimum end and the maximum end of the colour bar.';draw();return}
+  const T=[S.T.min,...S.T.mid.filter(t=>t.p),S.T.max].map(t=>({p:t.p,v:num(t.v)}));
+  if(T.some(t=>!isFinite(t.v))){m.textContent='Type the value of the min end, the max end and each intermediate tick.';draw();return}
+  const log=$('vs').value==='log';if(log&&T.some(t=>t.v<=0)){m.textContent='Log scale needs positive values.';m.className='msg err';draw();return}
+  const D=LD();if(!D.img){draw();return}
+  const p0=S.T.min.p,pL=S.T.max.p,L=Math.hypot(pL[0]-p0[0],pL[1]-p0[1]);
+  if(L<5){m.textContent='Min and max ends are too close.';m.className='msg err';draw();return}
+  const dir=[(pL[0]-p0[0])/L,(pL[1]-p0[1])/L],nrm=[-dir[1],dir[0]];
+  const Ts=T.map(t=>({s:(t.p[0]-p0[0])*dir[0]+(t.p[1]-p0[1])*dir[1],v:log?Math.log10(t.v):t.v})).sort((a,b)=>a.s-b.s);
+  for(let i=1;i<Ts.length;i++)if(Ts[i].s-Ts[i-1].s<1){m.textContent='Two ticks are at the same place on the bar.';m.className='msg err';draw();return}
+  const N=512,val=new Float64Array(N),lab=new Float32Array(3*N),rgb=new Uint8Array(3*N),sMin=Ts[0].s,sMax=Ts[Ts.length-1].s,d=D.imgData.data;
+  const bufR=new Uint8Array(15),bufG=new Uint8Array(15),bufB=new Uint8Array(15);let seg=0;
+  for(let k=0;k<N;k++){
+    const s=sMin+(sMax-sMin)*k/(N-1);while(seg<Ts.length-2&&s>Ts[seg+1].s)seg++;
+    const f=(s-Ts[seg].s)/(Ts[seg+1].s-Ts[seg].s);let v=Ts[seg].v+f*(Ts[seg+1].v-Ts[seg].v);val[k]=log?Math.pow(10,v):v;
+    let n=0;for(let q=-3;q<=3;q++){const x=Math.round(p0[0]+dir[0]*s+nrm[0]*q),y=Math.round(p0[1]+dir[1]*s+nrm[1]*q);
+      if(x<0||y<0||x>=D.w||y>=D.h)continue;const o=(y*D.w+x)*4;bufR[n]=d[o];bufG[n]=d[o+1];bufB[n]=d[o+2];n++}
+    if(!n){m.textContent='The tick line leaves the legend image.';m.className='msg err';draw();return}
+    const r=median(bufR,n),g=median(bufG,n),b=median(bufB,n);rgb[3*k]=r;rgb[3*k+1]=g;rgb[3*k+2]=b;const l=rgb2lab(r,g,b);lab[3*k]=l[0];lab[3*k+1]=l[1];lab[3*k+2]=l[2]}
+  LUT={N,val,lab,rgb,vmin:Math.min(val[0],val[N-1]),vmax:Math.max(val[0],val[N-1])};
+  for(let k=0;k<lc.width;k++){const i=Math.round(k/(lc.width-1)*(N-1));lx.fillStyle=`rgb(${rgb[3*i]},${rgb[3*i+1]},${rgb[3*i+2]})`;lx.fillRect(k,0,1,lc.height)}
+  m.textContent=`Colour scale read: ${fmt(val[0])} → ${fmt(val[N-1])}`;draw();updU()}
+function match(r,g,b,tol2){const key=(r<<16)|(g<<8)|b;let c=lutCache.get(key);
+  if(c===undefined){c=MDC.nearest(rgb2lab(r,g,b),LUT.lab,LUT.N);lutCache.set(key,c)}
+  return c[1]<=tol2?c[0]:-1}
+
+// ---------- unmatched-pixel overlay ----------
+let uC=null,uT=null;
+function updU(){clearTimeout(uT);uT=setTimeout(computeU,120)}
+function computeU(){uC=null;if(!$('showU').checked||!LUT||!S.map.img){draw();return}
+  const D=S.map,d=D.imgData.data,tol2=(+$('tol').value)**2,c=document.createElement('canvas');c.width=D.w;c.height=D.h;
+  const x=c.getContext('2d'),im=x.createImageData(D.w,D.h);
+  for(let k=0;k<D.w*D.h;k++){const o=4*k;if(match(d[o],d[o+1],d[o+2],tol2)<0){im.data[o]=208;im.data[o+1]=59;im.data[o+2]=59;im.data[o+3]=150}}
+  x.putImageData(im,0,0);uC=c;draw()}
+// ---------- drawing ----------
+// overlay marks: a white halo under every mark and label (ink text), so they stay visible on any image
+function marker(g,x,y,col,lab,r=7){const cross=()=>{g.beginPath();g.moveTo(x-r,y);g.lineTo(x+r,y);g.moveTo(x,y-r);g.lineTo(x,y+r);g.stroke()};
+  g.lineCap='round';g.strokeStyle='rgba(255,255,255,.95)';g.lineWidth=5;cross();g.strokeStyle=col;g.lineWidth=2;cross();g.lineCap='butt';
+  if(lab){g.font='600 11px Inter,sans-serif';g.lineJoin='round';g.strokeStyle='rgba(255,255,255,.95)';g.lineWidth=3.5;g.strokeText(lab,x+r+2,y-r);g.fillStyle='#232220';g.fillText(lab,x+r+2,y-r);g.lineJoin='miter'}}
+function gridSpec(){const v=['gx0','gx1','gy0','gy1','gdx','gdy'].map(i=>num($(i).value));
+  if(v.some(x=>!isFinite(x)))return{err:'Fill in xmin, xmax, ymin, ymax, dx, dy.'};
+  const [x0,x1,y0,y1,dx,dy]=v;if(dx<=0||dy<=0)return{err:'dx and dy must be positive.'};if(x1<x0||y1<y0)return{err:'max must be ≥ min.'};
+  const nx=Math.floor((x1-x0)/dx+1e-9)+1,ny=Math.floor((y1-y0)/dy+1e-9)+1;
+  if(nx*ny>300000)return{err:`Too many nodes (${nx}×${ny}); increase dx, dy.`};return{x0,y0,dx,dy,nx,ny,x1,y1}}
+function draw(){
+  const dpr=window.devicePixelRatio||1,W=cv.width/dpr,H=cv.height/dpr,D=CUR();
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);
+  if(!D.img)return;
+  ctx.imageSmoothingEnabled=D.s<3;
+  ctx.setTransform(dpr*D.s,0,0,dpr*D.s,dpr*D.tx,dpr*D.ty);ctx.drawImage(D.img,0,0);
+  const isMap=D===S.map;
+  if(isMap&&uC&&$('showU').checked){ctx.imageSmoothingEnabled=false;ctx.drawImage(uC,0,0)}
+  if(isMap&&S.R&&$('showR').checked&&S.R.canvas){const R=S.R,G=GEO(),o=G.inv(R.x0,R.y0),a=G.inv(R.x0+R.dx,R.y0),b=G.inv(R.x0,R.y0+R.dy);
+    const ax=[a[0]-o[0],a[1]-o[1]],ay=[b[0]-o[0],b[1]-o[1]];ctx.imageSmoothingEnabled=false;ctx.globalAlpha=.65;
+    const xe=R.x0+(R.nx-1)*R.dx,ye=R.y0+(R.ny-1)*R.dy,cs=[G.inv(R.x0,R.y0),G.inv(xe,R.y0),G.inv(xe,ye),G.inv(R.x0,ye)];
+    ctx.save();ctx.beginPath();cs.forEach((c,i)=>i?ctx.lineTo(c[0],c[1]):ctx.moveTo(c[0],c[1]));ctx.closePath();ctx.clip();   // no half-cell bleed outside the grid bounds
+    ctx.transform(ax[0],ax[1],ay[0],ay[1],o[0]-.5*ax[0]-.5*ay[0],o[1]-.5*ax[1]-.5*ay[1]);ctx.drawImage(R.canvas,0,0);ctx.restore();ctx.globalAlpha=1}
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  if(isMap&&S.region){const r=S.region,[a,b]=toScr(r.x0,r.y0),[c,d]=toScr(r.x1,r.y1);ctx.strokeStyle='rgba(255,255,255,.9)';ctx.lineWidth=3.5;ctx.strokeRect(a,b,c-a,d-b);ctx.strokeStyle='#a8623a';ctx.lineWidth=1.5;ctx.setLineDash([6,4]);ctx.strokeRect(a,b,c-a,d-b);ctx.setLineDash([])}
+  if(isMap&&S.R&&$('showN').checked){const R=S.R,G=GEO();ctx.lineWidth=1;
+    const rad=Math.max(1.5,Math.min(5,Math.min(R.dx,R.dy)*0+3));
+    for(let j=0;j<R.ny;j++)for(let i=0;i<R.nx;i++){const k=j*R.nx+i,p=G.inv(R.x0+i*R.dx,R.y0+j*R.dy),[x,y]=toScr(p[0],p[1]);if(x<-5||y<-5||x>W+5||y>H+5)continue;
+      const id=R.idx[k];ctx.beginPath();ctx.arc(x,y,rad,0,7);
+      if(id<0){ctx.strokeStyle='rgba(255,255,255,.9)';ctx.lineWidth=3;ctx.stroke();ctx.strokeStyle='#d03b3b';ctx.lineWidth=1.5;ctx.stroke();ctx.lineWidth=1}else{ctx.fillStyle=`rgb(${R.lut.rgb[3*id]},${R.lut.rgb[3*id+1]},${R.lut.rgb[3*id+2]})`;ctx.fill();ctx.strokeStyle='#232220';ctx.stroke()}}}
+  if(isMap&&S.R&&S.R.nSat&&$('showS').checked){const R=S.R,G=GEO(); // saturated nodes: warning ring (amber on a dark ring, labelled by the Saturated checkbox)
+    for(let j=0;j<R.ny;j++)for(let i=0;i<R.nx;i++){const k=j*R.nx+i;if(!R.sat[k])continue;const p=G.inv(R.x0+i*R.dx,R.y0+j*R.dy),[x,y]=toScr(p[0],p[1]);if(x<-8||y<-8||x>W+8||y>H+8)continue;ctx.beginPath();ctx.arc(x,y,6,0,7);ctx.lineWidth=4;ctx.strokeStyle='#232220';ctx.stroke();ctx.lineWidth=2;ctx.strokeStyle='#fab219';ctx.stroke()}}
+  if(isMap)S.cal.pts.forEach((q,i)=>{if(q.p){const [x,y]=toScr(q.p[0],q.p[1]);marker(ctx,x,y,'#1f5fbf','P'+(i+1),9)}});
+  if(D===LD()){const mn=S.T.min.p,mx=S.T.max.p;
+    if(mn&&mx){const a=toScr(...mn),b=toScr(...mx);ctx.strokeStyle='rgba(168,98,58,.9)';ctx.lineWidth=1.5;ctx.setLineDash([4,3]);ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();ctx.setLineDash([])}
+    tickList().forEach(([k,t])=>{const [x,y]=toScr(t.p[0],t.p[1]);marker(ctx,x,y,'#a8623a',(k==='min'?'min':k==='max'?'max':'T'+(+k.slice(1)+1))+(t.v!==''?' = '+t.v:''),7)})}
+}
+function drawLoupe(ix,iy){const D=CUR();
+  if(!D.img){loupe.style.display='none';return}
+  loupe.style.display='block';const R=15,N=loupe.width;lg.imageSmoothingEnabled=false;lg.fillStyle='#fff';lg.fillRect(0,0,N,N);
+  const sx=Math.floor(ix)-R,sy=Math.floor(iy)-R,k=N/(2*R);
+  const x0=Math.max(0,sx),y0=Math.max(0,sy),x1=Math.min(D.w,sx+2*R),y1=Math.min(D.h,sy+2*R);
+  if(x1>x0&&y1>y0)lg.drawImage(D.imgC,x0,y0,x1-x0,y1-y0,(x0-sx)*k,(y0-sy)*k,(x1-x0)*k,(y1-y0)*k);
+  const cx=(ix-Math.floor(ix)+R)*k,cy=(iy-Math.floor(iy)+R)*k;
+  lg.strokeStyle='#a8623a';lg.lineWidth=1;lg.beginPath();lg.moveTo(cx,0);lg.lineTo(cx,N);lg.moveTo(0,cy);lg.lineTo(N,cy);lg.stroke();
+  lg.strokeStyle='#fff';lg.beginPath();lg.arc(cx,cy,4,0,7);lg.stroke()}
+
+// ---------- tools & pointer ----------
+function setTool(t){S.tool=t;$('bMin').classList.toggle('on',t==='tick'&&S.tickTarget==='min');$('bMax').classList.toggle('on',t==='tick'&&S.tickTarget==='max');[['bCal','cal'],['tRegion','region']].forEach(([id,n])=>$(id).classList.toggle('on',n===t));cv.style.cursor=t?'crosshair':'grab'}
+$('tRegion').onclick=()=>{if(!S.map.img)return;setView('map');setTool('region')};
+function hitCal(sx,sy){if(CUR()!==S.map)return -1;for(let i=0;i<S.cal.pts.length;i++){const q=S.cal.pts[i];if(!q.p)continue;const [x,y]=toScr(q.p[0],q.p[1]);if(Math.hypot(x-sx,y-sy)<=10)return i}return -1}
+function tickList(){return[['min',S.T.min],['max',S.T.max],...S.T.mid.map((t,i)=>['m'+i,t])].filter(a=>a[1].p)}
+function hitTick(sx,sy){if(CUR()!==LD())return null;for(const [k,t] of tickList()){const [x,y]=toScr(t.p[0],t.p[1]);if(Math.hypot(x-sx,y-sy)<=10)return t}return null}
+let drag=null;
+cv.addEventListener('pointerdown',e=>{
+  const D=CUR();if(!D.img)return;cv.setPointerCapture(e.pointerId);const [sx,sy]=evPos(e),[ix,iy]=toImg(sx,sy);
+  if(e.button===1||S.space){drag={k:'pan',sx,sy,tx:D.tx,ty:D.ty};cv.style.cursor='grabbing';return}
+  if(e.button===2)return;
+  if(S.tool==='cal'){S.cal.pts.push({p:[ix,iy],X:'',Y:''});setTool(null);renderCal();recal();const inp=$('calList').querySelector(`input[data-c="${S.cal.pts.length-1}"][data-a="X"]`);if(inp)inp.focus();return}
+  if(S.tool==='tick'){const k=S.tickTarget,p=[ix,iy];
+    if(k==='min'){S.T.min.p=p;S.tickTarget='max';$('bMin').classList.remove('on');$('bMax').classList.add('on');renderTicks();buildLUT();$('vMin').focus()}
+    else if(k==='max'){S.T.max.p=p;setTool(null);renderTicks();buildLUT();$('vMax').focus()}
+    else if(k&&k[0]==='m'){const t=S.T.mid[+k.slice(1)];if(t){t.p=p;setTool(null);renderTicks();buildLUT();const inp=$('tickList').querySelector(`input[data-i="${k.slice(1)}"]`);if(inp)inp.focus()}}
+    return}
+  if(S.tool==='region'){drag={k:'region',x:ix,y:iy};S.region={x0:ix,y0:iy,x1:ix,y1:iy};return}
+  const c=hitCal(sx,sy);if(c>=0){drag={k:'cal',i:c};return}
+  const t=hitTick(sx,sy);if(t){drag={k:'tick',t};return}
+  drag={k:'pan',sx,sy,tx:D.tx,ty:D.ty};cv.style.cursor='grabbing'});
+cv.addEventListener('pointermove',e=>{
+  const D=CUR();if(!D.img)return;const [sx,sy]=evPos(e),[ix,iy]=toImg(sx,sy);
+  if(drag){
+    if(drag.k==='pan'){D.tx=drag.tx+sx-drag.sx;D.ty=drag.ty+sy-drag.sy}
+    else if(drag.k==='region')S.region={x0:Math.min(drag.x,ix),y0:Math.min(drag.y,iy),x1:Math.max(drag.x,ix),y1:Math.max(drag.y,iy)};
+    else if(drag.k==='cal'){S.cal.pts[drag.i].p=[ix,iy];CAL=buildCal()}
+    else if(drag.k==='tick'){drag.t.p=[ix,iy]}
+    draw()}
+  readout(ix,iy);drawLoupe(ix,iy)});
+cv.addEventListener('pointerup',()=>{
+  if(drag&&drag.k==='region'){const r=S.region;if(r&&(r.x1-r.x0<3||r.y1-r.y0<3))S.region=null;else regionToBounds();setTool(null)}
+  if(drag&&drag.k==='cal')recal();
+  if(drag&&drag.k==='tick'){renderTicks();buildLUT()}
+  drag=null;cv.style.cursor=S.tool?'crosshair':'grab';draw()});
+cv.addEventListener('pointerleave',()=>{if(!drag)loupe.style.display='none'});
+cv.addEventListener('wheel',e=>{if(!CUR().img)return;e.preventDefault();const [sx,sy]=evPos(e);zoomAt(e.deltaY<0?1.2:1/1.2,sx,sy)},{passive:false});
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('keydown',e=>{const tag=document.activeElement.tagName;if(tag==='INPUT'||tag==='SELECT'||tag==='TEXTAREA')return;
+  if(e.code==='Space'){S.space=true;cv.style.cursor='grab';e.preventDefault()}if(e.key==='Escape')setTool(null)});
+document.addEventListener('keyup',e=>{if(e.code==='Space')S.space=false});
+function readout(ix,iy){const D=CUR();let t=`px ${ix.toFixed(1)}, ${iy.toFixed(1)}`;
+  if(D===S.map&&CAL&&!CAL.err){const [x,y]=CAL.f([ix,iy]);t+=`  →  x ${fmt(x)}, y ${fmt(y)}`}
+  if(D===S.map&&LUT&&ix>=0&&iy>=0&&ix<D.w&&iy<D.h){const o=(Math.floor(iy)*D.w+Math.floor(ix))*4,id=match(D.imgData.data[o],D.imgData.data[o+1],D.imgData.data[o+2],(+$('tol').value)**2);if(id>=0)t+=`  ·  value ≈ ${fmt(LUT.val[id])}`}
+  $('ro').textContent=t}
+
+// ---------- grid bounds ----------
+function setBounds(x0,x1,y0,y1){const f=v=>String(+v.toPrecision(8));$('gx0').value=f(x0);$('gx1').value=f(x1);$('gy0').value=f(y0);$('gy1').value=f(y1);
+  const nice=r=>{const t=r/50,p=Math.pow(10,Math.floor(Math.log10(t))),m=t/p;return(m<1.5?1:m<3.5?2:m<7.5?5:10)*p};
+  $('gdx').value=f(nice(x1-x0));$('gdy').value=f(nice(y1-y0));gUpd()}
+function regionToBounds(){const r=S.region;if(!r)return;const G=GEO(),c=[[r.x0,r.y0],[r.x1,r.y0],[r.x0,r.y1],[r.x1,r.y1]].map(p=>G.f(p));
+  const xs=c.map(p=>p[0]),ys=c.map(p=>p[1]);setBounds(Math.min(...xs),Math.max(...xs),Math.min(...ys),Math.max(...ys))}
+$('bExtent').onclick=()=>{if(!CAL||CAL.err){$('gMsg').textContent='Calibrate the map first.';$('gMsg').className='msg err';return}setBounds(CAL.ext.x0,CAL.ext.x1,CAL.ext.y0,CAL.ext.y1)};
+function autoGrid(){const D=S.map;
+  if(S.region){regionToBounds();return}
+  if(CAL&&!CAL.err){setBounds(CAL.ext.x0,CAL.ext.x1,CAL.ext.y0,CAL.ext.y1);return}
+  setBounds(0,D.w,0,D.h)}
+function gUpd(){const g=gridSpec(),m=$('gMsg');m.className='msg'+(g.err?' err':'');m.textContent=g.err||`${g.nx} × ${g.ny} = ${g.nx*g.ny} nodes`;return g}
+['gx0','gx1','gy0','gy1','gdx','gdy'].forEach(i=>$(i).addEventListener('input',gUpd));
+$('tol').oninput=e=>{$('tolV').textContent=e.target.value;updU()};
+
+// ---------- extraction ----------
+function prep(m){   // checks before the extraction; null after reporting the problem
+  m.className='msg';
+  if(!S.map.img){m.textContent='Open a map first.';m.className='msg err';banner('Open a map first.',true);return null}
+  if(!LUT){m.textContent='Read the colour legend first (section 2).';m.className='msg err';banner('Define the colour legend first (section 2): click the min and max ends of the colour bar and type their values.',true);return null}
+  if(S.cal.pts.length&&(!CAL||CAL.err)){const e='Calibration incomplete: '+(CAL&&CAL.err?CAL.err:'fix the control points')+' Fix it, or press Reset to work in image pixels.';m.textContent=e;m.className='msg err';banner(e,true);return null}
+  if(['gx0','gx1','gy0','gy1','gdx','gdy'].some(i=>$(i).value.trim()===''))autoGrid();
+  const g=gridSpec();if(g.err){m.textContent=g.err;m.className='msg err';$('gMsg').textContent=g.err;banner(g.err,true);return null}
+  const w=Math.max(0,Math.min(15,Math.round(+$('win').value||0))),minf=+$('minf').value||30;
+  return{g,D:S.map,G:GEO(),tol2:(+$('tol').value)**2,w,minf,minN:Math.max(1,Math.ceil(minf/100*(2*w+1)**2))}}
+$('bExtract').onclick=()=>{
+  const m=$('exMsg'),q=prep(m);if(!q)return;
+  const {g,D,G,tol2,w,minN}=q,d=D.imgData.data;
+  const idx=new Int16Array(g.nx*g.ny).fill(-1),buf=new Int16Array((2*w+1)**2);let ok=0,vmin=Infinity,vmax=-Infinity,sum=0;
+  for(let j=0;j<g.ny;j++)for(let i=0;i<g.nx;i++){
+    const p=G.inv(g.x0+i*g.dx,g.y0+j*g.dy),cx=Math.round(p[0]-.5),cy=Math.round(p[1]-.5);let n=0;
+    for(let v=-w;v<=w;v++){const y=cy+v;if(y<0||y>=D.h)continue;for(let u=-w;u<=w;u++){const x=cx+u;if(x<0||x>=D.w)continue;const o=(y*D.w+x)*4;if(d[o+3]<200)continue;
+      const id=match(d[o],d[o+1],d[o+2],tol2);if(id>=0)buf[n++]=id}}
+    if(n>=minN){const id=median(buf,n);idx[j*g.nx+i]=id;const z=LUT.val[id];ok++;sum+=z;if(z<vmin)vmin=z;if(z>vmax)vmax=z}}
+  const rc=document.createElement('canvas');rc.width=g.nx;rc.height=g.ny;const rx=rc.getContext('2d'),im=rx.createImageData(g.nx,g.ny);
+  for(let k=0;k<idx.length;k++){const id=idx[k];if(id>=0){im.data[4*k]=LUT.rgb[3*id];im.data[4*k+1]=LUT.rgb[3*id+1];im.data[4*k+2]=LUT.rgb[3*id+2];im.data[4*k+3]=255}}
+  rx.putImageData(im,0,0);
+  const sf=MDC.satFlags(idx,LUT.N),log=$('vs').value==='log',rng=LUT.vmax-LUT.vmin,un=MDC.uncertainty(rng,LUT.N);
+  S.R={...g,idx,lut:LUT,canvas:rc,ok,vmin,vmax,px:!!G.px,sat:sf.flags,nSat:sf.count,log,
+    params:{tolerance:+$('tol').value,windowHalfPx:w,minMatchingPct:+$('minf').value||30},mapFile:S.map.name||'',legendFile:S.sep?(S.leg.name||''):'(same image)',unc:un,when:new Date().toISOString()};
+  const uncTxt=log?'reading uncertainty about 0.2 % (PNG) to 1 % (strong JPEG) of the bar range in log10 units':`reading uncertainty about ±${fmt(un.png)} (PNG) to ±${fmt(un.jpeg)} (strong JPEG) = 0.2 % to 1 % of the bar range`;
+  m.textContent=ok?`${ok} / ${idx.length} nodes valid · min ${fmt(vmin)} · max ${fmt(vmax)} · mean ${fmt(sum/ok)}${sf.count?` · ${sf.count} possibly saturated`:''} · ${uncTxt} (order of magnitude measured on synthetic maps)`:'No node matched the legend: increase the tolerance or check the ticks.';
+  const share=ok/idx.length;
+  if(!ok){m.className='msg err';banner('No node matched the colour legend. Raise the colour tolerance, or check that the min/max ends were clicked on the colour bar.',true)}
+  else if(share<.5){m.className='msg err';banner(`Only ${Math.round(share*100)} % of the nodes matched the legend. Raise the colour tolerance, tick “Unmatched pixels” to see what is rejected, or keep the grid inside the coloured area.`,true)}
+  else if(sf.count){m.className='msg err';banner(`${sf.count} of ${ok} nodes are at the colour of an end of the bar (${fmt(LUT.vmin)} or ${fmt(LUT.vmax)}) and are flagged possibly saturated: the true value may lie beyond the bar (the map clips it). Orange rings on the map; exported as flag = saturated.`,true)}
+  else banner(`${ok} of ${idx.length} nodes extracted (${fmt(vmin)} → ${fmt(vmax)}). Check the Raster / Nodes overlays, then export from the top bar.`);
+  renderTable();draw()};
+function zOf(k){const R=S.R,id=R.idx[k];return id<0?NaN:R.lut.val[id]}
+function renderTable(){const R=S.R;$('thX').textContent=R&&R.px?'X (px)':'X';$('thY').textContent=R&&R.px?'Y (px)':'Y';
+  if(!R){$('tb').innerHTML='';return}
+  let h='',n=0;for(let j=0;j<R.ny&&n<400;j++)for(let i=0;i<R.nx&&n<400;i++,n++){const k=j*R.nx+i;const z=zOf(k);h+=`<tr><td>${k+1}</td><td>${fmt(R.x0+i*R.dx)}</td><td>${fmt(R.y0+j*R.dy)}</td><td>${fmt(z)}${R.sat[k]?' ⚠':''}</td></tr>`}
+  if(R.nx*R.ny>n)h+=`<tr><td colspan="4">… ${R.nx*R.ny-n} more nodes (all are exported)</td></tr>`;$('tb').innerHTML=h}
+
+// ---------- export ----------
+function xyz(sep){const R=S.R,skip=$('skipNaN').checked,L=[['x','y','value','flag'].join(sep)];
+  for(let j=0;j<R.ny;j++)for(let i=0;i<R.nx;i++){const z=zOf(j*R.nx+i);if(skip&&!isFinite(z))continue;L.push([+(R.x0+i*R.dx).toPrecision(10),+(R.y0+j*R.dy).toPrecision(10),isFinite(z)?+z.toPrecision(8):'',R.sat[j*R.nx+i]?'saturated':''].join(sep))}
+  return L.join('\n')}
+function matrix(){const R=S.R,L=['y\\x,'+Array.from({length:R.nx},(_,i)=>+(R.x0+i*R.dx).toPrecision(10)).join(',')];
+  for(let j=R.ny-1;j>=0;j--){const r=[+(R.y0+j*R.dy).toPrecision(10)];for(let i=0;i<R.nx;i++){const z=zOf(j*R.nx+i);r.push(isFinite(z)?+z.toPrecision(8):'')}L.push(r.join(','))}return L.join('\n')}
+function grd(){const R=S.R,L=['DSAA',`${R.nx} ${R.ny}`,`${+R.x0.toPrecision(10)} ${+(R.x0+(R.nx-1)*R.dx).toPrecision(10)}`,`${+R.y0.toPrecision(10)} ${+(R.y0+(R.ny-1)*R.dy).toPrecision(10)}`,`${R.vmin} ${R.vmax}`];
+  for(let j=0;j<R.ny;j++){const r=[];for(let i=0;i<R.nx;i++){const z=zOf(j*R.nx+i);r.push(isFinite(z)?+z.toPrecision(8):'1.70141e+38')}L.push(r.join(' '))}return L.join('\n')}
+function dl(text,name,type){const b=new Blob([text],{type}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast(name+' downloaded.')}
+const need=()=>{if(!S.R||!S.R.ok){toast('Nothing to export: extract the grid first.');return false}return true};
+$('bCopy').onclick=async()=>{if(!need())return;const t=xyz('\t');try{await navigator.clipboard.writeText(t);}catch(_){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove()}toast('Copied — paste into Excel.')};
+$('bCsv').onclick=()=>{if(need())dl(xyz(','),'map_xyz.csv','text/csv')};
+$('bMat').onclick=()=>{if(need())dl(matrix(),'map_matrix.csv','text/csv')};
+$('bGrd').onclick=()=>{if(need())dl(grd(),'map_grid.grd','text/plain')};
+function auditObj(){const R=S.R,P=S.cal.pts.map((q,i)=>({id:'P'+(i+1),pixel:q.p?[+q.p[0].toFixed(2),+q.p[1].toFixed(2)]:null,X:q.X,Y:q.Y})),tk=t=>({pixel:t.p?[+t.p[0].toFixed(2),+t.p[1].toFixed(2)]:null,value:t.v});
+  return{tool:'Continuous map digitizer',written:R.when,mapFile:R.mapFile,legendFile:R.legendFile,
+    calibration:CAL&&!CAL.err?{controlPoints:P,rmsPx:+CAL.rms.toFixed(3)}:{controlPoints:P,note:'none: grid in image pixels (y downward)'},
+    legend:{scale:R.log?'log':'linear',min:tk(S.T.min),max:tk(S.T.max),intermediate:S.T.mid.map(tk),valueRange:[R.lut.vmin,R.lut.vmax]},
+    parameters:{...R.params,matching:'nearest legend colour (CIE Lab); the tolerance only rejects pixels farther than it'},
+    grid:{x0:R.x0,y0:R.y0,dx:R.dx,dy:R.dy,nx:R.nx,ny:R.ny},
+    result:{validNodes:R.ok,totalNodes:R.nx*R.ny,possiblySaturatedNodes:R.nSat,min:R.vmin,max:R.vmax,saturationRule:'node colour matches the first or last 0.6 % of the colour bar',
+      readingUncertaintyOrderOfMagnitude:{png:R.unc.png,strongJpeg:R.unc.jpeg,unit:'value units (0.2 % and 1 % of the bar range), measured on synthetic maps'}}}}
+$('bAudit').onclick=()=>{if(need())dl(JSON.stringify(auditObj(),null,2),'map_audit.json','application/json')};
+$('bZmapGrid').onclick=()=>{if(!need())return;const R=S.R,sg=$('zsign').value==='neg'?-1:1,z=new Float64Array(R.nx*R.ny);
+  for(let r=0;r<R.ny;r++)for(let c=0;c<R.nx;c++)z[r*R.nx+c]=zOf((R.ny-1-r)*R.nx+c);   // ZMAP rows start at the top (ymax)
+  const a=auditObj(),au=['source map: '+a.mapFile,'legend: '+a.legendFile+' ('+a.legend.scale+', '+a.legend.valueRange.join(' to ')+')','colour tolerance '+R.params.tolerance+', window +-'+R.params.windowHalfPx+' px, min matching '+R.params.minMatchingPct+' %',
+    'calibration: '+(a.calibration.rmsPx!=null?a.calibration.controlPoints.length+' control points, rms '+a.calibration.rmsPx+' px':'none (image pixels)'),
+    R.nSat+' nodes possibly saturated (colour at an end of the bar); the ZMAP+ format has no flag: see the XYZ export',sg<0?'values multiplied by -1 (depth sign option)':'values as read from the colour bar'];
+  dl(MDC.writeZmap({nx:R.nx,ny:R.ny,dx:R.dx,dy:R.dy,x0:R.x0,y1:R.y0+(R.ny-1)*R.dy,z},{label:(R.mapFile||'MAP').replace(/\.[^.]*$/,'').toUpperCase().replace(/[^A-Z0-9_]/g,'_')||'MAP',sign:sg,audit:au}),'map_grid.zmap','text/plain')};
+$('showR').onchange=$('showN').onchange=$('showS').onchange=draw;$('showU').onchange=computeU;
+window.DG={S,buildCal,recal,renderCal,load:i=>{setImage(S.map,i);afterLoad(S.map)},get LUT(){return LUT},get CAL(){return CAL},imgToScreen:(x,y)=>{const D=CUR(),r=cv.getBoundingClientRect();return[r.left+x*D.s+D.tx,r.top+y*D.s+D.ty]}};
+recal();size();draw();
+</script><script id="start-cfg">
+(function(){const fEx=document.getElementById('bExample')&&document.getElementById('bExample').onclick;
+RGM.start({title:"Which values does this colour map hold?",lead:"Open an image of a colour-filled map (depth, thickness, porosity…) with its colour bar. The page reads the colours through the legend and returns a regular XY grid of values.",
+  drop:"Drop a map image here",note:"PNG, JPEG or a pasted image — nothing is uploaded",choose:()=>document.getElementById('bOpen').click(),host:'#stage',
+  examples:[{label:"Faulted anticline (illustrative data)",desc:"Fictitious time structure map: closure, faults, salt dome, survey noise",run:fEx}],
+  has:()=>document.getElementById('drop').style.display==='none',
+  blocks:[["Legend", "Colour bar read between its minimum and maximum, linear or log."], ["Coordinates", "Control points tie the image to map coordinates."], ["Grid", "Sampled on a regular grid inside the region you draw, exported as XYZ, Surfer, ZMAP+ or Esri ASCII."]]});
+})();
+</script>
+<script id="tt-fix">
+// Hints ("?"): placed below (or above, when the window is too short below) their "?", inside the window, never cut by the scrolling sidebar.
+(function(){
+  function place(t){
+    var r=t.getBoundingClientRect(),vw=document.documentElement.clientWidth,vh=window.innerHeight,cs=getComputedStyle(t,'::after');
+    var px=(parseFloat(cs.paddingLeft)||0)+(parseFloat(cs.paddingRight)||0),py=(parseFloat(cs.paddingTop)||0)+(parseFloat(cs.paddingBottom)||0);
+    var w=Math.min(300,vw-16),x=r.right+6-w;if(x<8)x=Math.max(8,r.left-6);if(x+w>vw-8)x=Math.max(8,vw-8-w);
+    var s=t.style;s.setProperty('--ttx',x+'px');s.setProperty('--ttw',(w-px)+'px');s.setProperty('--tty',(r.bottom+6)+'px');t.classList.add('ttfix');
+    var h=parseFloat(getComputedStyle(t,'::after').height)+py;if(!(h>0))h=vh*0.4;
+    if(r.bottom+6+h>vh-8){var y=r.top-6-h;if(y<8)y=Math.max(8,vh-8-h);s.setProperty('--tty',y+'px')}
+  }
+  function on(e){var t=e.target&&e.target.closest?e.target.closest('.tt'):null;if(t)place(t)}
+  document.addEventListener('mouseover',on);document.addEventListener('focusin',on);
+  document.addEventListener('scroll',function(){var a=document.querySelectorAll('.tt.ttfix');for(var i=0;i<a.length;i++)if(a[i].matches(':hover,:focus'))place(a[i])},true);
+})();
+</script>
+<script id="rgm-js">
+/* rgm: shared "Method & sources" panel for the tool pages. Data object D = {what, method:[html], sources:[[item,source,status]], validation:[html], limits:[html]} */
+(function(D){
+  const css=`
+.rgm-btn{font:inherit;font-size:.8rem;border:1px solid rgba(245,243,237,.55);background:transparent;color:#f5f3ed;border-radius:4px;padding:.2rem .6rem;cursor:pointer;margin-left:8px}
+.rgm-btn:hover,.rgm-btn.on{background:#f5f3ed;color:#4a5a4e;border-color:#f5f3ed}
+#rgm{position:fixed;left:0;right:0;bottom:0;top:56px;overflow:auto;background:var(--bg,#eeece6);color:var(--fg,#232220);z-index:40;display:none;font:14px/1.5 Inter,system-ui,sans-serif}
+#rgm.on{display:block}
+#rgm .rgdoc{max-width:1000px;margin:0 auto;padding:18px 18px 70px}
+#rgm h2{font:600 1.15rem "Space Grotesk",Inter,sans-serif;margin:26px 0 8px}
+#rgm h2:first-child{margin-top:4px}
+#rgm p{max-width:82ch;margin:6px 0}
+#rgm ul{max-width:82ch;margin:6px 0 6px 20px;padding:0}
+#rgm li{margin:4px 0}
+#rgm table{width:100%;border-collapse:collapse;background:var(--card,#f5f3ed);border:1px solid var(--line,#c9c4b6);font-size:.84rem;margin:8px 0 14px}
+#rgm th,#rgm td{text-align:left;vertical-align:top;padding:6px 9px;white-space:normal;border-bottom:1px solid var(--line,#c9c4b6)}
+#rgm th{background:var(--alt,#e2ded3);position:static}
+#rgm td.rgst{white-space:normal;width:12em;min-width:9em}
+#rgm .rgchip{display:inline-block;padding:0 7px;border-radius:9px;font-size:.72rem;font-weight:600;background:#e3dfd2;color:#5c5a52}
+#rgm .rgchip.ok{background:rgba(74,90,78,.2);color:#3a4a3e}
+#rgm .rgchip.warn{background:rgba(168,98,58,.2);color:#8a4e2c}
+#rgm .rgleg{color:var(--mut,#5c5a52);font-size:.78rem;max-width:90ch}
+@media(max-width:700px){#rgm table{display:block;overflow-x:auto}}`;
+  const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
+  const chip=s=>{const l=String(s).toLowerCase(),c=l.startsWith('published')?'ok':(/^(supplied|memory)|not retrieved|to add|to complete|to verify/.test(l)?'warn':'');return `<span class="rgchip ${c}">${s}</span>`};
+  let h='<div class="rgdoc">';
+  h+=`<h2>What it does</h2><p>${D.what}</p>`;
+  if(D.method&&D.method.length)h+='<h2>Method</h2><ul>'+D.method.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  if(D.sources&&D.sources.length){h+='<h2>Sources and status</h2><table><thead><tr><th>Item</th><th>Source</th><th>Status</th></tr></thead><tbody>'+D.sources.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td class="rgst">${chip(r[2])}</td></tr>`).join('')+'</tbody></table>';
+    h+='<p class="rgleg">Status tags: <b>published (read)</b> the content for the number or method concerned was read in the publication or standard; <b>published (metadata verified)</b> the reference exists and its citation (authors, year, title, journal, volume, pages) was checked in Crossref or another scholarly metadata service, but its content was not re-read; <b>to verify</b> a citation that could not be verified, with what is missing; <b>published (second hand)</b> as reported by a secondary page; <b>figure</b> values read off a published figure, not from a table; <b>supplied</b> numbers supplied by the site author, not checked against the paper; <b>derived</b> own derivation from a mass balance or first principles; <b>memory</b> written from memory, not checked; <b>existence confirmed</b> the reference exists (title, year), its content was not read; <b>classical</b> standard method, reference still to add; <b>on the page</b> the rule or default is shown and editable in the tool itself. A reference is listed only when its existence was confirmed; when only the record is known, the details are left out rather than guessed.</p>'}
+  if(D.validation&&D.validation.length)h+='<h2>Validation</h2><ul>'+D.validation.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  if(D.limits&&D.limits.length)h+='<h2>Limits and not implemented</h2><ul>'+D.limits.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  h+=`<p class="rgleg">Last updated ${D.date||'12 October 2026'}.</p></div>`;
+  const box=document.createElement('div');box.id='rgm';box.innerHTML=h;document.body.appendChild(box);
+  const top=document.querySelector('.top'),btn=document.createElement('button');btn.type='button';btn.className='rgm-btn';btn.textContent='Method & sources';
+  const bar=top&&top.querySelector('.bar'),back=top&&Array.from(top.children).find(e=>e.tagName==='A');
+  if(bar)bar.appendChild(btn);else if(top)top.insertBefore(btn,back||null);else{btn.style.cssText='position:fixed;right:10px;top:10px;z-index:50;background:#4a5a4e';document.body.appendChild(btn)}
+  function set(on){box.classList.toggle('on',on);btn.classList.toggle('on',on);btn.textContent=on?'← Back to the tool':'Method & sources';
+    if(on){const r=top?top.getBoundingClientRect():{bottom:0};box.style.top=Math.max(0,Math.round(r.bottom))+'px';box.scrollTop=0}}
+  btn.onclick=()=>set(!box.classList.contains('on'));
+  // ---- Tools menu: switch between the tool pages without going back to the site
+  (function(){
+    const CAT=[['Workflow canvas',[['Workflow canvas','workflow']]],['0 · Prepare the data',[['LAS checker','las-checker'],['LAS merge','las-merge'],['Log predictor','logpred'],['ZMAP checker','zmap-checker'],['Plot digitizer','digitizer'],['Continuous map digitizer','mapdigitizer'],['Discrete map digitizer','discretemap'],['Well-log digitizer','logdigitizer']]],['1 · Stratigraphic and depositional framework',[['Log correlation (DTW)','logcorr'],['Lithology from well logs','lithology'],['Multimineral solver','multimineral'],['TR cycles','tr-cycles'],['GDE map generator','gdemap3']]],['2 · Map the play',[['Map interpolation','gridding'],['Facies mapping','facies'],['Variogram','variogram'],['Grid attributes','gridattr']]],['3 · Source rock and charge',[['Rock-Eval QC','rockeval'],['Source rock potential','source'],['TOC from well logs','toclog'],['Biomarkers','biomarkers'],['Chromatogram','chromatogram'],['Ternary diagram','ternary'],['PVT fluid behaviour','pvt']]],['4 · Burial, heat and timing',[['BHT correction','bht'],['Compaction fit','compaction'],['Burial history (1D)','burial'],['Source rock kinetics','kinetics'],['Thermal maturity','maturity'],['Petroleum system events','psec']]],['5 · Prospect: volumes and risk',[['Distribution fitting','distfit'],['Contact and well POS','wellpos'],['Gas volumetrics','gasvol'],['CO2 storage capacity','co2'],['Prospect risking','risking'],['POS map','posmap'],['Traps and drainage areas','drainage']]],['6 · Portfolio and decision',[['Portfolio consolidation','portfolio'],['Decision tree & VOI','voi'],['Fiscal regimes','fiscal'],['MCDA AHP','mcda-ahp'],['MCDA PROMETHEE','mcda-promethee'],['Field development screening','fdp'],['Decline curve analysis','dca']]],['7 · Utilities',[['Colour-blind check','cvd'],['Convex & concave hulls','hull'],['Clustering','clustering']]]];
+    const top=document.querySelector('.top');if(!top)return;
+    const cur=(location.pathname.replace(/\/index\.html$/,'/').split('/').filter(Boolean).pop()||'');
+    const st=document.createElement('style');st.textContent=`
+.rgnav{position:relative;display:inline-block}
+.rgnav>button{font:inherit;font-size:.8rem;border:1px solid rgba(245,243,237,.55);background:transparent;color:#f5f3ed;border-radius:4px;padding:.2rem .6rem;cursor:pointer}
+.rgnav>button:hover,.rgnav>button[aria-expanded=true]{background:#f5f3ed;color:#4a5a4e;border-color:#f5f3ed}
+.rgnav .rgmenu{display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:80;background:#f5f3ed;color:#232220;border:1px solid #c9c4b6;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.22);padding:12px 14px;width:max-content;max-width:min(92vw,760px);font:13px/1.4 Inter,system-ui,sans-serif;columns:2 230px;column-gap:22px}
+.rgnav.on .rgmenu{display:block}
+.rgnav .rgmenu h3{font:600 .72rem Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:#5c5a52;margin:0 0 4px;break-after:avoid}
+.rgnav .rgmenu div{break-inside:avoid;margin-bottom:12px}
+.rgnav .rgmenu a{display:block;color:#232220;text-decoration:none;border:0;opacity:1;font-size:.84rem;padding:3px 6px;border-radius:4px}
+.rgnav .rgmenu a:hover{background:#e2ded3}
+.rgnav .rgmenu a.cur{background:rgba(74,90,78,.18);font-weight:600}
+.rgnav .rgmenu a.home{margin-bottom:10px;border-bottom:1px solid #c9c4b6;border-radius:0;column-span:all}
+@media(max-width:700px){.rgnav{position:static}.rgnav .rgmenu{position:fixed;left:8px;right:8px;top:56px;width:auto;max-width:none;columns:1;max-height:calc(100vh - 70px);overflow:auto}}`;
+    document.head.appendChild(st);
+    const w=document.createElement('span');w.className='rgnav';
+    const b=document.createElement('button');b.type='button';b.textContent='Tools ▾';b.setAttribute('aria-haspopup','true');b.setAttribute('aria-expanded','false');
+    const m=document.createElement('nav');m.className='rgmenu';m.setAttribute('aria-label','Tools');
+    m.innerHTML='<a class="home" href="../">← Back to the site</a>'+CAT.map(([c,l])=>'<div><h3>'+c+'</h3>'+l.map(([n,s])=>'<a href="../'+s+'/"'+(s===cur?' class="cur" aria-current="page"':'')+'>'+n+'</a>').join('')+'</div>').join('');
+    w.appendChild(b);w.appendChild(m);
+    const h1=top.querySelector('h1');if(h1&&h1.nextSibling)top.insertBefore(w,h1.nextSibling);else top.appendChild(w);
+    const set=on=>{w.classList.toggle('on',on);b.setAttribute('aria-expanded',on?'true':'false')};
+    b.onclick=e=>{e.stopPropagation();set(!w.classList.contains('on'))};
+    document.addEventListener('click',e=>{if(!w.contains(e.target))set(false)});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&w.classList.contains('on')){set(false);b.focus()}});
+  })();
+
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&box.classList.contains('on'))set(false)});
+  window.addEventListener('resize',()=>{if(box.classList.contains('on'))set(true)});
+})
+({"what":"Runs entirely in your browser: nothing you load leaves your machine. Read a continuous property such as depth, thickness or porosity from a colour-filled map image with a colour bar legend, on a regular grid in map coordinates. For facies or other class maps, use the <a href=\"../discretemap/\">Discrete map digitizer</a>.","date":"26 November 2026","method":["Legend: click the minimum and maximum ends of the colour bar and type their values; the colours in between are read from the bar pixels along the line joining the two ends, with linear or log interpolation. Intermediate ticks only if the bar is not linear.","Each grid node is matched to the legend by CIE Lab colour distance, then the median over a small pixel window is kept. Colours that do not match the legend (text, white background, contour lines) give empty nodes. Settings: rejection tolerance (maximum CIE Lab distance to the nearest legend colour; about 2 is barely visible, 10 clearly different), window half-size in pixels, and minimum share of matching pixels in the window. The value of a node is always that of the nearest legend colour: the tolerance only decides which pixels are rejected, so it has no measurable effect on the values of pixels that are accepted.","Possibly saturated nodes: a map often clips values beyond the colour bar, and the clipped colour is the colour of the bar end. A node whose colour matches the first or last 0.6 % of the bar (3 of the 512 samples) is flagged \"possibly saturated\", counted, ringed in orange on the map, marked in the table and exported as flag = saturated in the XYZ files (the true value may lie beyond the bar, e.g. a true 2733 m on a bar ending at 2600 is read 2600). A genuine value at the end of the bar is flagged too: the flag asks for a check, it does not prove clipping.","Reading uncertainty shown with every extraction: about 0.2 % of the bar range for a PNG and up to about 1 % for a strongly compressed JPEG (order of magnitude measured on synthetic maps; the half step of the 512-sample bar is 0.1 % of the range). Exports: XYZ CSV (with the flag column), matrix CSV, Surfer ASCII, ZMAP+ (20-character fields, null 1.0E+30, optional multiplication of the values by -1 for the depth sign, calibration, legend and parameters written as comment lines in the header; same writer as the Grid attributes page) and an audit JSON (source files, calibration points, legend ticks, tolerance, window, counts, reading uncertainty).","Georeferencing: 2 control points are enough if the map is not rotated; 3 or more fit a full affine transform by least squares and handle rotation. Without control points the grid is defined in image pixels (y downward).","Grid: regular, nodes xmin, xmin + dx, … up to xmax (same for y)."],"sources":[["CIE 1976 L*a*b* (D65 white, sRGB primaries) and the colour distance used to match a pixel to the legend","CIE (2018), CIE 015:2018 Colorimetry, 4th edition, International Commission on Illumination, Vienna, doi:10.25039/TR.015.2018 (definition of CIELAB and of the CIE 1976 difference; document not re-read for this check)","published (metadata verified)"],["Colour bar to value: the bar pixels along the line joining the two clicked ends are sampled (512 samples), values interpolated linearly or logarithmically; each pixel takes the value of the nearest legend colour","Choice of the page's author; no publication","on the page (no publication)"],["Median of the matching pixels in a small window around each node","Huang, T., Yang, G. & Tang, G. (1979), A fast two-dimensional median filtering algorithm, IEEE Transactions on Acoustics, Speech, and Signal Processing 27(1), 13-18, doi:10.1109/TASSP.1979.1163188 (median filtering of images)","published (metadata verified)"],["Georeferencing: affine transform fitted to 3 or more control points by least squares (2 points when the map is not rotated)","Standard linear least squares; background in Hartley, R. & Zisserman, A. (2004), Multiple View Geometry in Computer Vision, 2nd ed., Cambridge University Press, doi:10.1017/CBO9780511811685 (chapter and section not checked)","published (metadata verified)"],["Reliability of colour-to-value inversion: depends on the colour bar being made of distinct colours of steadily changing lightness","Crameri, F., Shephard, G. E. & Heron, P. J. (2020), The misuse of colour in science communication, Nature Communications 11, 5444, doi:10.1038/s41467-020-19160-7. Read (open access, PMC7595127): rainbow-type maps have non-uniform lightness and weak contrast in parts of the range, which hides or exaggerates variations","published (read)"]],"validation":["Self-check script scripts/mapdigitizer_continuous_test.mjs: a synthetic viridis-like colour bar (1000 to 2600 m, 512 samples) read back within one bar step inside its range; a value beyond the bar (true 2733 m, bar to 2600 m) is read 2600 and flagged possibly saturated, as is a value below the low end, while values inside the range are not; flag counting; uncertainty figures; ZMAP+ round trip read back by the independent reader of the ZMAP checker page with no finding.","The reading uncertainty (0.2 % to 1 % of the range) is the order of magnitude measured by an expert review on synthetic maps, not a guarantee for a real map. Before this version a value beyond the bar was exported as the bar limit without any mark (error 133 m in the review case); it is now flagged."],"limits":["The map must be a flat colour-filled map without perspective.","Saturation cannot be corrected, only flagged: the real value beyond the bar is unknown. The ZMAP+ and Surfer formats carry no flag; use the XYZ export or the audit JSON (count) for that.","Contour lines, labels and JPEG artefacts can move a node to a neighbouring colour; the window median reduces this but a value read next to a sharp colour boundary is less reliable.","Colour-to-value reading is only as good as the colour bar: bars with non-uniform lightness (rainbow type) have ranges of weak contrast where neighbouring values cannot be told apart (Crameri et al. 2020)."]});
+</script>
+<p id="build-stamp" style="margin:0;padding:14px 12px 18px;text-align:center;font:11px/1.4 system-ui,sans-serif;color:#8a867b;letter-spacing:.02em">Last updated <time datetime="2026-12-17T18:47:41Z">2026-12-17 18:47 UTC</time><span id="build-size"></span> · <a href="../privacy/" style="color:inherit">Privacy</a></p><style>@media print{#build-stamp{display:none}}</style><script>(function(){var t=document.querySelector('#build-stamp time');if(!t)return;var d=new Date(t.getAttribute('datetime'));if(isNaN(d))return;try{t.textContent=d.toLocaleString(undefined,{year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}catch(e){}})();(function(){var s=document.getElementById('build-size');if(!s||!window.fetch)return;fetch('../' + 'site-size.json').then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.bytes>0)s.textContent=' \u00b7 '+(j.bytes/1e6).toFixed(1)+' MB'}).catch(function(){})})()</script></body></html>

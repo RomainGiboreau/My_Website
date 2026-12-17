@@ -1,0 +1,1071 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Decline curve analysis</title>
+<link rel="canonical" href="https://RomainGiboreau.github.io/My_Website/dca/">
+<meta name="description" content="Decline curve analysis: Arps, modified hyperbolic, Duong, SEPD and PLE fits with EUR, and multi-well type curves. Runs in your browser.">
+<link rel="stylesheet" href="../stylesheets/fonts.css">
+<style>
+:root{--bg:#eeece6;--card:#f5f3ed;--alt:#e2ded3;--fg:#232220;--mut:#5c5a52;--line:#c9c4b6;--acc:#4a5a4e;--acc2:#a8623a}
+html{color-scheme:light only}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,sans-serif}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;margin:0}
+.top{background:var(--acc);color:#f5f3ed;display:flex;gap:6px 24px;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:12px 18px}
+.top h1{font-size:1.15rem;font-weight:700}
+.top a{color:#f5f3ed;opacity:.88;font-size:.85rem;text-decoration:none;border-bottom:1px solid rgba(245,243,237,.45)}
+.layout{display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px;padding:14px 16px 32px}
+.side{display:flex;flex-direction:column;gap:12px;min-width:0;position:sticky;top:8px;align-self:start;max-height:calc(100vh - 16px);overflow-y:auto;padding-right:2px}
+main{min-width:0}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.panel h2{font-size:.95rem;font-weight:600;display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none;margin-bottom:0}
+.panel h2 .n{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--acc);color:#f5f3ed;font-size:.72rem}
+.panel h2 .tt{margin-left:auto}
+.panel h2 .chev{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--mut);transition:transform .15s}
+.panel.collapsed h2 .chev{transform:rotate(-90deg)}
+.panel .body{margin-top:6px}.panel.collapsed .body{display:none}
+.hint{color:var(--mut);font-size:.78rem;margin:2px 0 8px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
+button,select,input[type=text],input[type=number],textarea{font:inherit;font-size:.85rem;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:4px;padding:.3rem .55rem}
+textarea{width:100%;font:12px/1.35 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;resize:vertical}
+button{cursor:pointer;background:var(--card)}
+button:hover{border-color:var(--acc)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#f5f3ed}
+.msg{font-size:.8rem;color:var(--mut);min-height:1.2em}
+.msg.err{color:var(--acc2)}
+.tt{position:relative;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--mut);font:600 .68rem Inter,sans-serif;cursor:help;flex:none}
+.tt:hover,.tt:focus{border-color:var(--acc);color:var(--acc);outline:none}
+.tt::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);right:-6px;width:280px;padding:8px 10px;background:var(--fg);color:#f5f3ed;border-radius:6px;font:400 .76rem/1.4 Inter,sans-serif;text-align:left;white-space:normal;box-shadow:0 4px 14px rgba(0,0,0,.22);z-index:20;opacity:0;visibility:hidden;transition:opacity .12s;pointer-events:none}
+.tt:hover::after,.tt:focus::after{opacity:1;visibility:visible}
+@media (min-width:901px){.tt.tt-r::after{right:auto;left:-6px}}
+/* short notes with a tooltip: in the side panel the tip spans the note, below it (the scrolling side panel clips anything wider); .r opens to the right, .up above (bottom of a card) */
+.tt.r::after{right:auto;left:-6px}.side .hint,.side .msg{position:relative}.side .hint .tt,.side .msg .tt{position:static}.side .hint .tt::after,.side .msg .tt::after{left:0;right:0;width:auto;top:calc(100% + 4px)}.hint .tt,.note .tt,.cap .tt,.msg .tt{display:inline-grid;vertical-align:middle;margin-left:4px}.tt.up::after{top:auto;bottom:calc(100% + 6px)}
+.lgd{display:flex;gap:3px 14px;flex-wrap:wrap;font-size:.76rem;color:var(--mut);padding:2px 8px 4px}.lgd i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.top .tt{background:transparent;border-color:rgba(245,243,237,.55);color:#f5f3ed}
+.top .tt:hover,.top .tt:focus{border-color:#fff;color:#fff}
+.top .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.top .bar select,.top .bar button{padding:.2rem .5rem;font-size:.8rem}
+.top .bar button.pri{background:#f5f3ed;color:var(--acc);border-color:#f5f3ed}
+.top .bar .msg{color:#f5f3ed;opacity:.9;min-height:0;font-size:.78rem}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}.side{position:static;max-height:none}}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 12px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-width:0}
+.tile small{display:block;color:var(--mut);font-size:.74rem}
+.tile b{font:700 1.3rem "Space Grotesk",Inter,sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.tile.key{border-left:6px solid var(--acc)}.tile.key2{border-left:6px solid var(--acc2)}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px 8px 8px;position:relative;min-width:0;overflow:hidden}
+.card h3{font:600 .86rem "Space Grotesk",Inter,sans-serif;margin:2px 4px 4px;display:flex;align-items:center;gap:6px}
+.card h3 .sp{margin-left:auto}
+.card h3 button{padding:.05rem .4rem;font-size:.72rem}
+.card canvas{width:100%;height:340px;display:block}
+.card.wide canvas{height:420px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media (max-width:1100px){.two{grid-template-columns:minmax(0,1fr)}}
+.rowf{display:flex;gap:6px;align-items:center;margin:4px 0;font-size:.82rem}.rowf span{width:150px;flex:none}.rowf input,.rowf select{flex:1;min-width:0}
+.chk{display:flex;gap:6px;align-items:center;font-size:.82rem;margin:3px 0}
+.chk i{display:inline-block;width:14px;height:3px;border-radius:2px}
+.tw{overflow:auto;border:1px solid var(--line);border-radius:6px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:.8rem;font-variant-numeric:tabular-nums}
+th,td{padding:4px 8px;text-align:right;border-bottom:1px solid var(--line);vertical-align:top}
+th{position:sticky;top:0;background:#d6d1c2;font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;white-space:nowrap}
+td.l,th.l{text-align:left}
+td.par{text-align:left;font-size:.76rem;min-width:200px}
+tr.best td{background:rgba(74,90,78,.14)}
+tr.best td:first-child{box-shadow:inset 4px 0 0 var(--acc)}
+.warn{color:var(--acc2)}
+.note{color:var(--mut);font-size:.78rem;line-height:1.45;margin:8px 4px 2px}
+#vBanner{display:none;background:#fbe9e7;border:1px solid #b3261e;color:#8c1d18;border-radius:8px;padding:8px 12px;margin-bottom:10px;font-weight:600}
+[hidden]{display:none!important}
+.tabs{display:flex;gap:6px;margin:0 0 12px}.tabs button{font-weight:600}.tabs button.on{background:var(--acc);border-color:var(--acc);color:#f5f3ed}
+.card.short canvas{height:170px}
+.synth{display:inline-block;background:#f3e3d6;color:#8a4e2c;border-radius:9px;padding:0 8px;font-size:.72rem;font-weight:600}
+/* Hints: the sticky sidebar scrolls (overflow-y:auto also clips x) and some "?" sit near the window edges, so the tt-fix script places every hint in fixed position inside the window */
+.tt.ttfix::after{position:fixed!important;left:var(--ttx)!important;right:auto!important;top:var(--tty)!important;bottom:auto!important;width:var(--ttw)!important;margin:0!important;z-index:60}
+</style><script data-goatcounter="https://romaingiboreau.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+<style id="rgm-start-css">
+/* Shared start screen and example menu (scripts/shared/start.css, synced into every tool page by scripts/sync_start.mjs). Do not edit inside a page. */
+.rgm-wrap{position:absolute;inset:0;z-index:20;background:var(--bg);overflow:auto;padding:0 0 12px}
+.rgm-empty{position:relative}
+.intro{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:28px 30px;max-width:900px}
+.intro h2{font:700 1.7rem/1.2 "Space Grotesk",Inter,sans-serif;margin:0 0 8px}
+.intro p{color:var(--mut);max-width:62ch;margin:0 0 18px}
+.intro .dz{border:2px dashed var(--line);border-radius:10px;padding:26px 18px;text-align:center;margin-bottom:22px}
+.intro .dz b{font:600 .95rem "Space Grotesk",Inter,sans-serif;color:var(--fg)}
+.intro .dz .dzn{color:var(--mut);font-size:.84rem}
+.intro .dz .row{justify-content:center;margin-top:10px}
+.intro .dz button{padding:.45rem 1rem;font-size:.9rem}
+.intro dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px 26px;margin:0}
+.intro dt{font:600 .9rem "Space Grotesk",Inter,sans-serif;margin-bottom:2px}
+.intro dd{margin:0;color:var(--mut);font-size:.82rem}
+body.dragging .intro .dz{border-color:var(--acc);background:rgba(74,90,78,.08)}
+.exsplit{display:inline-flex;vertical-align:middle}
+.exsplit>button:first-child{border-top-right-radius:0;border-bottom-right-radius:0}
+.exsplit>.excar{border-top-left-radius:0;border-bottom-left-radius:0;border-left-width:0;padding-left:.45rem;padding-right:.45rem;font-size:.7rem;line-height:1}
+.exmenu{position:fixed;z-index:1000;min-width:240px;max-width:340px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 22px rgba(0,0,0,.18);padding:4px;display:flex;flex-direction:column;text-align:left}
+.exmenu[hidden]{display:none}
+.exmenu button.exitem{display:block;width:100%;text-align:left;background:transparent;border:0;border-radius:6px;padding:6px 9px;font:inherit;color:var(--fg);cursor:pointer}
+.exmenu button.exitem:hover,.exmenu button.exitem:focus{background:var(--alt);outline:0}
+.exmenu .exitem b{display:block;font-weight:600;font-size:.84rem}
+.exmenu .exitem small{display:block;color:var(--mut);font-size:.74rem;line-height:1.3;margin-top:1px}
+.exmenu .extag{display:inline-block;margin-left:6px;padding:0 .4rem;border:1px solid var(--line);border-radius:999px;font-size:.66rem;font-weight:500;color:var(--mut);vertical-align:1px}
+.exmenu .exsep{font-size:.68rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);padding:6px 9px 2px}
+</style><script id="rgm-start">
+// Shared start screen and example menu (scripts/shared/start.js, synced into every tool page by scripts/sync_start.mjs). Do not edit inside a page.
+// RGM.examples(button, list): one example -> the button runs it; several -> the same button runs list[0] (the default) and a caret opens the menu of all.
+//   list item: {label, desc, tag, run}.   RGM.startCard(cfg): the card as a DOM node.   RGM.start(cfg): card laid over the page's main area while cfg.has() is false.
+//   cfg: {title, lead, drop, note, choose (function, or id of an <input type=file>, or null), chooseLabel, examples, exLabel, blocks:[[title,text]], has, host, sideExample (button id)}
+(function(){
+  var W=window.RGM=window.RGM||{};
+  function el(t,c,h){var e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e}
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  var menu=null,menuFor=null;
+  function closeMenu(){if(menu){menu.hidden=true;menuFor=null}}
+  function openMenu(anchor,list){
+    if(!menu){menu=el('div','exmenu');menu.hidden=true;menu.setAttribute('role','menu');document.body.appendChild(menu)}
+    if(menuFor===anchor&&!menu.hidden){closeMenu();return}
+    menu.innerHTML='';var group=null;
+    list.forEach(function(it){
+      if(it.group&&it.group!==group){group=it.group;menu.appendChild(el('div','exsep',esc(group)))}
+      var b=el('button','exitem','<b>'+esc(it.label)+(it.tag?'<span class="extag">'+esc(it.tag)+'</span>':'')+'</b>'+(it.desc?'<small>'+esc(it.desc)+'</small>':''));
+      b.type='button';b.setAttribute('role','menuitem');b.onclick=function(){closeMenu();it.run()};menu.appendChild(b)});
+    menu.hidden=false;menuFor=anchor;
+    var r=anchor.getBoundingClientRect(),vw=document.documentElement.clientWidth,vh=window.innerHeight;
+    var w=menu.offsetWidth,h=menu.offsetHeight,x=Math.min(Math.max(8,r.left),vw-w-8),y=r.bottom+4;
+    if(y+h>vh-8)y=Math.max(8,r.top-4-h);
+    menu.style.left=x+'px';menu.style.top=y+'px';
+    var f=menu.querySelector('button');if(f)f.focus()}
+  document.addEventListener('click',function(e){if(menu&&!menu.hidden&&!menu.contains(e.target)&&!(e.target.closest&&e.target.closest('.exsplit')))closeMenu()});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')closeMenu()});
+  addEventListener('resize',closeMenu);
+  W.examples=function(btn,list){
+    if(typeof btn==='string')btn=document.getElementById(btn);
+    if(!btn||!list||!list.length)return btn;
+    btn.type='button';
+    btn.onclick=function(){closeMenu();list[0].run()};
+    if(list.length<2)return btn;
+    var wrap=el('span','exsplit');btn.parentNode.insertBefore(wrap,btn);wrap.appendChild(btn);
+    var car=el('button','excar','▾');car.type='button';car.title='Choose an example';car.setAttribute('aria-label','Choose an example');car.setAttribute('aria-haspopup','true');
+    car.onclick=function(e){e.stopPropagation();openMenu(wrap,list)};wrap.appendChild(car);
+    btn.title=(btn.title?btn.title+' — ':'')+'default example: '+list[0].label;
+    return wrap};
+  // Replaces a <select> of named examples (first option = placeholder) by the same button + menu; picking runs the page's own change handler.
+  W.examplesFromSelect=function(sel){
+    if(typeof sel==='string')sel=document.getElementById(sel);
+    if(!sel)return;
+    var list=[].slice.call(sel.options).filter(function(o){return o.value!==''}).map(function(o){return{label:o.textContent,run:function(){sel.value=o.value;sel.dispatchEvent(new Event('change'))}}});
+    var b=el('button','','Example');b.id=sel.id+'Btn';b.title='Load an example';sel.parentNode.insertBefore(b,sel);sel.hidden=true;sel.style.display='none';
+    return W.examples(b,list)};
+  function chooseFn(c){if(typeof c==='function')return c;if(typeof c==='string')return function(){var i=document.getElementById(c);if(i)i.click()};return null}
+  W.startCard=function(cfg){
+    var s=el('section','intro rgm-start');
+    s.appendChild(el('h2','',esc(cfg.title)));
+    if(cfg.lead)s.appendChild(el('p','',esc(cfg.lead)));
+    var dz=el('div','dz');
+    dz.appendChild(el('b','',esc(cfg.drop||'Drop files here')));
+    if(cfg.note)dz.appendChild(el('div','dzn',esc(cfg.note)));
+    var row=el('div','row'),ch=chooseFn(cfg.choose);
+    if(ch){var b=el('button','pri',esc(cfg.chooseLabel||'Choose files…'));b.type='button';b.onclick=ch;row.appendChild(b)}
+    if(cfg.examples&&cfg.examples.length){var e=el('button','',esc(cfg.exLabel||'Try the example'));row.appendChild(e);W.examples(e,cfg.examples)}
+    if(row.childNodes.length)dz.appendChild(row);
+    s.appendChild(dz);
+    if(cfg.blocks&&cfg.blocks.length){var dl=el('dl');cfg.blocks.forEach(function(b){dl.appendChild(el('div','','<dt>'+esc(b[0])+'</dt><dd>'+esc(b[1])+'</dd>'))});s.appendChild(dl)}
+    return s};
+  W.start=function(cfg){
+    var host=typeof cfg.host==='string'?document.querySelector(cfg.host):(cfg.host||document.querySelector('main'));
+    if(!host)return;
+    if(cfg.sideExample!==false&&cfg.examples){var sb=document.getElementById(cfg.sideExample||'bExample');if(sb){sb.textContent='Example';sb.classList.remove('pri');W.examples(sb,cfg.examples)}}
+    var wrap=el('div','rgm-wrap');wrap.appendChild(W.startCard(cfg));host.appendChild(wrap);
+    var last=null;
+    function sync(){var e=!cfg.has();if(e===last)return;last=e;wrap.hidden=!e;host.classList.toggle('rgm-empty',e);host.style.minHeight=e?(wrap.firstChild.offsetHeight+12)+'px':''}
+    var q=0;function later(){if(!q)q=requestAnimationFrame(function(){q=0;sync()})}
+    new MutationObserver(later).observe(document.body,{childList:true,subtree:true,characterData:true});
+    document.addEventListener('change',later,true);document.addEventListener('click',function(){setTimeout(sync,0);later()},true);
+    if(window.ResizeObserver)new ResizeObserver(function(){if(!wrap.hidden)host.style.minHeight=(wrap.firstChild.offsetHeight+12)+'px'}).observe(wrap.firstChild);
+    sync();W.startSync=sync;return wrap};
+  addEventListener('dragover',function(){document.body.classList.add('dragging')});
+  addEventListener('dragleave',function(e){if(!e.relatedTarget)document.body.classList.remove('dragging')});
+  addEventListener('drop',function(){document.body.classList.remove('dragging')});
+})();
+</script><script id="rgm-exchange">
+// SPDX-License-Identifier: GPL-3.0-or-later
+/* Exchange format between the tool pages: window.RGMX. Source of truth for the <script id="rgm-exchange"> block copied into every page by scripts/sync_exchange.mjs.
+   File = JSON object {format:'rgm-exchange', version:1, source:{tool, created}, name, blocks:[{type, ...}]}. Every number that has a unit is {value, unit}.
+   Documented in docs/exchange.md. Tested by scripts/exchange_test.mjs. No DOM access except in mount(), save() and the hand-off to another page. */
+(function(){
+const VERSION=1,FORMAT='rgm-exchange';
+// ---- units: name -> {dim, f: factor to the canonical unit of the dimension (value in canonical = value x f), off: offset added after the factor (temperature only)}
+// Standard conditions of the gas units: 15 degC and 1.01325 bar for the metric ones, 60 degF and 14.696 psia for the field ones (as in Gas volumetrics): 1 Gsm3 = 35.383 Bcf.
+const SM3_PER_STB=0.158987294928,SCF_PER_SM3=35.383,
+U={MMstb:['liq',1],Msm3:['liq',1],Bcf:['gas',1],Gsm3:['gas',SCF_PER_SM3],MMboe:['eq',1],
+ bar:['p',1],MPa:['p',10],kPa:['p',.01],psia:['p',1/14.503773773],
+ degC:['T',1,0],degF:['T',5/9,-32*5/9],K:['T',1,-273.15],
+ 'rm3/sm3':['fvf',1],'rb/STB':['fvf',1],'sm3/sm3':['gor',1],'scf/STB':['gor',1/5.614583],'rb/scf':['fvf',5.614583],
+ '%':['pct',1],fraction:['pct',100],'Mt/km2':['mass',1],'%wt':['wt',1],'mg/gTOC':['hi',1],degAPI:['api',1],'1':['num',1],
+ MMUSD:['usd',1],'USD/bbl':['price',1],'USD/boe':['price',1],yr:['time',1],'kboe/d':['rate',1],
+ // oil in barrels (bbl = STB here) and gas in scf, for Decline curve analysis whose volume unit is free text; M = thousand, MM = million, as in the oil field
+ bbl:['liq',1e-6],Mbbl:['liq',1e-3],Mstb:['liq',1e-3],MMbbl:['liq',1],scf:['gas',1e-9],Mscf:['gas',1e-6],MMscf:['gas',1e-3],Tcf:['gas',1000],
+ // activation energy (canonical kcal/mol; 1 kcal = 4.184 kJ) and frequency factor of the kinetics
+ m:['len',1],ft:['len',0.3048],
+ // rock volume (GRV), canonical 10^6 m3
+ Mm3:['rv',1],m3:['rv',1e-6],ft3:['rv',0.3048**3*1e-6],'acre-ft':['rv',1233.4818375e-6],
+ 'kcal/mol':['E',1],'kJ/mol':['E',1/4.184],'1/s':['freq',1]};
+// the liquid canonical unit is MMstb: 1 Msm3 (10^6 sm3) = 6.28981 MMstb. FVF canonical unit rm3/sm3 (= rb/STB); 1 rb/scf = 5.614583 rm3/sm3
+U.Msm3[1]=1/SM3_PER_STB;
+const UNITS={};for(const k in U)UNITS[k]={dim:U[k][0],f:U[k][1],off:U[k][2]||0};
+const VOLDIMS=['liq','gas','eq'];
+const isQ=q=>q&&typeof q==='object'&&typeof q.value==='number'&&isFinite(q.value)&&typeof q.unit==='string';
+const Q=(value,unit)=>({value:+(+value).toPrecision(8),unit});
+// conversion inside one dimension (volume units of different fluids are not interchangeable here: use toMMboe)
+function convert(q,to){const a=UNITS[q.unit],b=UNITS[to];if(!a||!b)throw new Error('unknown unit '+(a?to:q.unit));if(a.dim!==b.dim)throw new Error('cannot convert '+q.unit+' to '+to);
+  return((q.value*a.f+a.off)-b.off)/b.f}
+// any volume to MMboe: liquids 1 MMstb = 1 MMboe, gas at scfPerBoe (default 6000, i.e. 6 Bcf = 1 MMboe, same convention as Gas volumetrics and Prospect risking)
+function toMMboe(q,scfPerBoe){const u=UNITS[q.unit];if(!u||VOLDIMS.indexOf(u.dim)<0)throw new Error('not a volume unit: '+q.unit);const s=scfPerBoe>0?scfPerBoe:6000;
+  return u.dim==='gas'?q.value*u.f/(s/1000):q.value*u.f}
+// ---- schema: 'str' | 'num' | 'Q:<dim>[,<dim>]' | 'enum:a|b' | {object spec} | ['arr',itemSpec]; a trailing '?' makes a field optional
+const SCHEMA={
+ 'inplace-volumes':{fluid:'enum:oil|gas|oil+gas|unknown?',reservoirs:['arr',{name:'str',inPlace:'Q:liq,gas,eq',recoveryFactor:'Q:pct?',recoverable:'Q:liq,gas,eq?',note:'str?'}]},
+ 'recoverable-distribution':{fluid:'enum:oil|gas|oil+gas|unknown?',p90:'Q:liq,gas,eq',p50:'Q:liq,gas,eq',p10:'Q:liq,gas,eq',mean:'Q:liq,gas,eq?',note:'str?'},
+ 'grv-distribution':{name:'str?',trap:'str?',p90:'Q:rv',p50:'Q:rv',p10:'Q:rv',mean:'Q:rv?',basis:'str?',note:'str?'},
+ 'fluid-pvt':{fluid:'enum:oil|gas',reservoirPressure:'Q:p?',reservoirTemperature:'Q:T?',Bo:'Q:fvf?',Rs:'Q:gor?',bubblePoint:'Q:p?',Bg:'Q:fvf?',oilGravity:'Q:api?',gasGravity:'Q:num?',correlation:'str?',
+  // from the equation of state (PVT, Composition and Mixing tabs): fluid class, saturation, surface GOR and the range of Bo or Bg over the heavy-fraction sensitivity (Low <= value <= High)
+  fluidType:'str?',saturationType:'enum:bubble point|dew point?',saturationPressure:'Q:p?',saturationPressureLow:'Q:p?',saturationPressureHigh:'Q:p?',GOR:'Q:gor?',GORLow:'Q:gor?',GORHigh:'Q:gor?',BoLow:'Q:fvf?',BoHigh:'Q:fvf?',BgLow:'Q:fvf?',BgHigh:'Q:fvf?',heavySensitivity:'Q:pct?'},
+ 'charge-summary':{units:['arr',{name:'str',TOC:'Q:wt?',HI0:'Q:hi?',transformationRatio:'Q:num?',generated:'Q:mass?',expelled:'Q:mass?'}],note:'str?'},
+ 'production-profile':{oilPrice:'Q:price?',rows:['arr',{year:'num',oil:'Q:liq?',boe:'Q:eq?',gas:'Q:gas?',capex:'Q:usd?',opex:'Q:usd?',abex:'Q:usd?'}]},
+ 'economics-summary':{npv:'Q:usd',irr:'Q:pct?',payback:'Q:time?',breakevenPrice:'Q:price?',discountRate:'Q:pct?',governmentTake:'Q:pct?',regime:'str?'},
+ 'risk-summary':{name:'str?',gcos:'Q:pct',ecos:'Q:pct?',pPlay:'Q:pct?',pPros:'Q:pct?',pEconomic:'Q:pct?',mefv:'Q:eq?',emv:'Q:usd?',meanSuccess:'Q:eq?',riskedMean:'Q:eq?'},
+ 'portfolio-summary':{prospects:['arr',{name:'str',play:'str?',included:'str?',gcos:'Q:pct?',ecos:'Q:pct?',emv:'Q:usd?',wellCost:'Q:usd?',p50:'Q:eq?'}],sumEmv:'Q:usd?',capital:'Q:usd?',expectedNpv:'Q:usd?',note:'str?'},
+ 'kinetic-model':{name:'str',A:'Q:freq?',reactions:['arr',{E:'Q:E',fraction:'num',A:'Q:freq?'}],lumps:'any?',composition:'any?',source:'str?'},
+ 'well-forecast':{model:'str',fluid:'enum:oil|gas',eur:'Q:liq,gas',remaining:'Q:liq,gas?',cumulative:'Q:liq,gas?',economicLimit:'str?',note:'str?'},
+ 'decision-summary':{kind:'enum:voi|tree',name:'str?',chanceOfSuccess:'Q:pct?',valueWithoutTest:'Q:usd?',valueWithTest:'Q:usd?',voi:'Q:usd?',evpi:'Q:usd?',testCost:'Q:usd?',worthBuying:'str?',actionWithoutTest:'str?',treeValue:'Q:usd?',valueKind:'str?',firstChoice:'str?'},
+ // curves along depth (workflow page): depth in m or ft, one array per curve, null where there is no value; the unit of a curve is free text (LAS style: GAPI, G/CC, V/V)
+ 'well-logs':{well:'str?',depthUnit:'enum:m|ft',depth:'any',curves:['arr',{mnem:'str',unit:'str',v:'any'}],note:'str?'},
+ // samples along depth (Rock-Eval table of the geochemistry workflow): same layout as well-logs, one row per sample
+ 'core-data':{well:'str?',depthUnit:'enum:m|ft',depth:'any',curves:['arr',{mnem:'str',unit:'str',v:'any'}],note:'str?'},
+ 'log-interpretation':{well:'str?',depthUnit:'enum:m|ft',depth:'any',curves:['arr',{mnem:'str',unit:'str',v:'any'}],method:'str?',note:'str?'},
+ 'native':{tool:'str',format:'str',version:'num',data:'obj'}};
+function chk(spec,v,path,E){
+  if(typeof spec==='string'){const opt=spec.slice(-1)==='?',s=opt?spec.slice(0,-1):spec;
+    if(v===undefined||v===null){if(!opt)E.push(path+': missing');return}
+    if(s==='any'){}
+    else if(s==='str'){if(typeof v!=='string')E.push(path+': must be a string')}
+    else if(s==='num'){if(typeof v!=='number'||!isFinite(v))E.push(path+': must be a number')}
+    else if(s==='obj'){if(typeof v!=='object'||Array.isArray(v))E.push(path+': must be an object')}
+    else if(s.slice(0,5)==='enum:'){const o=s.slice(5).split('|');if(o.indexOf(v)<0)E.push(path+': "'+v+'" is not one of '+o.join(', '))}
+    else if(s.slice(0,2)==='Q:'){const dims=s.slice(2).split(',');
+      if(!isQ(v))E.push(path+': must be {"value": number, "unit": text}');
+      else if(!UNITS[v.unit])E.push(path+'.unit: unknown unit "'+v.unit+'"');
+      else if(dims.indexOf(UNITS[v.unit].dim)<0)E.push(path+'.unit: "'+v.unit+'" is a '+UNITS[v.unit].dim+' unit, expected '+dims.join(' / ')+' ('+Object.keys(UNITS).filter(k=>dims.indexOf(UNITS[k].dim)>=0).join(', ')+')')}
+    return}
+  if(Array.isArray(spec)){if(!Array.isArray(v)){E.push(path+': must be a list');return}if(!v.length)E.push(path+': the list is empty');v.forEach((x,i)=>chk(spec[1],x,path+'['+i+']',E));return}
+  if(!v||typeof v!=='object'||Array.isArray(v)){E.push(path+': must be an object');return}
+  for(const k in spec)chk(spec[k],v[k],path+'.'+k,E)}
+// depth and curves of a logs block: arrays of the same length, depth finite and increasing, curve values finite numbers or null
+function chkCurves(b,p,E){const d=b.depth;if(!Array.isArray(d)||d.length<2){E.push(p+'.depth: must be a list of at least 2 numbers');return}
+  for(let i=0;i<d.length;i++){if(typeof d[i]!=='number'||!isFinite(d[i])){E.push(p+'.depth['+i+']: not a finite number');return}if(i&&d[i]<=d[i-1]){E.push(p+'.depth['+i+']: depth must increase');return}}
+  b.curves.forEach((c,k)=>{const v=c.v;if(!Array.isArray(v)||v.length!==d.length){E.push(p+'.curves['+k+'].v: must be a list as long as depth ('+d.length+')');return}
+    for(let i=0;i<v.length;i++)if(v[i]!==null&&(typeof v[i]!=='number'||!isFinite(v[i]))){E.push(p+'.curves['+k+'].v['+i+']: must be a number or null');return}})}
+const LEGACY={gasvol:'Gas volumetrics',pvt:'PVT',burial:'Burial history','fdp-case':'Field development screening','fdp-link':'Field development screening','fiscal-case':'Fiscal regimes','prospect-risk':'Prospect risking',kinetics:'Source rock kinetics','kinetics-page':'Source rock kinetics','portfolio-risk':'Portfolio consolidation','dca-case':'Decline curve analysis','decision-tree':'Decision tree & value of information'};
+// validate(obj) -> {errors:[...], warnings:[...]}; messages name the path of the faulty field
+function validate(o){const E=[],W=[];
+  if(!o||typeof o!=='object'||Array.isArray(o))return{errors:['The file is not a JSON object.'],warnings:W};
+  if(o.format!==FORMAT){E.push(o.format&&LEGACY[o.format]?'This is a "'+o.format+'" file of '+LEGACY[o.format]+', not an exchange file: open it with the Open button of that tool.':'Not an exchange file: "format" is '+(o.format===undefined?'missing':'"'+o.format+'"')+', expected "'+FORMAT+'".');return{errors:E,warnings:W}}
+  if(!Number.isInteger(o.version))E.push('version: missing or not an integer');else if(o.version>VERSION)E.push('version: '+o.version+' is newer than this page understands ('+VERSION+'): update the page or re-export from an older tool');
+  if(!o.source||typeof o.source.tool!=='string')E.push('source.tool: missing (name of the tool that wrote the file)');
+  else if(typeof o.source.created!=='string'||isNaN(Date.parse(o.source.created)))W.push('source.created: missing or not an ISO date');
+  if(!Array.isArray(o.blocks)||!o.blocks.length){E.push('blocks: must be a non-empty list');return{errors:E,warnings:W}}
+  o.blocks.forEach((b,i)=>{const p='blocks['+i+']';if(!b||typeof b.type!=='string'){E.push(p+'.type: missing');return}
+    if(!SCHEMA[b.type]){W.push(p+': block type "'+b.type+'" is unknown to this page and is ignored');return}
+    const e0=E.length;chk(SCHEMA[b.type],b,p,E);if(E.length===e0&&(b.type==='well-logs'||b.type==='log-interpretation'||b.type==='core-data'))chkCurves(b,p,E)});
+  return{errors:E,warnings:W}}
+function make(tool,name,blocks){return{format:FORMAT,version:VERSION,source:{tool,created:new Date().toISOString()},name:name||'',blocks:blocks.filter(Boolean)}}
+const block=(o,type)=>(o.blocks||[]).find(b=>b.type===type)||null;
+const nativeOf=(o,tool,format)=>{const b=(o.blocks||[]).find(b=>b.type==='native'&&b.tool===tool&&(!format||b.format===format));return b?b.data:null};
+const native=(tool,format,version,data)=>({type:'native',tool,format,version,data});
+// parse(text) -> {obj, errors, warnings}
+function parse(text){let o;try{o=JSON.parse(text)}catch(e){return{obj:null,errors:['Cannot read the file as JSON: '+e.message],warnings:[]}}
+  const r=validate(o);return{obj:o,errors:r.errors,warnings:r.warnings}}
+function blockTypes(o){return(o.blocks||[]).map(b=>b.type).filter((t,i,a)=>a.indexOf(t)===i)}
+// ---- hand-off to another page of the site (localStorage, same origin): the target takes it once when it opens; 10 minutes of life
+const KEY=t=>'rgm-exchange-to-'+t;
+function sendTo(target,obj){try{localStorage.setItem(KEY(target),JSON.stringify({t:Date.now(),obj}));return true}catch(e){return false}}
+function take(target,maxAge){try{const s=localStorage.getItem(KEY(target));if(!s)return null;localStorage.removeItem(KEY(target));const h=JSON.parse(s);return Date.now()-h.t<(maxAge||6e5)?h.obj:null}catch(e){return null}}
+function fileName(o){return((o.name||o.source.tool).replace(/[^\w.-]+/g,'_')||'rgm')+'_'+o.source.tool+'_exchange.json'}
+function save(o){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o,null,1)],{type:'application/json'}));a.download=fileName(o);document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+// ---- same three buttons on every page. cfg: {tool, build():obj|{error}, apply(obj,validation):message|{error}, legacy(text):message|null, sends:[{to (key of the target page: fdp, fiscal), name (shown), label, href, build?}], say(msg,isError)}
+// legacy(text) gets the raw text first and returns a message when the file is one of the page's own older save formats (then nothing else is done).
+function mount(host,cfg){
+  const mk=(t,title,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.title=title;b.className='rgmx-b';b.onclick=fn;host.appendChild(b);return b};
+  const say=(m,e)=>cfg.say?cfg.say(m,!!e):0;
+  mk('Export JSON','Exchange file (format rgm-exchange): values with units, readable by the other tools of the site',()=>{const o=cfg.build();if(o.error)return say(o.error,true);save(o);say('Exchange file written ('+blockTypes(o).join(', ')+').')});
+  const f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.hidden=true;host.appendChild(f);
+  mk('Import JSON','Open an exchange file written by any tool of the site (or one of this page\'s own save files)',()=>f.click());
+  f.onchange=()=>{const file=f.files[0];f.value='';if(file)file.text().then(t=>importText(cfg,t,say))};
+  for(const s of cfg.sends||[])mk(s.label,'Opens '+s.name+' with the values of this page (exchange format, through the browser local storage; if blocked, the file is saved instead)',()=>{const o=(s.build||cfg.build)();if(o.error)return say(o.error,true);
+    if(sendTo(s.to,o)){window.open(s.href,'_blank');say('Sent to '+s.name+'.')}else{save(o);say('The browser blocks local storage: the exchange file was saved, open it in '+s.name+' with Import JSON.',true)}})}
+function importText(cfg,text,say){let m=cfg.legacy?cfg.legacy(text):null;if(m)return say(m.error||m,!!m.error);
+  const r=parse(text);if(r.errors.length)return say(r.errors.slice(0,4).join(' · ')+(r.errors.length>4?' · … ('+r.errors.length+' problems)':''),true);
+  m=cfg.apply(r.obj,r);if(m&&m.error)return say(m.error,true);say((m||'File imported.')+(r.warnings.length?' Note: '+r.warnings.join(' · '):''))}
+// at page opening: takes what another page sent, applies it, reports it
+function intake(cfg,tool){const o=take(tool);if(!o)return false;const r=validate(o);if(r.errors.length){cfg.say('Hand-off refused: '+r.errors[0],true);return true}
+  const m=cfg.apply(o,{obj:o,errors:[],warnings:r.warnings});cfg.say(m&&m.error?m.error:'Received from '+o.source.tool+': '+(m||'ok'),!!(m&&m.error));return true}
+window.RGMX={VERSION,FORMAT,UNITS,SCHEMA,Q,isQ,convert,toMMboe,validate,make,block,nativeOf,native,parse,blockTypes,sendTo,take,save,mount,importText,intake,SM3_PER_STB,SCF_PER_SM3};
+})();
+</script><style id="rgm-fit-css">
+/* Window-fit layout: on a desktop window the page itself never scrolls vertically. The header keeps its height, .layout takes the rest of the window, and each column (left, centre, right) scrolls inside itself when its content is taller than the window. Below 901 px wide (phones) the normal stacked layout is kept. */
+@media (min-width:901px) and (min-height:460px){
+html{overflow-y:hidden}
+.layout{height:calc(100vh - var(--fitTop,60px));min-height:0;overflow:hidden;align-items:stretch;grid-template-rows:minmax(0,1fr)}
+.layout>.side,.layout>.rside{position:static;max-height:none;height:100%;align-self:stretch;overflow-y:auto}
+.layout>.rsz{position:static;align-self:stretch}
+.layout>main{height:100%;min-height:0;align-self:stretch;overflow-y:auto}
+}
+</style><script id="rgm-fit">
+/* --fitTop = distance from the top of the window to the top of the visible .layout (header height, which wraps on narrow windows) */
+(function(){var d=document.documentElement;function f(){var l=[].slice.call(document.querySelectorAll('.layout')).filter(function(e){return e.offsetParent!==null})[0];if(l)d.style.setProperty('--fitTop',Math.round(l.getBoundingClientRect().top+(window.pageYOffset||0))+'px')}
+addEventListener('resize',f);addEventListener('load',f);
+document.addEventListener('DOMContentLoaded',function(){f();var t=document.querySelector('.top');if(t&&window.ResizeObserver)new ResizeObserver(f).observe(t)})})();
+</script><script id="rgm-a11y">
+// SPDX-License-Identifier: GPL-3.0-or-later
+/* Accessible names for form controls. Source of truth for the <script id="rgm-a11y"> block copied into the tool pages by scripts/sync_a11y.mjs.
+   Every input / select / textarea that has no accessible name (no <label>, aria-label, aria-labelledby or title) gets an aria-label (data-a11y="auto"), taken from
+   its context: table column header + row label, else the text just before it, else the text of its container, else its placeholder, else its id.
+   Nothing visible changes. Controls created later by the page (tables rebuilt with innerHTML) are handled by a MutationObserver. */
+(function(){
+var SKIP={hidden:1,button:1,submit:1,reset:1,image:1};
+function clean(s){return(s||'').replace(/\s+/g,' ').replace(/[?:*]+\s*$/,'').trim()}
+function own(el){ // visible text of el without its controls, hints ("?"), scripts and styles
+  var c=el.cloneNode(true),k=c.querySelectorAll('select,textarea,input,button,script,style,.tt,svg,canvas,option');
+  for(var i=0;i<k.length;i++)k[i].parentNode.removeChild(k[i]);
+  return clean(c.textContent);
+}
+function named(e){
+  if((e.getAttribute('aria-label')||'').trim()||e.getAttribute('aria-labelledby')||(e.title||'').trim())return true;
+  return !!(e.labels&&e.labels.length&&[].some.call(e.labels,function(l){return clean(l.textContent)}));
+}
+function before(e){ // text of the previous siblings, nearest first, stopping at another control
+  var n=e.previousSibling,t='';
+  while(n){
+    if(n.nodeType===3)t=n.textContent+t;
+    else if(n.nodeType===1){
+      if(/^(INPUT|SELECT|TEXTAREA|BUTTON|BR|TABLE)$/.test(n.tagName)&&clean(t))break;
+      if(/^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(n.tagName)){n=n.previousSibling;continue}
+      t=own(n)+' '+t;
+    }
+    if(clean(t))break;
+    n=n.previousSibling;
+  }
+  return clean(t);
+}
+function cellName(e){
+  var td=e.closest('td,th'),tr=td&&td.parentNode,tb=tr&&tr.closest('table');
+  if(!td||!tb)return '';
+  var idx=0,c=td.previousElementSibling;while(c){idx+=c.colSpan||1;c=c.previousElementSibling}
+  var head='',rows=tb.tHead?tb.tHead.rows:[],hr=rows.length?rows[rows.length-1]:null;
+  if(!hr&&tb.rows.length&&tb.rows[0]!==tr&&tb.rows[0].querySelector('th'))hr=tb.rows[0];
+  if(hr){var p=0;for(var i=0;i<hr.cells.length;i++){var w=hr.cells[i].colSpan||1;if(idx>=p&&idx<p+w){head=own(hr.cells[i]);break}p+=w}}
+  var row='',f=tr.cells[0];
+  if(f&&f!==td){row=own(f);if(!row){var fi=f.querySelector('input[type=text],input:not([type]),select');if(fi)row=clean(fi.value||(fi.selectedOptions&&fi.selectedOptions[0]&&fi.selectedOptions[0].text))}}
+  var own1=td.children.length===1?'':before(e);
+  return clean([head,own1,row?'(row '+row+')':''].filter(Boolean).join(' '));
+}
+function nameOf(e){
+  var s=cellName(e);if(s)return s;
+  s=before(e);if(s)return s;
+  if(e.type==='checkbox'||e.type==='radio'){var a=e.nextSibling;s=a&&a.nodeType===3?clean(a.textContent):'';if(s)return s}
+  for(var p=e.parentElement,d=0;p&&d<3&&p!==document.body;p=p.parentElement,d++){s=own(p);if(s&&s.length<=70)return s}
+  if(e.placeholder)return clean(e.placeholder);
+  if(e.type==='file')return 'Open file';
+  return e.id||e.name||e.type||e.tagName.toLowerCase();
+}
+function run(root){
+  var a=(root||document).querySelectorAll('input,select,textarea');
+  for(var i=0;i<a.length;i++){var e=a[i];
+    if(SKIP[e.type]||named(e))continue;
+    var s=nameOf(e);if(s.length>90)s=s.slice(0,87)+'…';
+    e.setAttribute('aria-label',s);e.setAttribute('data-a11y','auto');
+  }
+}
+var tm=0;function later(){clearTimeout(tm);tm=setTimeout(function(){run()},120)}
+function start(){run();new MutationObserver(later).observe(document.body,{childList:true,subtree:true})}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+window.RGA11Y={run:run};
+})();
+</script></head><body>
+<div class="top"><h1>Decline curve analysis</h1>
+ <div class="bar"><span style="opacity:.85;font-size:.8rem">File</span>
+  <button class="pri" id="bSave" title="The data and all settings in one JSON file">Save case</button>
+  <button id="bLoad">Open</button><input type="file" id="jfile" accept=".json,application/json" hidden>
+  <button id="bFc" title="Rate and cumulative of every fitted model at monthly or yearly steps">Forecast CSV</button>
+  <button id="bPar" title="Fitted parameters, goodness of fit, EUR and remaining reserves of every model">Parameters CSV</button>
+  <select id="exSel" aria-label="Example"><option value="">Example…</option><option value="synth">Synthetic well (modified hyperbolic + noise)</option><option value="multi">Synthetic wells for a type curve (30 wells)</option></select>
+  <span id="rgmx-host" style="display:contents"></span><span class="msg" id="msg"></span>
+  <span class="tt" tabindex="0" data-tip="Everything runs locally in your browser. Empirical decline curves fitted to one well's rate-time history (least squares on ln q), compared by AIC and extrapolated to an economic limit rate or a maximum time. Curve fits, not flow physics: a better fit to the history is not a better forecast.">?</span>
+ <a href="https://romaingiboreau.github.io/My_Website/">← Back to site</a></div></div>
+<div class="layout">
+<aside class="side">
+ <section class="panel" id="swPanel"><h2><span class="n">1</span>Production data<span class="tt tt-r" tabindex="0" data-tip="One row per point: time, rate, optional cumulative. Time is a number (days or months, as selected) or a YYYY-MM-DD date (converted to days from the first date). Header optional; comma, semicolon (decimal comma allowed) or tab separated. Rows with a zero rate are kept as data but never fitted; points at t = 0 are not fitted (Duong is undefined at t = 0, and every model uses the same points so that the AIC can be compared). Single well, single phase.">?</span><i class="chev"></i></h2>
+  <div class="body">
+   <textarea id="txt" rows="11" spellcheck="false" aria-label="Production data"></textarea>
+   <div class="row"><button id="bCsvIn">Load CSV / text file</button><input type="file" id="cfile" accept=".csv,.txt,.tsv,text/csv,text/plain" hidden><span id="synthTag"></span></div>
+   <div class="rowf"><span>Time unit (numbers)</span><select data-k="tUnit"><option value="days">days</option><option value="months">months</option></select></div>
+   <div class="rowf"><span>Rate is per</span><select data-k="qPer"><option value="day">day</option><option value="month">month</option></select></div>
+   <div class="rowf"><span>Volume unit</span><input type="text" data-k="vol" placeholder="bbl, Mscf, m³"></div>
+   <div class="msg" id="pMsg"></div>
+  </div></section>
+<section class="panel" id="tcPanel" hidden><h2><span class="n">1</span>Wells (type curve)<span class="tt tt-r" tabindex="0" data-tip="One row per well and month: well name, date (YYYY-MM or YYYY-MM-DD) or production month number, rate, optional lateral length. Header optional (columns found by name: well / name / uwi, date / month, rate / oil / gas, lateral / length); tab, semicolon, comma or space separated; decimal comma and thousands separators read. Each well is aligned on its production months: month 1 is its first month with a rate above 0, or its peak month. Months missing in a well's record are gaps, not zeros; months with a zero rate (shut-in) are kept in the record but not used in the percentiles or the fits.">?</span><i class="chev"></i></h2>
+  <div class="body">
+   <textarea id="tcTxt" rows="9" spellcheck="false" aria-label="Multi-well production data" placeholder="well,date,rate,lateral&#10;A-1,2019-03,812,7500&#10;…"></textarea>
+   <div class="row"><button id="bTcIn">Load CSV / text file</button><input type="file" id="tcfile" accept=".csv,.txt,.tsv,text/csv,text/plain" hidden><span id="tcSynth"></span></div>
+   <div class="rowf"><span>Null value(s)</span><input type="text" data-k="tcNulls" title="Rates equal to one of these are excluded and counted. Empty the field to exclude nothing."></div>
+   <div class="rowf"><span>Rate is per</span><select data-k="qPer"><option value="day">day</option><option value="month">month</option></select></div>
+   <div class="rowf"><span>Volume unit</span><input type="text" data-k="vol" placeholder="bbl, Mscf, m³"></div>
+   <div class="rowf"><span>Month 1 is</span><select data-k="tcAlign"><option value="first">first month with production</option><option value="peak">peak month</option></select></div>
+   <div class="rowf"><span>Normalise</span><select data-k="tcNorm"><option value="none">no</option><option value="lateral">to a lateral length</option><option value="peak">by the peak rate</option></select></div>
+   <div class="rowf"><span>Reference lateral</span><input type="number" step="any" min="0" data-k="tcLref" placeholder="median of the wells"></div>
+   <div class="rowf"><span>Min. wells per month</span><input type="number" step="1" min="1" data-k="tcMinWells"></div>
+   <div class="rowf"><span>Decline model</span><select data-k="tcModel" id="tcModel"></select></div>
+   <div class="msg" id="tcMsg"></div>
+  </div></section>
+ <section class="panel"><h2><span class="n">2</span>Fit<span class="tt tt-r" tabindex="0" data-tip="Each checked model is fitted by least squares on ln q over the points of the fit window (bounded Nelder–Mead, qi solved exactly, deterministic multi-start). Exclude early clean-up, shut-ins, choke changes or refracs with the window, or edit the data. b max bounds the Arps exponent of the hyperbolic and modified hyperbolic. Dmin is the terminal nominal decline of the modified hyperbolic (% per year): exponential decline at Dmin once the hyperbolic decline rate reaches it.">?</span><i class="chev"></i></h2>
+  <div class="body">
+   <div class="rowf sw"><span>Fit from day</span><input type="number" step="any" data-k="fitFrom" placeholder="first point"></div>
+   <div class="rowf sw"><span>Fit to day</span><input type="number" step="any" data-k="fitTo" placeholder="last point"></div>
+   <div class="rowf"><span>b max (hyperbolic)</span><input type="number" step="any" min="0.01" max="5" data-k="bmax"></div>
+   <div class="rowf"><span>Dmin, % / yr nominal</span><input type="number" step="any" min="0" data-k="dmin"></div>
+   <div class="hint sw" style="margin-top:8px">Models</div>
+   <div id="mList" class="sw"></div><div class="hint tcOnly" hidden>Type curve: b max and D<sub>min</sub> apply to the model chosen in panel 1; the fit window is not used.</div>
+  </div></section>
+ <section class="panel"><h2><span class="n">3</span>Forecast<span class="tt tt-r" tabindex="0" data-tip="The forecast of each model ends at the economic limit rate q_el or at the maximum time (years from t = 0), whichever comes first. Leave both at 0 / empty and a model whose cumulative diverges (hyperbolic b ≥ 1, harmonic, Duong m ≤ 1) is flagged unbounded. EUR = model cumulative from t = 0 to that end; remaining = EUR − model cumulative at the last data point.">?</span><i class="chev"></i></h2>
+  <div class="body">
+   <div class="rowf"><span id="qelLab">Economic limit q_el</span><input type="number" step="any" min="0" data-k="qel"></div>
+   <div class="rowf"><span>Maximum time, years</span><input type="number" step="any" min="0" data-k="tmaxYr"></div>
+   <div class="rowf"><span>Forecast CSV step</span><select data-k="step"><option value="month">monthly</option><option value="year">yearly</option></select></div>
+   <div class="rowf"><span>Chart time axis</span><select data-k="axis"><option value="days">days</option><option value="months">months</option><option value="years">years</option></select></div>
+  </div></section>
+</aside>
+<main>
+ <div class="tabs" role="tablist"><button id="tabS" class="on" role="tab">Single well</button><button id="tabT" role="tab">Type curve (several wells)</button></div>
+ <div id="swMain">
+ <div id="vBanner"></div>
+ <div class="tiles" id="tiles"></div>
+ <div class="card" style="background:var(--card)"><h3>Models compared<span class="tt" tabindex="0" data-tip="Goodness of fit on ln q over the fitted points: RMSE, R², AIC = n ln(SSE/n) + 2k (k = number of fitted parameters, Dmin and b max are not counted). The lowest AIC is highlighted. ΔAIC below about 2 is no real difference. A better fit to the history does not mean a better forecast: models that fit equally well can give very different EURs.">?</span></h3>
+  <div class="tw"><table id="parT"></table></div><div class="note" id="parNote"></div></div>
+ <div class="card wide" style="margin-top:12px"><h3>Rate vs time<span class="tt" tabindex="0" data-tip="Log rate. Dots: data (hollow grey: outside the fit window or not fitted). Solid: fitted model over the history; dashed: forecast to the economic limit or the maximum time. The dotted vertical line is the last data point; the horizontal dashed line is q_el.">?</span><span class="sp"></span><button data-png="cvRt">PNG</button></h3><canvas id="cvRt"></canvas></div>
+ <div class="two">
+  <div class="card"><h3>Rate vs cumulative<span class="tt" tabindex="0" data-tip="Rate against the cumulative production (linear axes): an exponential decline is a straight line whose intercept on the cumulative axis is its EUR. Data cumulative: the given column, else the trapezoid of the rates from the first point.">?</span><span class="sp"></span><button data-png="cvRq">PNG</button></h3><canvas id="cvRq"></canvas></div>
+  <div class="card"><h3>Cumulative vs time<span class="tt" tabindex="0" data-tip="Cumulative production of the data and of each model (model cumulative integrated from t = 0). The end of each curve is its EUR.">?</span><span class="sp"></span><button data-png="cvCt">PNG</button></h3><canvas id="cvCt"></canvas></div>
+ </div>
+ </div>
+ <div id="tcMain" hidden>
+ <div id="tcBanner" class="warn" style="display:none;background:#fbe9e7;border:1px solid #b3261e;color:#8c1d18;border-radius:8px;padding:8px 12px;margin-bottom:10px;font-weight:600"></div>
+ <div class="tiles" id="tcTiles"></div>
+ <div class="card wide"><h3>Type curve: rate by production month<span class="tt" tabindex="0" data-tip="Log rate. Grey lines: each well, aligned on its production month 1. Blue: P50 (median) of the wells producing that month; dashed blue: P10 (high, 10 % of the wells above) and P90 (low, 90 % above), shaded between them; orange: mean. Green: the decline model fitted to the P50, P10 and P90 (dashed after the last month used). Months with fewer wells than the minimum are not used (hatched grey); from the month where fewer than half of the wells remain (light grey) the curves describe the survivors only: older or better wells with longer records (survivor bias).">?</span><span class="sp"></span><button data-png="cvTc">PNG</button></h3><canvas id="cvTc"></canvas><div class="note" id="tcNote"></div></div>
+ <div class="card short" style="margin-top:12px"><h3>Wells contributing per month<span class="tt" tabindex="0" data-tip="Number of wells with a rate above 0 in each production month (zero and missing months are not counted). The line marks the minimum number of wells; the type curve is not computed below it. A falling count means the late months of the type curve rest on fewer, longer-lived wells.">?</span><span class="sp"></span><button data-png="cvN">PNG</button></h3><canvas id="cvN"></canvas></div>
+ <div class="two">
+  <div class="card"><h3>Rate vs cumulative<span class="tt" tabindex="0" data-tip="Linear axes. Grey dots: monthly rate of each well against its cumulative at mid-month (previous months + half of the month, 30.44 days per month). Blue: the P50 type curve; green: the model fitted to it, with its EUR where it reaches q_el or the maximum time. Dotted ink line: the exponential part of the fitted model, q = q0 − D (Np − Np0), a straight line of slope −D (the whole curve for the exponential model, after the switch to Dmin for the modified hyperbolic); its intercept on the cumulative axis is the cumulative to infinity.">?</span><span class="sp"></span><button data-png="cvTq">PNG</button></h3><canvas id="cvTq"></canvas><div class="note" id="tqNote"></div></div>
+  <div class="card"><h3>EUR of each well<span class="tt" tabindex="0" data-tip="Histogram of the EUR of each well from its own fit (same model, q_el and maximum time as the type curve), counted from its aligned month 1. Vertical lines: P90 (low), P50, P10 (high) of the wells (sample quantiles, linear interpolation) and the mean. Wells with an unbounded EUR or that could not be fitted are counted apart.">?</span><span class="sp"></span><button data-png="cvEur">PNG</button></h3><canvas id="cvEur"></canvas></div>
+ </div>
+ <div class="two">
+  <div class="card"><h3>Fitted b factors<span class="tt" tabindex="0" data-tip="Histogram of the Arps b fitted to each well (hyperbolic and modified hyperbolic models only), bins of 0.1 from 0 to b max. Wells whose b ends on b max are on the search bound: their b is not determined by the data.">?</span><span class="sp"></span><button data-png="cvB">PNG</button></h3><canvas id="cvB"></canvas></div>
+  <div class="card" style="background:var(--card)"><h3>Type-curve fits<span class="sp"></span><button id="bTcCsv" title="P10, P50, P90, mean and number of wells per month, and the fitted type curves">Type curve CSV</button><button id="bTcWells" title="Each well: alignment, normalisation factor, fitted parameters, b, EUR">Wells CSV</button></h3><div class="tw"><table id="tcFitT"></table></div></div>
+ </div>
+ <div class="card" style="margin-top:12px;background:var(--card)"><h3>Wells</h3><div class="tw" style="max-height:320px"><table id="tcWellT"></table></div></div>
+ </div>
+</main></div>
+<script id="dca-core">
+/* Decline curve analysis core: data parser, decline models (Arps exponential, hyperbolic, harmonic, modified hyperbolic, Duong, SEPD, PLE), least-squares fit on ln q (bounded Nelder–Mead, qi profiled, multiple deterministic starts), cumulative production, EUR, forecast. Pure logic, no DOM; window.DCA. Tested by scripts/dca_test.mjs. */
+window.DCA=(function(){
+'use strict';
+const DPY=365.25,DPM=DPY/12;
+// ---- special functions: ln Gamma (Lanczos, g = 7, 9 terms) and the regularized lower incomplete gamma P(a, x) (series for x < a + 1, continued fraction otherwise)
+const LC=[0.99999999999980993,676.5203681218851,-1259.1392167224028,771.32342877765313,-176.61502916214059,12.507343278686905,-0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];
+function gammaln(x){if(x<.5)return Math.log(Math.PI/Math.abs(Math.sin(Math.PI*x)))-gammaln(1-x);x-=1;let a=LC[0];const t=x+7.5;for(let i=1;i<9;i++)a+=LC[i]/(x+i);return .5*Math.log(2*Math.PI)+(x+.5)*Math.log(t)-t+Math.log(a)}
+function gammp(a,x){if(!(x>0))return 0;if(!isFinite(x))return 1;const gl=gammaln(a);
+  if(x<a+1){let ap=a,s=1/a,d=s;for(let i=0;i<10000;i++){ap+=1;d*=x/ap;s+=d;if(Math.abs(d)<Math.abs(s)*1e-16)break}return Math.min(1,s*Math.exp(-x+a*Math.log(x)-gl))}
+  let b=x+1-a,c=1/1e-300,d=1/b,h=d;for(let i=1;i<10000;i++){const an=-i*(i-a);b+=2;d=an*d+b;if(Math.abs(d)<1e-300)d=1e-300;c=b+an/c;if(Math.abs(c)<1e-300)c=1e-300;d=1/d;const del=d*c;h*=del;if(Math.abs(del-1)<1e-16)break}
+  return Math.max(0,1-Math.exp(-x+a*Math.log(x)-gl)*h)}
+// ---- numerical integration: adaptive Simpson (relative tolerance per piece) on pieces that are geometric towards the lower end (rates can be steep near t = 0)
+function asr(f,a,b,fa,fm,fb,S,eps,d){const m=(a+b)/2,l=(a+m)/2,r=(m+b)/2,fl=f(l),fr=f(r),L=(m-a)/6*(fa+4*fl+fm),R=(b-m)/6*(fm+4*fr+fb),S2=L+R;
+  if(d<=0||Math.abs(S2-S)<=15*eps*Math.abs(S2)+1e-300)return S2+(S2-S)/15;return asr(f,a,m,fa,fl,fm,L,eps,d-1)+asr(f,m,b,fm,fr,fb,R,eps,d-1)}
+function simpson(f,a,b,rtol){let fa=f(a);if(!isFinite(fa))fa=f(a+(b-a)*1e-12);const fb=f(b),m=(a+b)/2,fm=f(m);return asr(f,a,b,fa,fm,fb,(b-a)/6*(fa+4*fm+fb),rtol||1e-10,50)}
+function integrate(f,a,b,rtol){if(!(b>a))return 0;const pts=[a];let s=b*Math.pow(2,-30);if(s>a){while(s<b){pts.push(s);s*=2}}else{for(let i=1;i<8;i++)pts.push(a+(b-a)*i/8)}pts.push(b);
+  let tot=0;for(let i=0;i+1<pts.length;i++)if(pts[i+1]>pts[i])tot+=simpson(f,pts[i],pts[i+1],rtol);return tot}
+// ---- Arps helpers. hl = ln(q/qi) of the hyperbolic decline (b -> 0 is exponential); hc = cumulative from 0 to t (analytic, b = 1 harmonic)
+const hl=(t,D,b)=>b<1e-12?-D*t:-Math.log1p(b*D*t)/b;
+function hc(t,qi,D,b){const L=hl(t,D,b);if(Math.abs(b-1)<1e-12)return-qi/D*L;return qi/((1-b)*D)*(-Math.expm1((1-b)*L))}
+const htq=(qel,qi,D,b)=>{const r=Math.log(qi/qel);if(!(r>0))return 0;return b<1e-12?r/D:Math.expm1(b*r)/(b*D)};
+// modified hyperbolic switch time: D(t) = Di / (1 + b Di t) reaches Dmin
+const tSwitch=p=>!(p.Dmin>0)?Infinity:p.Di<=p.Dmin?0:(p.Di/p.Dmin-1)/(p.b*p.Di);
+// Duong: exponent X = a/(1-m) (tau^(1-m) - 1), written a ln(tau) expm1(x)/x with x = (1-m) ln(tau): stable at m = 1 (limit a ln tau)
+const dX=(tau,a,m)=>{const lt=Math.log(tau),x=(1-m)*lt;return a*lt*(Math.abs(x)<1e-10?1+x/2:Math.expm1(x)/x)};
+const dE0=(a,m)=>m<1?Math.exp(-a/(1-m)):0;
+// ---- models. Every model is q = qi * g(t; theta): ln g is lng, qi is profiled out of the fit (its log is linear). Time t in days, rates per day.
+// nl: nonlinear parameters fitted by Nelder–Mead in a box (log: searched in log space); fixed(o): parameters set by the user.
+const MODELS={
+ exp:{name:'Arps exponential',k:2,nl:o=>[{key:'Di',lo:1e-7,hi:1,log:true}],
+  lng:(t,p)=>-p.Di*t,cum:(t,p)=>p.qi/p.Di*(-Math.expm1(-p.Di*t)),inf:p=>p.qi/p.Di,tq:(qel,p)=>htq(qel,p.qi,p.Di,0)},
+ harm:{name:'Arps harmonic (b = 1)',k:2,nl:o=>[{key:'Di',lo:1e-7,hi:10,log:true}],fixed:()=>({b:1}),
+  lng:(t,p)=>-Math.log1p(p.Di*t),cum:(t,p)=>p.qi/p.Di*Math.log1p(p.Di*t),inf:()=>Infinity,tq:(qel,p)=>htq(qel,p.qi,p.Di,1)},
+ hyp:{name:'Arps hyperbolic',k:3,nl:o=>[{key:'Di',lo:1e-7,hi:10,log:true},{key:'b',lo:1e-3,hi:Math.max(.01,+o.bmax||2)}],
+  lng:(t,p)=>hl(t,p.Di,p.b),cum:(t,p)=>hc(t,p.qi,p.Di,p.b),inf:p=>p.b<1?p.qi/((1-p.b)*p.Di):Infinity,tq:(qel,p)=>htq(qel,p.qi,p.Di,p.b)},
+ mhyp:{name:'Modified hyperbolic (terminal Dmin)',k:3,nl:o=>[{key:'Di',lo:1e-7,hi:10,log:true},{key:'b',lo:1e-3,hi:Math.max(.01,+o.bmax||2)}],fixed:o=>({Dmin:Math.max(0,+o.dmin||0)/100/DPY}),
+  lng:(t,p)=>{const s=tSwitch(p);return t<=s?hl(t,p.Di,p.b):hl(s,p.Di,p.b)-p.Dmin*(t-s)},
+  cum:(t,p)=>{const s=tSwitch(p);if(t<=s)return hc(t,p.qi,p.Di,p.b);const qs=p.qi*Math.exp(hl(s,p.Di,p.b));return hc(s,p.qi,p.Di,p.b)+qs/p.Dmin*(-Math.expm1(-p.Dmin*(t-s)))},
+  inf:p=>{const s=tSwitch(p);if(!isFinite(s))return p.b<1?p.qi/((1-p.b)*p.Di):Infinity;return hc(s,p.qi,p.Di,p.b)+p.qi*Math.exp(hl(s,p.Di,p.b))/p.Dmin},
+  tq:(qel,p)=>{const s=tSwitch(p),r=Math.log(qel/p.qi);if(!isFinite(s)||r>=hl(s,p.Di,p.b))return htq(qel,p.qi,p.Di,p.b);return s+(hl(s,p.Di,p.b)-r)/p.Dmin}},
+ duong:{name:'Duong',k:3,labels:{qi:'q1'},nl:o=>[{key:'a',lo:1e-3,hi:50,log:true},{key:'m',lo:.1,hi:3}],fixed:o=>({tu:+o.tu>0?+o.tu:1}),
+  lng:(t,p)=>{const tau=t/p.tu;if(!(tau>0))return p.m>1?-Infinity:Infinity;return-p.m*Math.log(tau)+dX(tau,p.a,p.m)},
+  cum:(t,p)=>{const tau=t/p.tu;if(!(tau>0))return 0;return p.tu*p.qi/p.a*(Math.exp(dX(tau,p.a,p.m))-dE0(p.a,p.m))},
+  inf:p=>p.m>1?p.tu*p.qi/p.a*Math.exp(p.a/(p.m-1)):Infinity,
+  peak:p=>p.m>1?p.tu*Math.pow(p.a/p.m,1/(p.m-1)):0},
+ sepd:{name:'Stretched exponential (SEPD)',k:3,nl:o=>[{key:'tau',lo:.1,hi:1e7,log:true},{key:'n',lo:.05,hi:2}],
+  lng:(t,p)=>-Math.pow(t/p.tau,p.n),cum:(t,p)=>p.qi*p.tau/p.n*Math.exp(gammaln(1/p.n))*gammp(1/p.n,Math.pow(t/p.tau,p.n)),
+  inf:p=>p.qi*p.tau/p.n*Math.exp(gammaln(1/p.n)),tq:(qel,p)=>{const r=Math.log(p.qi/qel);return r>0?p.tau*Math.pow(r,1/p.n):0}},
+ ple:{name:'Power-law exponential (PLE)',k:4,nl:o=>[{key:'Di',lo:1e-8,hi:10,log:true},{key:'n',lo:.01,hi:1}],
+  lng:(t,p)=>-p.Dinf*t-p.Di*Math.pow(t,p.n)}
+};
+const ORDER=['exp','harm','hyp','mhyp','duong','sepd','ple'];
+const rate=(key,p,t)=>p.qi*Math.exp(MODELS[key].lng(t,p));
+// instantaneous decline D = -d ln q / dt (central difference)
+const decl=(key,p,t,h)=>{h=h||Math.max(1e-6,1e-6*t);return-(MODELS[key].lng(t+h,p)-MODELS[key].lng(t-h,p))/(2*h)};
+const cumNum=(key,p,t,rtol)=>integrate(x=>rate(key,p,x),0,t,rtol||1e-11);
+const cum=(key,p,t)=>{const M=MODELS[key];return M.cum?M.cum(t,p):cumNum(key,p,t)};
+// cumulative at increasing times ts: analytic, or numerical by increments (one integral per interval)
+function cumSeries(key,p,ts){const M=MODELS[key];if(M.cum)return ts.map(t=>M.cum(t,p));const out=[];let c=0,prev=0;for(const t of ts){if(t>prev){c+=prev===0?cumNum(key,p,t,1e-10):integrate(x=>rate(key,p,x),prev,t,1e-10);prev=t}out.push(c)}return out}
+// time at which the rate falls to qel, after tFrom (and after the rate peak of Duong). Analytic for the Arps family and SEPD, else geometric scan + bisection on ln q.
+function tAtRate(key,p,qel,tFrom){const M=MODELS[key];tFrom=Math.max(0,+tFrom||0);if(!(qel>0))return Infinity;
+  if(M.tq)return Math.max(tFrom,M.tq(qel,p));
+  const L=Math.log(qel),f=t=>Math.log(p.qi)+M.lng(t,p)-L;let a=Math.max(tFrom,M.peak?M.peak(p):0,1e-6);if(!(f(a)>0))return a;
+  let b=Math.max(2*a,1);while(f(b)>0){a=b;b*=1.5;if(b>1e8)return Infinity}
+  for(let i=0;i<200;i++){const m=(a+b)/2;if(f(m)>0)a=m;else b=m;if(b-a<1e-10*b)break}return(a+b)/2}
+// cumulative to infinity: analytic where it exists, numerical for PLE (integrated until q < 1e-15 qi)
+function cumInf(key,p){const M=MODELS[key];if(M.inf)return M.inf(p);if(!(p.Dinf>0||p.Di>0))return Infinity;const t=tAtRate(key,p,p.qi*1e-15,0);return isFinite(t)?cum(key,p,t):Infinity}
+// EUR to the economic limit rate qel and / or a maximum time tmax (days, from t = 0): cumulative from 0 to the first of the two. Neither (or not reachable) -> cumulative to infinity, Infinity when it diverges (flagged unbounded).
+function eur(key,p,o){o=o||{};const qel=+o.qel>0?+o.qel:0,tmax=+o.tmax>0?+o.tmax:Infinity,tq=qel>0?tAtRate(key,p,qel,o.from):Infinity,tEnd=Math.min(tq,tmax);
+  if(!isFinite(tEnd)){const v=cumInf(key,p);return{eur:v,tEnd:Infinity,tq,unbounded:!isFinite(v),by:'infinity'}}
+  return{eur:cum(key,p,tEnd),tEnd,tq,unbounded:false,by:tq<=tmax?'rate':'time'}}
+// ---- fit: least squares on ln q. Nelder–Mead in a box (coordinates in log space for log parameters), vertices clamped to the box.
+function nm(f,x0,lo,hi,step,maxEv){const n=x0.length,cl=x=>x.map((v,i)=>v<lo[i]?lo[i]:v>hi[i]?hi[i]:v);let S=[cl(x0)];
+  for(let i=0;i<n;i++){const x=S[0].slice();x[i]+=x[i]+step[i]<=hi[i]?step[i]:-step[i];S.push(cl(x))}
+  let F=S.map(f),ev=n+1;const span=lo.map((l,i)=>hi[i]-l);
+  while(ev<maxEv){const I=S.map((_,i)=>i).sort((a,b)=>F[a]-F[b]);S=I.map(i=>S[i]);F=I.map(i=>F[i]);
+    let sz=0;for(let j=1;j<=n;j++)for(let i=0;i<n;i++)sz=Math.max(sz,Math.abs(S[j][i]-S[0][i])/span[i]);if(sz<1e-12)break;
+    const c=new Array(n).fill(0);for(let j=0;j<n;j++)for(let i=0;i<n;i++)c[i]+=S[j][i]/n;const w=S[n],pt=t=>cl(c.map((ci,i)=>ci+t*(ci-w[i])));
+    const xr=pt(1),fr=f(xr);ev++;
+    if(fr<F[0]){const xe=pt(2),fe=f(xe);ev++;if(fe<fr){S[n]=xe;F[n]=fe}else{S[n]=xr;F[n]=fr}}
+    else if(fr<F[n-1]){S[n]=xr;F[n]=fr}
+    else{const xc=fr<F[n]?pt(.5):pt(-.5),fc=f(xc);ev++;if(fc<Math.min(fr,F[n])){S[n]=xc;F[n]=fc}
+      else{for(let j=1;j<=n;j++){S[j]=cl(S[j].map((v,i)=>S[0][i]+.5*(v-S[0][i])));F[j]=f(S[j]);ev++}}}}
+  let b=0;for(let j=1;j<=n;j++)if(F[j]<F[b])b=j;return{x:S[b],f:F[b],ev}}
+// full parameter set from the nonlinear ones: ln qi = mean(ln q - ln g); PLE also profiles D-infinity >= 0 (ln q + Di t^n is linear in t)
+function profile(key,th,t,y,o){const M=MODELS[key],p=Object.assign({},M.fixed?M.fixed(o||{}):{},th,{qi:1}),n=t.length;
+  if(key==='ple'){let st=0,sr=0,stt=0,str=0;const r=t.map((x,i)=>y[i]+p.Di*Math.pow(x,p.n));for(let i=0;i<n;i++){st+=t[i];sr+=r[i];stt+=t[i]*t[i];str+=t[i]*r[i]}
+    const den=n*stt-st*st;let s=den>1e-12*n*stt?(n*str-st*sr)/den:0;if(!(s<0))s=0;p.Dinf=-s;p.qi=Math.exp((sr-s*st)/n);return p}
+  let s=0;for(let i=0;i<n;i++)s+=y[i]-M.lng(t[i],p);p.qi=Math.exp(s/n);return p}
+function sseOf(key,p,t,y){const M=MODELS[key],l=Math.log(p.qi);let s=0;for(let i=0;i<t.length;i++){const e=y[i]-l-M.lng(t[i],p);s+=e*e}return isFinite(s)?s:1e300}
+// fit one model to (t, q) with q > 0 and t > 0. Deterministic multi-start: a regular grid in the box, Nelder–Mead from the 3 best grid points, restarted until it stops improving.
+function fit(key,t,q,o){o=o||{};const M=MODELS[key],y=q.map(Math.log),n=t.length,P=M.nl(o),d=P.length;
+  if(n<=M.k)return{key,ok:false,n,k:M.k,msg:'needs more than '+M.k+' points'};
+  const lo=P.map(v=>v.log?Math.log(v.lo):v.lo),hi=P.map(v=>v.log?Math.log(v.hi):v.hi),th=u=>{const r={};P.forEach((v,i)=>r[v.key]=v.log?Math.exp(u[i]):u[i]);return r},
+    f=u=>sseOf(key,profile(key,th(u),t,y,o),t,y);
+  const L=d===1?13:8,starts=[];const rec=(i,u)=>{if(i===d){starts.push({u:u.slice(),f:f(u)});return}for(let j=0;j<L;j++){u[i]=lo[i]+(hi[i]-lo[i])*(j+.5)/L;rec(i+1,u)}};rec(0,new Array(d));
+  starts.sort((a,b)=>a.f-b.f);let best=null;
+  for(const s0 of starts.slice(0,3)){let r=nm(f,s0.u,lo,hi,lo.map((l,i)=>(hi[i]-l)/(2*L)),4000);
+    for(let k=0;k<8;k++){const r2=nm(f,r.x,lo,hi,lo.map((l,i)=>(hi[i]-l)*.01),4000);const imp=r2.f<r.f*(1-1e-10)-1e-300;if(r2.f<=r.f)r=r2;if(!imp)break}
+    if(!best||r.f<best.f)best=r}
+  const p=profile(key,th(best.x),t,y,o),sse=sseOf(key,p,t,y),ym=y.reduce((a,b)=>a+b,0)/n,sst=y.reduce((a,b)=>a+(b-ym)*(b-ym),0);
+  const atB=P.filter((v,i)=>{const s=(hi[i]-lo[i])*1e-6;return best.x[i]<=lo[i]+s||best.x[i]>=hi[i]-s}).map(v=>v.key);
+  return{key,ok:true,p,n,k:M.k,sse,rmse:Math.sqrt(sse/n),r2:sst>0?1-sse/sst:NaN,aic:n*Math.log(Math.max(sse,1e-300)/n)+2*M.k,atBound:atB}}
+// ---- data parser: time = number (days or months) or a YYYY-MM-DD date (-> days from the first date); rate; optional cumulative. Header optional; comma, semicolon or tab (or spaces).
+const NUM=/^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/,DATE=/^(\d{4})-(\d{1,2})-(\d{1,2})$/;
+function dateMs(s){const m=DATE.exec(s);if(!m)return NaN;const y=+m[1],mo=+m[2],d=+m[3],ms=Date.UTC(y,mo-1,d),D=new Date(ms);return D.getUTCFullYear()===y&&D.getUTCMonth()===mo-1&&D.getUTCDate()===d?ms:NaN}
+const isoOf=ms=>new Date(ms).toISOString().slice(0,10);
+function parse(text,o){o=o||{};const tf=o.tUnit==='months'?DPM:1,qf=o.qPer==='month'?1/DPM:1,lines=String(text||'').split(/\r?\n/),rows=[],bad=[],warn=[];let header=null,mode=null;
+  lines.forEach((raw,i)=>{const s=raw.trim();if(!s||s[0]==='#')return;let f;
+    if(s.includes('\t'))f=s.split('\t');else if(s.includes(';'))f=s.split(';').map(x=>x.replace(/,/g,'.'));else if(s.includes(','))f=s.split(',');else f=s.split(/\s+/);
+    f=f.map(x=>x.trim().replace(/^"|"$/g,''));const t0=f[0],isN=NUM.test(t0),ms=dateMs(t0),isD=isFinite(ms);
+    if(!isN&&!isD){if(!rows.length&&!bad.length&&header===null){header=f;return}bad.push({line:i+1,text:s,reason:'time is neither a number nor a YYYY-MM-DD date'});return}
+    const md=isD?'date':'num';if(mode&&md!==mode){bad.push({line:i+1,text:s,reason:'mixes dates and numbers in the time column'});return}
+    if(f.length<2||!NUM.test(f[1])){bad.push({line:i+1,text:s,reason:'rate missing or not a number'});return}
+    const q=+f[1];if(q<0){bad.push({line:i+1,text:s,reason:'negative rate'});return}
+    let c=null;if(f.length>2&&f[2]!==''){if(!NUM.test(f[2])){bad.push({line:i+1,text:s,reason:'cumulative is not a number'});return}c=+f[2]}
+    if(md==='num'&&+t0<0){bad.push({line:i+1,text:s,reason:'negative time'});return}
+    mode=md;rows.push({x:isD?ms:+t0,q:q*qf,c,line:i+1})});
+  for(let i=1;i<rows.length;i++)if(rows[i].x<rows[i-1].x){warn.push('Rows are not in time order: sorted by time.');break}
+  rows.sort((a,b)=>a.x-b.x);for(let i=1;i<rows.length;i++)if(rows[i].x===rows[i-1].x){warn.push('Duplicate times (line '+rows[i].line+').');break}
+  const x0=rows.length?rows[0].x:0,t=rows.map(r=>mode==='date'?(r.x-x0)/864e5:r.x*tf),nc=rows.filter(r=>r.c!==null).length;
+  if(nc&&nc<rows.length)warn.push('Cumulative given on '+nc+' of '+rows.length+' rows: the cumulative column is ignored.');
+  const nz=rows.filter(r=>!(r.q>0)).length;if(nz)warn.push(nz+' row(s) with zero rate (shut-in?): kept on the charts as data, never fitted.');
+  return{t,q:rows.map(r=>r.q),cum:nc===rows.length&&nc?rows.map(r=>r.c):null,dates:mode==='date',d0:mode==='date'&&rows.length?isoOf(x0):null,header,bad,warn,n:rows.length}}
+// cumulative of the data: the given column, else trapezoid of the rates from the first point (0 at the first time)
+function dataCum(d){if(d.cum)return d.cum.slice();const c=[0];for(let i=1;i<d.t.length;i++)c.push(c[i-1]+(d.t[i]-d.t[i-1])*(d.q[i]+d.q[i-1])/2);return d.t.length?c:[]}
+// ---- seeded generator (mulberry32) and the synthetic example: modified hyperbolic qi 1000/d, Di 0.8 /yr nominal, b 1.2, Dmin 8 %/yr, monthly from 2015-01-01 for 15 years, lognormal noise sigma 0.05
+function rng(seed){let a=(seed>>>0)||1;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+const EXP={qi:1000,Di:.8/DPY,b:1.2,Dmin:.08/DPY};
+function example(o){o=Object.assign({months:180,sigma:.05,seed:20261129},o||{});const R=rng(o.seed),L=['date,rate,cumulative'],ms0=Date.UTC(2015,0,1);let c=0,prev=null;
+  for(let i=0;i<o.months;i++){const ms=Date.UTC(2015,i,1),t=(ms-ms0)/864e5;let u=R();if(u<1e-12)u=1e-12;const z=Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*R()),q=+(rate('mhyp',EXP,t)*Math.exp(o.sigma*z)).toFixed(1);
+    if(prev)c+=prev.q*(t-prev.t);L.push(isoOf(ms)+','+q+','+Math.round(c));prev={t,q}}return L.join('\n')}
+// ---- whole analysis on a page state
+const defaults=()=>({format:'dca-case',version:1,name:'Synthetic well (modified hyperbolic)',text:'',tUnit:'days',qPer:'day',vol:'bbl',fitFrom:null,fitTo:null,bmax:2,dmin:8,qel:5,tmaxYr:30,step:'month',axis:'years',models:{exp:true,harm:true,hyp:true,mhyp:true,duong:true,sepd:true,ple:true},
+  mode:'single',tcText:'',tcAlign:'first',tcNorm:'none',tcLref:null,tcMinWells:5,tcModel:'mhyp',tcNulls:NULLS_DEF});
+const num=(v,d)=>v===null||v===undefined||v===''||!isFinite(+v)?d:+v;
+function clean(s){const q=Object.assign(defaults(),s||{});q.models=Object.assign(defaults().models,(s&&s.models)||{});if(q.tUnit!=='months')q.tUnit='days';if(q.qPer!=='month')q.qPer='day';if(q.step!=='year')q.step='month';if(!['days','months','years'].includes(q.axis))q.axis='years';
+  q.fitFrom=num(q.fitFrom,null);q.fitTo=num(q.fitTo,null);q.bmax=Math.min(5,Math.max(.01,num(q.bmax,2)));q.dmin=Math.max(0,num(q.dmin,8));q.qel=Math.max(0,num(q.qel,0));q.tmaxYr=Math.max(0,num(q.tmaxYr,0));q.text=String(q.text||'');q.vol=String(q.vol||'');
+  if(q.mode!=='tc')q.mode='single';q.tcText=String(q.tcText||'');if(q.tcAlign!=='peak')q.tcAlign='first';if(!['lateral','peak'].includes(q.tcNorm))q.tcNorm='none';q.tcLref=num(q.tcLref,null);if(!(q.tcLref>0))q.tcLref=null;
+  q.tcMinWells=Math.max(1,Math.round(num(q.tcMinWells,5)));if(!ORDER.includes(q.tcModel))q.tcModel='mhyp';q.tcNulls=q.tcNulls==null?NULLS_DEF:String(q.tcNulls);return q}
+// type-curve options from a page state
+const tcOpts=s=>({text:s.tcText,align:s.tcAlign,norm:s.tcNorm,lref:s.tcLref,minWells:s.tcMinWells,model:s.tcModel,nulls:s.tcNulls,qPer:s.qPer,bmax:s.bmax,dmin:s.dmin,qel:s.qel,tmax:s.tmaxYr*DPY});
+function run(s){s=clean(s);const d=parse(s.text,s),qf=s.qPer==='month'?1/DPM:1,o={bmax:s.bmax,dmin:s.dmin,tu:(s.tUnit==='months'&&!d.dates)?DPM:1},use=d.t.map((t,i)=>t>0&&d.q[i]>0&&(s.fitFrom===null||t>=s.fitFrom)&&(s.fitTo===null||t<=s.fitTo));
+  const ft=d.t.filter((_,i)=>use[i]),fq=d.q.filter((_,i)=>use[i]),tl=d.t.length?d.t[d.t.length-1]:0,qel=s.qel*qf,tmax=s.tmaxYr*DPY,fits=[],dc=dataCum(d);
+  for(const key of ORDER){if(!s.models[key])continue;const r=fit(key,ft,fq,o);r.name=MODELS[key].name;
+    if(r.ok){r.npLast=cum(key,r.p,tl);r.qLast=rate(key,r.p,tl);r.E=eur(key,r.p,{qel,tmax,from:tl});r.remaining=r.E.eur-r.npLast;r.warn=[];
+      if((key==='hyp'&&r.p.b>1)||key==='harm')r.warn.push((key==='harm'?'b = 1':'b = '+r.p.b.toFixed(2)+' > 1')+': the cumulative has no finite limit without a terminal decline; the EUR is set only by the economic limit or the maximum time.');
+      if(key==='duong'&&r.p.m<=1)r.warn.push('m ≤ 1: the Duong rate eventually rises, the cumulative has no finite limit.');
+      if(r.E.unbounded)r.warn.push('Unbounded EUR: give an economic limit rate or a maximum time.');
+      if(qel>0&&r.qLast<qel)r.warn.push('The fitted rate at the last data point is already below the economic limit.');
+      if(r.atBound.length)r.warn.push('At the search bound: '+r.atBound.join(', ')+'.')}
+    fits.push(r)}
+  const ok=fits.filter(f=>f.ok);let best=null;for(const f of ok)if(!best||f.aic<best.aic)best=f;ok.forEach(f=>f.dAic=f.aic-best.aic);
+  return{s,d,o,use,nFit:ft.length,tLast:tl,dataCum:dc,fits,best:best?best.key:null,qel,tmax,qf}}
+// forecast table from t = 0 to the horizon at monthly or yearly steps: rate and cumulative of each model, rate 0 and cumulative = EUR after its end time
+function forecast(R,o){o=o||{};const st=(o.step||R.s.step)==='year'?DPY:DPM,ok=R.fits.filter(f=>f.ok),H=o.horizon||horizon(R),rows=[];
+  const ts=[];for(let i=0;i*st<=H+1e-9;i++)ts.push(i*st);const C=ok.map(f=>cumSeries(f.key,f.p,ts.map(t=>Math.min(t,f.E.tEnd))));
+  ts.forEach((t,i)=>rows.push({t,cols:ok.map((f,j)=>t<=f.E.tEnd?[rate(f.key,f.p,t),C[j][i]]:[0,f.E.eur])}));return{rows,keys:ok.map(f=>f.key),step:st}}
+// chart / table horizon: the maximum time if given, else the latest end time of the models (at most 100 years), never shorter than the data
+function horizon(R){if(R.tmax>0)return Math.max(R.tmax,R.tLast);let h=R.tLast;for(const f of R.fits)if(f.ok&&isFinite(f.E.tEnd))h=Math.max(h,f.E.tEnd);if(R.fits.some(f=>f.ok&&!isFinite(f.E.tEnd)))h=Math.max(h,50*DPY);return Math.min(h,100*DPY)}
+// =====================================================================
+// ---- Type curves from several wells: multi-well table (well, date or month number, rate [, lateral length]), alignment by production month,
+// optional normalisation, P10 / P50 / P90 and mean per month, decline fits to the type curve and to each well, EUR and b distributions.
+// =====================================================================
+const NULLS_DEF='-999, -999.25, -9999, 9999, 1e30, 1.70141e38';
+const MISS=/^(|-|n\.?d\.?|na|n\/a|nan|null|none)$/i;
+// contract A number decoding: decimal comma / thousands separators (dc = the table uses a decimal comma), unicode minus, missing and below-detection kinds
+function numA(s,dc){let t=String(s==null?'':s).trim().replace(/^"(.*)"$/,'$1').trim().replace(/−/g,'-');
+  if(MISS.test(t))return{kind:'missing',value:null};if(/^</.test(t))return{kind:'below',value:null};
+  t=t.replace(/[\s  ']/g,'');let amb=false;
+  if(dc){if(/^[-+]?\d{1,3}(\.\d{3})+(,\d*)?$/.test(t))t=t.replace(/\./g,'').replace(',','.');else if(/^[-+]?(\d+,\d*|,\d+)([eE][-+]?\d+)?$/.test(t))t=t.replace(',','.')}
+  else if(/^[-+]?\d{1,3}(,\d{3})+(\.\d*)?([eE][-+]?\d+)?$/.test(t)){amb=/^[-+]?\d{1,3},\d{3}$/.test(t);t=t.replace(/,/g,'')}
+  if(/^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(t))return{kind:'ok',value:+t,amb};return{kind:'text',value:null}}
+const isNull=(v,L)=>L.some(s=>v===s||Math.abs(v-s)<=1e-9*Math.abs(s));
+const looksNull=v=>{const a=Math.abs(v),t=String(a);return a>=1e19||/^9{3,}(\.0*)?$/.test(t)||/^9{2,}\.99?$/.test(t)};
+function nullList(t){const L=[],bad=[];for(let k of String(t==null?'':t).split(/[\s;]+/)){k=k.replace(/,+$/,'');if(!k)continue;const r=numA(k,false);if(r.kind==='ok')L.push(r.value);else bad.push(k)}return{list:L,bad}}
+const DCPAT=/(^|[^\d,.])\d+,(\d{1,2}|\d{4,})(?![\d,])/;
+function splitRow(l,sep){return(sep==='ws'?l.trim().split(/\s+/):l.split(sep)).map(x=>x.trim())}
+// delimiter: tab, then ';', then ',' (not when the lines use a decimal comma and whitespace also works), then whitespace; at least 3 fields on 80 % of the lines
+function delim(lines){const ok=sep=>{let c=0;for(const l of lines)if(splitRow(l,sep).length>=3)c++;return c>=.8*lines.length};
+  if(lines.some(l=>l.includes('\t'))&&ok('\t'))return'\t';if(lines.some(l=>l.includes(';'))&&ok(';'))return';';
+  if(lines.some(l=>l.includes(','))&&ok(',')&&!(lines.some(l=>DCPAT.test(l))&&ok('ws')))return',';return ok('ws')?'ws':null}
+const RX={well:/^(well|wells|well ?name|name|uwi|api|id|well ?id|lease)$/,time:/^(date|month|months|time|t|period|prod(uction)? ?(date|month)|month ?(no|number|index))$/,
+  rate:/^(rate|q|oil|gas|water|prod(uction)?|volume|oil ?rate|gas ?rate|value)$/,lat:/^(lateral|lateral ?length|ll|length|perf(orated)? ?length|completed ?length)$/};
+const DATEM=/^(\d{4})[-\/](\d{1,2})(?:[-\/](\d{1,2}))?$/;
+function monthOf(s){const m=DATEM.exec(s);if(!m)return null;const y=+m[1],mo=+m[2];if(mo<1||mo>12)return NaN;if(m[3]!==undefined){const d=+m[3],D=new Date(Date.UTC(y,mo-1,d));if(D.getUTCDate()!==d||D.getUTCMonth()!==mo-1)return NaN}return y*12+mo-1}
+// parse the multi-well table. Every skipped row is counted with its reason and its first line numbers; values equal to a null value are excluded and counted.
+function parseMulti(text,o){o=o||{};const nl=o.nulls||[],raw=String(text||'').split(/\r?\n/),L=[],ln=[];raw.forEach((l,i)=>{if(l.trim()&&l.trim()[0]!=='#'){L.push(l);ln.push(i+1)}});
+  const R={rows:0,wells:[],skip:{},nulls:{},cand:{},amb:0,warn:[],header:null,mode:null,sep:null,dc:false,cols:null,err:null};
+  if(!L.length){R.err='No data.';return R}const sep=delim(L);if(!sep){R.err='Cannot find at least three columns (well, date or month, rate) separated by tab, semicolon, comma or spaces.';return R}
+  R.sep=sep;let F=L.map(l=>splitRow(l,sep));R.dc=sep===';'||F.some(f=>f.slice(1).some(x=>/^[-+]?\d+,(\d{1,2}|\d{4,})$/.test(x.trim())||/^[-+]?\d{1,3}(\.\d{3})+,\d+$/.test(x.trim())));
+  const h0=F[0].map(x=>x.toLowerCase().replace(/\s*[\[(].*?[\])]\s*/g,'').trim());let cols={well:0,time:1,rate:2,lat:F[0].length>3?3:-1},start=0;
+  const isHead=monthOf(F[0][1]||'')===null&&numA(F[0][1],R.dc).kind!=='ok'&&numA(F[0][2],R.dc).kind!=='ok';
+  if(isHead){R.header=F[0];start=1;const f=k=>h0.findIndex(x=>RX[k].test(x));const w=f('well'),t=f('time'),r=f('rate'),l=f('lat');
+    if(w>=0)cols.well=w;if(t>=0)cols.time=t;if(r>=0)cols.rate=r;else{const c=[0,1,2,3].find(i=>i<h0.length&&i!==cols.well&&i!==cols.time);if(c!==undefined)cols.rate=c}cols.lat=l>=0?l:(F[0].length>3&&![cols.well,cols.time,cols.rate].includes(3)?3:-1)}
+  R.cols=cols;const add=(k,i)=>{const e=R.skip[k]||(R.skip[k]={n:0,lines:[]});e.n++;if(e.lines.length<5)e.lines.push(ln[i])},W=new Map();
+  for(let i=start;i<F.length;i++){const f=F[i];R.rows++;const name=(f[cols.well]||'').replace(/^"(.*)"$/,'$1').trim();if(!name){add('well name missing',i);continue}
+    const ts=(f[cols.time]||'').replace(/^"(.*)"$/,'$1').trim();let m=monthOf(ts),md='date';
+    if(m===null){const r=numA(ts,R.dc);if(r.kind!=='ok'){add(r.kind==='missing'?'date or month missing':'date or month not understood',i);continue}if(!Number.isInteger(r.value)||r.value<0){add('month number not a whole number ≥ 0',i);continue}m=r.value;md='num'}
+    else if(isNaN(m)){add('invalid date',i);continue}
+    if(R.mode&&md!==R.mode){add('mixes dates and month numbers',i);continue}
+    const q=numA(f[cols.rate],R.dc);if(q.kind!=='ok'){add(q.kind==='missing'?'rate missing':q.kind==='below'?'rate below detection limit':'rate not a number',i);continue}if(q.amb)R.amb++;
+    if(isNull(q.value,nl)){const s=nl.find(x=>q.value===x||Math.abs(q.value-x)<=1e-9*Math.abs(x));R.nulls[s]=(R.nulls[s]||0)+1;add('null value',i);continue}
+    if(q.value<0){add('negative rate',i);continue}if(looksNull(q.value))R.cand[q.value]=(R.cand[q.value]||0)+1;
+    R.mode=md;let w=W.get(name);if(!w){w={name,recs:new Map(),lat:NaN,latConf:false};W.set(name,w)}
+    if(w.recs.has(m)){add('duplicate month of the same well (first row kept)',i);continue}w.recs.set(m,q.value);
+    if(cols.lat>=0){const lv=numA(f[cols.lat],R.dc);if(lv.kind==='ok'&&lv.value>0&&!isNull(lv.value,nl)){if(isNaN(w.lat))w.lat=lv.value;else if(Math.abs(lv.value-w.lat)>1e-9*w.lat)w.latConf=true}}}
+  for(const w of W.values()){const ms=[...w.recs.keys()].sort((a,b)=>a-b),m0=ms[0],q=new Array(ms[ms.length-1]-m0+1).fill(NaN);for(const m of ms)q[m-m0]=w.recs.get(m);
+    R.wells.push({name:w.name,m0,q,lat:w.lat,nRec:ms.length});if(w.latConf)R.warn.push('Well '+w.name+': several lateral lengths, the first one is used.')}
+  for(const [v,n] of Object.entries(R.cand))if(n>=2)R.warn.push(v+' appears '+n+' times in the rate column: a null value not in the list? It is used as data.');
+  if(R.amb)R.warn.push(R.amb+' rate(s) like 1,234 read with a thousands separator (no decimal comma elsewhere in the table).');
+  R.skipped=Object.values(R.skip).reduce((a,e)=>a+e.n,0);return R}
+// Hyndman & Fan type 7 sample quantile (linear interpolation between order statistics) of an ascending array
+function quantile(s,p){const n=s.length;if(!n)return NaN;const h=(n-1)*p,lo=Math.floor(h),hi=Math.min(n-1,lo+1);return s[lo]+(h-lo)*(s[hi]-s[lo])}
+// align: month 1 = first month with a rate > 0 ('first') or the month of the highest rate ('peak'); normalise: none, to a reference lateral length (q Lref / L) or by the peak rate (q / qpeak)
+function alignWells(P,o){o=o||{};const align=o.align==='peak'?'peak':'first',norm=['lateral','peak'].includes(o.norm)?o.norm:'none',ex=[],out=[];
+  const lats=P.wells.map(w=>w.lat).filter(v=>v>0).sort((a,b)=>a-b),lref=+o.lref>0?+o.lref:quantile(lats,.5);
+  for(const w of P.wells){let s=-1,mx=-1;for(let i=0;i<w.q.length;i++)if(w.q[i]>0){if(s<0)s=i;if(w.q[i]>mx)mx=w.q[i]}
+    if(s<0){ex.push({name:w.name,reason:'no month with a rate above 0'});continue}if(align==='peak')s=w.q.indexOf(mx);
+    let f=1;if(norm==='lateral'){if(!(w.lat>0)){ex.push({name:w.name,reason:'no lateral length'});continue}f=lref/w.lat}else if(norm==='peak')f=1/mx;
+    const q=w.q.slice(s).map(v=>v*f);out.push({name:w.name,m0:w.m0,start:w.m0+s,skipped:s,q,f,lat:w.lat,peak:mx,nPos:q.filter(v=>v>0).length,nZero:q.filter(v=>v===0).length})}
+  return{wells:out,excluded:ex,align,norm,lref:norm==='lateral'?lref:NaN}}
+// per month m = 1, 2, ...: wells with a rate > 0 that month (zero and missing months are not counted), P10 (high: 10 % of the wells above), P50, P90 (low) and mean
+function typeCurve(A,o){o=o||{};const minW=Math.max(1,Math.round(+o.minWells||5)),nW=A.wells.length,M=Math.max(0,...A.wells.map(w=>w.q.length)),months=[];
+  for(let m=0;m<M;m++){const v=[];let nz=0;for(const w of A.wells){const x=w.q[m];if(x>0)v.push(x);else if(x===0)nz++}v.sort((a,b)=>a-b);const n=v.length;
+    months.push({m:m+1,n,nz,p10:quantile(v,.9),p50:quantile(v,.5),p90:quantile(v,.1),mean:n?v.reduce((a,b)=>a+b,0)/n:NaN,ok:n>=minW,half:n<.5*nW})}
+  let lastOk=0;months.forEach(x=>{if(x.ok)lastOk=x.m});const firstHalf=(months.find(x=>x.half)||{}).m||null;
+  return{months,nWells:nW,minWells:minW,lastOk,firstHalf}}
+const tMid=m=>(m-.5)*DPM;   // mid-month time in days of production month m
+// rate vs cumulative of monthly data (rates per day): cumulative at mid-month = sum of the previous months + half of the current one (30.44 days per month)
+function rateCumData(q){const out=[];let c=0;for(let i=0;i<q.length;i++){const v=q[i]>0?q[i]:0;out.push(q[i]>0?{m:i+1,q:q[i],np:c+v*DPM/2}:{m:i+1,q:q[i],np:NaN});c+=v*DPM}return out}
+// exponential part of a fitted model on the rate-cumulative plot: q = q0 - D (Np - Np0), a straight line of slope -D (whole curve for the exponential, after the switch to Dmin for the modified hyperbolic)
+function expLine(key,p){if(key==='exp')return{D:p.Di,q0:p.qi,np0:0,t0:0,from:'start'};if(key==='mhyp'&&p.Dmin>0){const s=tSwitch(p);if(isFinite(s))return{D:p.Dmin,q0:rate('mhyp',p,s),np0:cum('mhyp',p,s),t0:s,from:'switch'}}return null}
+// whole type-curve analysis. o: {align, norm, lref, minWells, model, nulls, qPer, bmax, dmin, qel, tmax (days)}
+function runTC(o){o=o||{};const qf=o.qPer==='month'?1/DPM:1,key=ORDER.includes(o.model)?o.model:'mhyp',fo={bmax:o.bmax,dmin:o.dmin,tu:DPM},nl=nullList(o.nulls==null?NULLS_DEF:o.nulls);
+  const P=parseMulti(o.text,{nulls:nl.list}),res={P,nullBad:nl.bad,key,qf,o};if(P.err||!P.wells.length){res.err=P.err||'No valid row.';return res}
+  const A=alignWells(P,o),TC=typeCurve(A,o),qel=(+o.qel>0?+o.qel:0)*qf,tmax=+o.tmax>0?+o.tmax:Infinity,E={qel,tmax};Object.assign(res,{A,TC,qel,tmax:isFinite(tmax)?tmax:0});
+  // fits to the type curves: months with at least minWells wells
+  res.tcFits={};for(const s of ['p10','p50','p90','mean']){const pts=TC.months.filter(x=>x.ok&&x[s]>0),t=pts.map(x=>tMid(x.m)),q=pts.map(x=>x[s]*qf),r=fit(key,t,q,fo);
+    if(r.ok){const tl=t[t.length-1];r.E=eur(key,r.p,{qel,tmax:o.tmax,from:tl});r.tLast=tl}res.tcFits[s]=r}
+  // each well: fit to its own positive months, EUR to the same limits
+  res.wells=A.wells.map(w=>{const t=[],q=[];w.q.forEach((v,i)=>{if(v>0){t.push(tMid(i+1));q.push(v*qf)}});const r=fit(key,t,q,fo),x={name:w.name,n:t.length,fit:r};
+    if(r.ok){const tl=t[t.length-1];x.E=eur(key,r.p,{qel,tmax:o.tmax,from:tl});x.eur=x.E.eur;x.b=r.p.b;x.atB=r.atBound}return x});
+  const eu=res.wells.filter(w=>w.fit.ok&&isFinite(w.eur)).map(w=>w.eur).sort((a,b)=>a-b);
+  res.eurStats={n:eu.length,unbounded:res.wells.filter(w=>w.fit.ok&&!isFinite(w.eur)).length,notFit:res.wells.filter(w=>!w.fit.ok).length,p90:quantile(eu,.1),p50:quantile(eu,.5),p10:quantile(eu,.9),mean:eu.length?eu.reduce((a,b)=>a+b,0)/eu.length:NaN,vals:eu};
+  res.bvals=MODELS[key].nl(fo).some(v=>v.key==='b')?res.wells.filter(w=>w.fit.ok).map(w=>w.b):null;return res}
+// histogram: counts in bins [lo + i w, lo + (i + 1) w), the last bin closed; values outside are counted apart
+function histogram(vals,lo,hi,nb){const w=(hi-lo)/nb,c=new Array(nb).fill(0);let out=0;for(const v of vals){if(!(v>=lo&&v<=hi)){out++;continue}c[Math.min(nb-1,Math.floor((v-lo)/w))]++}return{counts:c,lo,hi,w,out}}
+// synthetic multi-well example: 30 wells, modified hyperbolic (Dmin 8 %/yr), lateral 5000-10000 ft, qi proportional to the lateral with lognormal scatter, b 0.4-1.4, one ramp-up month for every third well,
+// first production 2014-01 to 2021-12, all histories end in 2024-12 (older wells have longer records), lognormal noise sigma 0.08, a few shut-in months (0) and one -999 null
+function exampleMulti(o){o=Object.assign({wells:30,seed:20261130,sigma:.08},o||{});const R=rng(o.seed),g=()=>{let u=R();if(u<1e-12)u=1e-12;return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*R())},L=['well,date,oil_rate,lateral_ft'],truth=[];
+  for(let k=0;k<o.wells;k++){const lat=Math.round((5000+5000*R())/10)*10,p={qi:600*lat/7500*Math.exp(.3*g()),Di:(.6+.8*R())/DPY,b:.4+R(),Dmin:.08/DPY},s=2014*12+Math.floor(R()*96),end=2024*12+11,name='W-'+String(k+1).padStart(2,'0');truth.push({name,lat,...p,ramp:k%3===0});
+    for(let m=s;m<=end;m++){const i=m-s,y=Math.floor(m/12),mo=m%12+1;let q=rate('mhyp',p,tMid(k%3===0?Math.max(1,i):i+1))*Math.exp(o.sigma*g());if(k%3===0&&i===0)q*=.55;
+      let v=+q.toFixed(1);if(R()<.012&&i>3)v=0;if(k===4&&i===10)v=-999;L.push(name+','+y+'-'+String(mo).padStart(2,'0')+','+v+','+lat)}}
+  return{text:L.join('\n'),truth}}
+return{DPY,DPM,MODELS,ORDER,gammaln,gammp,integrate,rate,decl,cum,cumNum,cumSeries,cumInf,tAtRate,eur,tSwitch,nm,fit,profile,parse,dataCum,rng,example,EXP,defaults,clean,run,forecast,horizon,isoOf,
+  NULLS_DEF,numA,nullList,parseMulti,quantile,alignWells,typeCurve,tMid,rateCumData,expLine,runTC,histogram,exampleMulti,tcOpts};
+})();
+</script><script>
+const $=id=>document.getElementById(id),D=window.DCA;
+// one colour per model, fixed (it follows the model, not its rank): the validated categorical palette in its order (blue, orange, aqua, yellow, magenta, green, violet); data in ink
+const COL={exp:'#2a78d6',harm:'#eb6834',hyp:'#1baf7a',mhyp:'#eda100',duong:'#e87ba4',sepd:'#008300',ple:'#6250d6'};
+const SHORT={exp:'Exponential',harm:'Harmonic',hyp:'Hyperbolic',mhyp:'Modified hyperbolic',duong:'Duong',sepd:'SEPD',ple:'PLE'};
+let S=D.clean({text:D.example()}),R=null,synth=true;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const g3=x=>!isFinite(x)?(x>0?'∞':'—'):x===0?'0':Math.abs(x)>=1e4||Math.abs(x)<1e-3?x.toExponential(2):(+x.toPrecision(3)).toString();
+const vf=x=>!isFinite(x)?(x>0?'unbounded':'—'):Math.round(x).toLocaleString('en-US');
+function say(t){const m=$('msg');m.textContent=t;setTimeout(()=>{if(m.textContent===t)m.textContent=''},3500)}
+// download-begin
+function download(name,data,mime){const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type:mime||'text/plain;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+// download-end
+function pngOf(cv,name){cv.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)})}
+const rUnit=()=>(S.vol||'unit')+'/'+(S.qPer==='month'?'month':'d'),vUnit=()=>S.vol||'unit';
+const axF=()=>S.axis==='days'?1:S.axis==='months'?D.DPM:D.DPY;
+// ---- inputs
+function renderInputs(){$('tcModel').innerHTML=D.ORDER.map(k=>'<option value="'+k+'">'+esc(D.MODELS[k].name)+'</option>').join('');$('txt').value=S.text;$('tcTxt').value=S.tcText;setMode(S.mode);
+  $('tcSynth').innerHTML=tcSynth?'<span class="synth" title="Generated by the page: 30 wells, modified hyperbolic (b 0.4-1.4, Di 0.6-1.4 /yr nominal, Dmin 8 %/yr), qi proportional to the lateral (5000-10000 ft) with lognormal scatter, a low first month for every third well, first production 2014-01 to 2021-12, all records ending 2024-12, lognormal noise sigma 0.08, a few zero months and one -999. Seeded generator. Not real wells.">synthetic data</span>':'';document.querySelectorAll('aside [data-k]').forEach(e=>{const v=S[e.dataset.k];e.value=v===null||v===undefined?'':v});
+  $('mList').innerHTML=D.ORDER.map(k=>`<label class="chk"><input type="checkbox" data-m="${k}"${S.models[k]?' checked':''}><i style="background:${COL[k]}"></i>${esc(D.MODELS[k].name)}</label>`).join('');
+  $('synthTag').innerHTML=synth?'<span class="synth" title="Generated by the page: modified hyperbolic qi 1000/d, Di 0.8 /yr nominal, b 1.2, Dmin 8 %/yr, monthly from 2015-01-01, multiplicative lognormal noise σ = 0.05 from a seeded generator (mulberry32). Not a real well.">synthetic data</span>':'';labels()}
+function labels(){$('qelLab').textContent='Economic limit q_el, '+rUnit()}
+document.querySelector('aside').addEventListener('input',e=>{const t=e.target;
+  if(t.id==='txt'){S.text=t.value;if(synth){synth=false;$('synthTag').innerHTML=''}}
+  else if(t.id==='tcTxt'){S.tcText=t.value;if(tcSynth){tcSynth=false;$('tcSynth').innerHTML=''}}
+  else if(t.dataset.m){S.models[t.dataset.m]=t.checked}
+  else if(t.dataset.k){const k=t.dataset.k;S[k]=t.tagName==='SELECT'||t.type==='text'?t.value:(t.value===''?null:+t.value);labels()}else return;update()});
+let timer=0;function update(){clearTimeout(timer);timer=setTimeout(compute,150)}
+// ---- compute and tables
+function parText(f,qf,tuM){qf=qf||R.qf;const p=f.p,q=v=>g3(v/qf)+' '+esc(S.tcNorm==='peak'&&tuM?'(q/qpeak)/d':rUnit()),dd=v=>g3(v)+' /d ('+g3(v*D.DPY*100)+' %/yr)',tu=(tuM!==undefined?tuM:R.o.tu>1)?'month':'day';
+  switch(f.key){case'exp':case'harm':return`qi = ${q(p.qi)}; Di = ${dd(p.Di)}`;
+   case'hyp':return`qi = ${q(p.qi)}; Di = ${dd(p.Di)}; b = ${g3(p.b)}`;
+   case'mhyp':{const s=D.tSwitch(p);return`qi = ${q(p.qi)}; Di = ${dd(p.Di)}; b = ${g3(p.b)}; Dmin = ${g3(S.dmin)} %/yr; switch at ${isFinite(s)?g3(s/D.DPY)+' yr':'never'}`}
+   case'duong':return`q1 = ${q(p.qi)} (rate at t = 1 ${tu}); a = ${g3(p.a)} /${tu}<sup>1−m</sup>; m = ${g3(p.m)}; t in ${tu}s`;
+   case'sepd':return`qi = ${q(p.qi)}; τ = ${g3(p.tau)} d (${g3(p.tau/D.DPY)} yr); n = ${g3(p.n)}`;
+   case'ple':return`qi = ${q(p.qi)}; D∞ = ${dd(p.Dinf)}; Di = ${g3(p.Di)} /d<sup>n</sup>; n = ${g3(p.n)}`}return''}
+function compute(){if(S.mode==='tc'){computeTC();return}try{R=D.run(S)}catch(err){$('vBanner').style.display='';$('vBanner').textContent='Error: '+err.message;return}
+  const d=R.d,bn=$('vBanner'),pm=$('pMsg');
+  pm.className='msg'+(d.bad.length?' err':'');
+  pm.innerHTML=`${d.n} point(s)${d.dates?', dates from '+d.d0+' (day 0)':''}${d.cum?', cumulative column read':''}; ${R.nFit} in the fit.`+
+    (d.bad.length?'<br>'+d.bad.length+' line(s) skipped: '+d.bad.slice(0,5).map(b=>'line '+b.line+' ('+esc(b.reason)+')').join('; ')+(d.bad.length>5?'; …':''):'')+d.warn.map(w=>'<br><span class="warn">'+esc(w)+'</span>').join('')+
+    (d.dates&&S.tUnit==='months'?'<br>Dates given: the time unit selector is not used.':'');
+  const ok=R.fits.filter(f=>f.ok),fails=R.fits.filter(f=>!f.ok);
+  bn.style.display=ok.length?'none':'';bn.textContent=ok.length?'':(R.fits.length?'No model could be fitted: '+R.nFit+' point(s) in the fit window (more than 4 are needed for every model).':'Check at least one model.');
+  const qL=d.n?d.q[d.n-1]/R.qf:NaN,cL=d.n?R.dataCum[d.n-1]:NaN,fin=ok.map(f=>f.E.eur).filter(isFinite),rem=ok.map(f=>f.remaining).filter(isFinite),B=ok.find(f=>f.key===R.best);
+  const T=[['Points fitted',R.nFit+' / '+d.n,'',R.d.n?'last at '+g3(R.tLast/D.DPY)+' yr':''],['Last rate, '+rUnit(),g3(qL),'',d.n?'data':''],['Cumulative to last point, '+vUnit(),vf(cL),'',d.cum?'given column':'trapezoid of the rates'],
+    ['Best AIC',B?SHORT[B.key]:'—','key',B?'fit to history only, not a forecast ranking':''],['EUR range, '+vUnit(),fin.length?vf(Math.min(...fin))+' – '+vf(Math.max(...fin)):'—','key2',fin.length<ok.length?(ok.length-fin.length)+' unbounded':'over the fitted models'],
+    ['Remaining range, '+vUnit(),rem.length?vf(Math.min(...rem))+' – '+vf(Math.max(...rem)):'—','','EUR − model cumulative at last point']];
+  $('tiles').innerHTML=T.map(([a,b,k,s])=>`<div class="tile ${k}"><small>${esc(a)}</small><b>${b}</b><small>${esc(s)}</small></div>`).join('');
+  const lim=R.qel>0||R.tmax>0;
+  $('parT').innerHTML=`<thead><tr><th class="l">Model</th><th class="l">Parameters</th><th>RMSE ln q</th><th>R²</th><th>AIC</th><th>ΔAIC</th><th>Time to q_el, yr</th><th>EUR, ${esc(vUnit())}</th><th>Cum. at last point</th><th>Remaining</th></tr></thead><tbody>`+
+    R.fits.map(f=>f.ok?`<tr class="${f.key===R.best?'best':''}"><td class="l"><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${COL[f.key]};margin-right:5px"></i>${esc(f.name)}${f.key===R.best?' <b>(best AIC)</b>':''}</td><td class="par">${parText(f)}${f.warn.map(w=>'<br><span class="warn">'+esc(w)+'</span>').join('')}</td>
+      <td>${g3(f.rmse)}</td><td>${f.r2.toFixed(4)}</td><td>${f.aic.toFixed(1)}</td><td>${f.dAic.toFixed(1)}</td><td>${isFinite(f.E.tq)?g3(f.E.tq/D.DPY):'—'}</td><td>${vf(f.E.eur)}${f.E.by==='time'?' <small>(time)</small>':''}</td><td>${vf(f.npLast)}</td><td>${vf(f.remaining)}</td></tr>`:
+      `<tr><td class="l">${esc(f.name)}</td><td class="par warn" colspan="9">Not fitted: ${esc(f.msg)}</td></tr>`).join('')+'</tbody>';
+  $('parNote').innerHTML=`A better fit is not a better forecast: compare the EURs, not only the AIC.<span class="tt r up" tabindex="0" data-tip="A better fit to the history does not mean a better forecast: compare the EURs, not only the AIC. ΔAIC below about 2 is no real difference. Arps b &gt; 1 (common in unconventional wells during transient flow) has no finite cumulative: use the modified hyperbolic with a terminal decline, or an economic limit and a maximum time.">?</span> ${lim?'EUR to '+(R.qel>0?'q_el = '+g3(S.qel)+' '+esc(rUnit()):'')+(R.qel>0&&R.tmax>0?' or ':'')+(R.tmax>0?g3(S.tmaxYr)+' years':'')+', whichever comes first; “(time)” marks an EUR stopped by the maximum time.':'<span class="warn">No economic limit and no maximum time: EUR to infinity.</span>'}`;
+  draw()}
+// ---- charts
+function ticks(a,b,n){const sp=b-a||1,s0=sp/(n||5),p=Math.pow(10,Math.floor(Math.log10(s0))),f=s0/p,st=(f<1.5?1:f<3?2:f<7?5:10)*p,o=[];for(let v=Math.ceil(a/st-1e-9)*st;v<=b+st*1e-9;v+=st)o.push(Math.abs(v)<st*1e-9?0:v);return o}
+const fa=v=>{const a=Math.abs(v);return a>=1e9?+(v/1e9).toPrecision(3)+'G':a>=1e6?+(v/1e6).toPrecision(3)+'M':a>=1e4?+(v/1e3).toPrecision(3)+'k':+v.toPrecision(4)+''};
+function chart(id,o,msg){const cv=$(id),r=cv.getBoundingClientRect(),dpr=window.devicePixelRatio||1,W=r.width||600,H=r.height||340;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle='#fff';c.fillRect(0,0,W,H);c.font='11px Inter,sans-serif';
+  if(!o){c.fillStyle='#5c5a52';c.textAlign='center';c.fillText(msg||'No fitted model',W/2,H/2);return}
+  const m={l:58,r:14,t:12,b:40},pw=W-m.l-m.r,ph=H-m.t-m.b,ly=o.logy,ty=v=>ly?Math.log10(v):v,y0=ty(o.ymin),y1=ty(o.ymax),
+    X=x=>m.l+(x-o.xmin)/(o.xmax-o.xmin)*pw,Y=y=>m.t+(1-(ty(y)-y0)/(y1-y0))*ph;
+  c.lineWidth=1;c.textAlign='right';c.textBaseline='middle';
+  if(ly){const nd=y1-y0;for(let e=Math.floor(y0);e<=Math.ceil(y1);e++)for(const k of [1,2,5]){const v=k*Math.pow(10,e);if(v<o.ymin*.999||v>o.ymax*1.001)continue;c.strokeStyle=k===1?'#d6d1c2':'#eeece6';c.beginPath();c.moveTo(m.l,Y(v));c.lineTo(W-m.r,Y(v));c.stroke();if(k===1||nd<=2){c.fillStyle='#5c5a52';c.fillText(fa(v),m.l-5,Y(v))}}}
+  else for(const v of ticks(o.ymin,o.ymax,5)){c.strokeStyle='#e2ded3';c.beginPath();c.moveTo(m.l,Y(v));c.lineTo(W-m.r,Y(v));c.stroke();c.fillStyle='#5c5a52';c.fillText(fa(v),m.l-5,Y(v))}
+  c.textAlign='center';c.textBaseline='top';for(const v of ticks(o.xmin,o.xmax,Math.max(3,Math.round(pw/90)))){c.strokeStyle='#eeece6';c.beginPath();c.moveTo(X(v),m.t);c.lineTo(X(v),m.t+ph);c.stroke();c.fillStyle='#5c5a52';c.fillText(fa(v),X(v),m.t+ph+4)}
+  c.fillText(o.xlab,m.l+pw/2,m.t+ph+20);c.save();c.translate(12,m.t+ph/2);c.rotate(-Math.PI/2);c.textBaseline='middle';c.fillText(o.ylab,0,0);c.restore();
+  c.strokeStyle='#c9c4b6';c.strokeRect(m.l,m.t,pw,ph);
+  c.save();c.beginPath();c.rect(m.l,m.t,pw,ph);c.clip();
+  if(o.vline!=null){c.strokeStyle='#5c5a52';c.setLineDash([2,3]);c.beginPath();c.moveTo(X(o.vline),m.t);c.lineTo(X(o.vline),m.t+ph);c.stroke();c.setLineDash([])}
+  if(o.hline>0){c.strokeStyle='#232220';c.setLineDash([6,4]);c.beginPath();c.moveTo(m.l,Y(o.hline));c.lineTo(W-m.r,Y(o.hline));c.stroke();c.setLineDash([])}
+  const okp=(x,y)=>isFinite(x)&&isFinite(y)&&(!ly||y>0);
+  for(const s of o.series){if(s.kind==='vshade'){const x0=Math.max(m.l,X(s.x0)),x1=Math.min(m.l+pw,X(s.x1));if(x1>x0){c.fillStyle=s.col;c.fillRect(x0,m.t,x1-x0,ph);if(s.hatch){c.strokeStyle='rgba(92,90,82,.25)';c.lineWidth=1;c.beginPath();for(let x=x0-ph;x<x1;x+=8){c.moveTo(x,m.t+ph);c.lineTo(x+ph,m.t)}c.save();c.beginPath();c.rect(x0,m.t,x1-x0,ph);c.clip();c.stroke();c.restore()}}continue}
+    if(s.kind==='band'){const P=s.pts.filter(p=>okp(p[0],p[1])&&okp(p[0],p[2]));if(P.length>1){c.fillStyle=s.col;c.beginPath();P.forEach((p,i)=>i?c.lineTo(X(p[0]),Y(p[2])):c.moveTo(X(p[0]),Y(p[2])));for(let i=P.length-1;i>=0;i--)c.lineTo(X(P[i][0]),Y(P[i][1]));c.closePath();c.fill()}continue}
+    if(s.kind==='bar'){c.fillStyle=s.col;for(const [a,b,y] of s.pts)if(y>0)c.fillRect(X(a),Y(y),Math.max(1,X(b)-X(a)),Y(o.ymin)-Y(y));continue}
+    if(s.kind==='line'){c.strokeStyle=s.col;c.lineWidth=s.w||2;c.setLineDash(s.dash?[6,4]:[]);c.beginPath();let pen=false;
+      for(const [x,y] of s.pts){if(!okp(x,y)){pen=false;continue}const yy=ly?Math.max(y,o.ymin*1e-3):y,py=Y(yy);if(pen)c.lineTo(X(x),py);else c.moveTo(X(x),py);pen=true}c.stroke();c.setLineDash([])}
+    else for(const [x,y] of s.pts){if(!okp(x,y))continue;c.beginPath();c.arc(X(x),Y(y),2.4,0,7);if(s.kind==='hollow'){c.strokeStyle='#9a968a';c.lineWidth=1;c.stroke()}else{c.fillStyle=s.col;c.fill()}}}
+  c.restore();
+  const L=o.legend;if(L&&L.length){c.font='11px Inter,sans-serif';const lw=Math.max(...L.map(l=>c.measureText(l[1]).width))+30,lh=15,x0=W-m.r-lw-6,yy=o.legBottom?m.t+ph-L.length*lh-12:m.t+6;
+    c.fillStyle='rgba(255,255,255,.9)';c.fillRect(x0,yy,lw,L.length*lh+6);c.strokeStyle='#c9c4b6';c.strokeRect(x0,yy,lw,L.length*lh+6);c.textAlign='left';c.textBaseline='middle';
+    L.forEach(([col,name,dot],i)=>{const y=yy+9+i*lh;if(dot){c.fillStyle=col;c.beginPath();c.arc(x0+12,y,2.6,0,7);c.fill()}else{c.strokeStyle=col;c.lineWidth=2;c.beginPath();c.moveTo(x0+5,y);c.lineTo(x0+20,y);c.stroke()}c.fillStyle='#232220';c.fillText(name,x0+25,y)})}}
+function draw(){if(!R)return;const ok=R.fits.filter(f=>f.ok),d=R.d;if(!ok.length||!d.n){['cvRt','cvRq','cvCt'].forEach(id=>chart(id,null));return}
+  const af=axF(),H=D.horizon(R),N=360,ts=[];for(let i=0;i<=N;i++)ts.push(H*i/N);ts.push(R.tLast);ts.sort((a,b)=>a-b);
+  const C=ok.map(f=>{const tt=ts.filter(t=>t<=f.E.tEnd);if(isFinite(f.E.tEnd)&&f.E.tEnd<=H)tt.push(f.E.tEnd);const cs=D.cumSeries(f.key,f.p,tt);return{f,pts:tt.map((t,i)=>({t,q:D.rate(f.key,f.p,t)/R.qf,c:cs[i]}))}});
+  const qd=d.q.map(q=>q/R.qf),pos=qd.filter(q=>q>0),qel=S.qel,
+    lo=Math.min(...pos,qel>0?qel:Infinity),ymin=lo*.6,ymax=Math.max(...pos)*1.6;
+  const leg=[['#232220','data',true],...ok.map(f=>[COL[f.key],SHORT[f.key]+(f.key===R.best?' (best AIC)':'')])],dataS=(fx,fy)=>[{kind:'dot',col:'#232220',pts:d.t.map((t,i)=>R.use[i]?[fx(i),fy(i)]:[NaN,NaN])},{kind:'hollow',pts:d.t.map((t,i)=>R.use[i]?[NaN,NaN]:[fx(i),fy(i)])}],
+    split=(c,fx,fy)=>[{kind:'line',col:COL[c.f.key],pts:c.pts.filter(p=>p.t<=R.tLast).map(p=>[fx(p),fy(p)])},{kind:'line',col:COL[c.f.key],dash:true,pts:c.pts.filter(p=>p.t>=R.tLast).map(p=>[fx(p),fy(p)])}];
+  const xl='Time, '+S.axis+(d.dates?' from '+d.d0:'');
+  chart('cvRt',{logy:true,xmin:0,xmax:H/af,ymin,ymax,xlab:xl,ylab:'Rate, '+rUnit(),vline:R.tLast/af,hline:qel,legend:leg,
+    series:[...C.flatMap(c=>split(c,p=>p.t/af,p=>p.q)),...dataS(i=>d.t[i]/af,i=>qd[i])]});
+  const dc=R.dataCum,cmax=Math.max(dc[dc.length-1]||0,...C.map(c=>c.pts.length?c.pts[c.pts.length-1].c:0))*1.05||1;
+  chart('cvRq',{xmin:0,xmax:cmax,ymin:0,ymax:Math.max(...pos)*1.15,xlab:'Cumulative, '+vUnit(),ylab:'Rate, '+rUnit(),hline:qel,legend:leg,
+    series:[...C.flatMap(c=>split(c,p=>p.c,p=>p.q)),...dataS(i=>dc[i],i=>qd[i])]});
+  chart('cvCt',{legBottom:true,xmin:0,xmax:H/af,ymin:0,ymax:cmax,xlab:xl,ylab:'Cumulative, '+vUnit(),vline:R.tLast/af,legend:leg,
+    series:[...C.flatMap(c=>split(c,p=>p.t/af,p=>p.c)),...dataS(i=>d.t[i]/af,i=>dc[i])]})}
+window.addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(()=>S.mode==='tc'?drawTC():draw(),100)});
+document.querySelectorAll('[data-png]').forEach(b=>b.onclick=()=>pngOf($(b.dataset.png),'dca_'+b.dataset.png.slice(2).toLowerCase()+'.png'));
+// ---- type curve (several wells)
+let RT=null,tcSynth=false;
+const TCC={p50:'#2a78d6',mean:'#eb6834',fit:'#1baf7a',well:'#c9c4b6'};
+function setMode(m){S.mode=m==='tc'?'tc':'single';const tc=S.mode==='tc';$('tabS').classList.toggle('on',!tc);$('tabT').classList.toggle('on',tc);
+  $('swMain').hidden=tc;$('tcMain').hidden=!tc;$('swPanel').hidden=tc;$('tcPanel').hidden=!tc;document.querySelectorAll('.sw').forEach(e=>e.hidden=tc);document.querySelectorAll('.tcOnly').forEach(e=>e.hidden=!tc);
+  $('bFc').hidden=tc;$('bPar').hidden=tc}
+$('tabS').onclick=()=>{setMode('single');compute()};$('tabT').onclick=()=>{setMode('tc');compute()};
+const monthIso=m=>Math.floor(m/12)+'-'+String(m%12+1).padStart(2,'0');
+function tcClear(msg){RT=null;$('tcTiles').innerHTML='';$('tcFitT').innerHTML='';$('tcWellT').innerHTML='';$('tcNote').innerHTML='';$('tqNote').innerHTML='';
+  const b=$('tcBanner');b.style.display=msg?'':'none';b.textContent=msg||'';['cvTc','cvN','cvTq','cvEur','cvB'].forEach(id=>chart(id,null,'No data'))}
+function computeTC(){let r;try{r=D.runTC(D.tcOpts(S))}catch(err){tcClear('Error: '+err.message);return}
+  const P=r.P,m=$('tcMsg'),sk=Object.entries(P.skip||{});
+  const load=P.err?'':`${P.rows} row(s) read, ${P.skipped} skipped${sk.length?' ('+sk.map(([k,e])=>e.n+' '+esc(k)+': line '+e.lines.join(', ')+(e.n>e.lines.length?', …':'')).join('; ')+')':''}; ${P.wells.length} well(s)`+
+    (P.cols?`; columns: well = ${P.header?esc(P.header[P.cols.well]):1+P.cols.well}, ${P.mode==='num'?'month':'date'} = ${P.header?esc(P.header[P.cols.time]):1+P.cols.time}, rate = ${P.header?esc(P.header[P.cols.rate]):1+P.cols.rate}${P.cols.lat>=0?', lateral = '+(P.header?esc(P.header[P.cols.lat]):1+P.cols.lat):''}`:'')+
+    (P.dc?'; decimal comma':'')+Object.entries(P.nulls||{}).map(([v,n])=>`<br>${n} value(s) equal to the null value ${esc(v)} excluded.`).join('')+(r.nullBad.length?'<br><span class="warn">Not understood in the null list: '+esc(r.nullBad.join(', '))+'</span>':'')+(P.warn||[]).map(w=>'<br><span class="warn">'+esc(w)+'</span>').join('');
+  m.className='msg'+(r.err||P.skipped?' err':'');
+  if(r.err){m.innerHTML=(load?load+'<br>':'')+esc(r.err);tcClear(r.err+' The previous results were removed.');return}
+  const A=r.A,TC=r.TC;
+  m.innerHTML=load+(A.excluded.length?'<br><span class="warn">'+A.excluded.length+' well(s) left out: '+A.excluded.slice(0,6).map(e=>esc(e.name)+' ('+esc(e.reason)+')').join('; ')+(A.excluded.length>6?'; …':'')+'</span>':'')+
+    (S.tcNorm==='lateral'?`<br>Rates normalised to a lateral of ${g3(A.lref)}${S.tcLref?'':' (median of the wells)'}: q × L<sub>ref</sub> / L.`:S.tcNorm==='peak'?'<br>Rates divided by each well\'s peak rate (dimensionless).':'');
+  if(!A.wells.length){tcClear('No well with production.');return}
+  RT=r;$('tcBanner').style.display='none';
+  const ru=S.tcNorm==='peak'?'q / q peak':rUnit(),vu=S.tcNorm==='peak'?'q/qpeak × d':vUnit(),f50=r.tcFits.p50,E=r.eurStats;
+  const T=[['Wells',A.wells.length+(A.excluded.length?' (+'+A.excluded.length+' left out)':''),'',A.align==='peak'?'month 1 = peak month':'month 1 = first production'],
+    ['Months with ≥ '+TC.minWells+' wells',TC.lastOk+' / '+TC.months.length,'',TC.firstHalf?'fewer than half the wells from month '+TC.firstHalf:'at least half the wells throughout'],
+    ['P50 type-curve EUR, '+vu,f50.ok?vf(f50.E.eur):'—','key',f50.ok?SHORT[r.key]+' fitted to the P50':'not fitted: '+(f50.msg||'')],
+    ['Well EUR P90 / P50 / P10, '+vu,E.n?vf(E.p90)+' / '+vf(E.p50)+' / '+vf(E.p10):'—','key2',E.n+' well(s) with a finite EUR'+(E.unbounded?', '+E.unbounded+' unbounded':'')+(E.notFit?', '+E.notFit+' not fitted':'')],
+    ['Mean well EUR, '+vu,E.n?vf(E.mean):'—','','mean of the wells, not of the P50']];
+  $('tcTiles').innerHTML=T.map(([a,b,k,s])=>`<div class="tile ${k}"><small>${esc(a)}</small><b>${b}</b><small>${esc(s)}</small></div>`).join('');
+  const lab={p10:'P10 (high)',p50:'P50',p90:'P90 (low)',mean:'Mean'};
+  $('tcFitT').innerHTML='<thead><tr><th class="l">Type curve</th><th>Months</th><th class="l">Parameters</th><th>RMSE ln q</th><th>EUR, '+esc(vu)+'</th></tr></thead><tbody>'+
+    ['p10','p50','p90','mean'].map(k=>{const f=r.tcFits[k];return f.ok?`<tr${k==='p50'?' class="best"':''}><td class="l">${lab[k]}</td><td>${f.n}</td><td class="par">${parText(f,r.qf,true)}${f.atBound.length?'<br><span class="warn">At the search bound: '+f.atBound.join(', ')+'</span>':''}</td><td>${g3(f.rmse)}</td><td>${vf(f.E.eur)}</td></tr>`:`<tr><td class="l">${lab[k]}</td><td colspan="4" class="par warn">Not fitted: ${esc(f.msg||'')}</td></tr>`}).join('')+'</tbody>';
+  $('tcWellT').innerHTML='<thead><tr><th class="l">Well</th><th class="l">Month 1</th><th>Months before</th><th>Months &gt; 0</th><th>Zero months</th><th>Lateral</th><th>Factor</th><th class="l">Fit</th><th>b</th><th>EUR, '+esc(vu)+'</th></tr></thead><tbody>'+
+    A.wells.map((w,i)=>{const x=r.wells[i],f=x.fit;return`<tr><td class="l">${esc(w.name)}</td><td class="l">${P.mode==='date'?monthIso(w.start):w.start}</td><td>${w.skipped}</td><td>${w.nPos}</td><td>${w.nZero}</td><td>${w.lat>0?g3(w.lat):'—'}</td><td>${g3(w.f)}</td><td class="par">${f.ok?parText(f,r.qf,true)+(f.atBound.length?' <span class="warn">(bound: '+f.atBound.join(', ')+')</span>':''):'<span class="warn">not fitted: '+esc(f.msg)+'</span>'}</td><td>${f.ok&&f.p.b!==undefined?g3(f.p.b):'—'}</td><td>${f.ok?vf(x.eur)+(x.E.by==='time'?' <small>(time)</small>':''):'—'}</td></tr>`}).join('')+
+    A.excluded.map(e=>`<tr><td class="l">${esc(e.name)}</td><td colspan="9" class="par warn">left out: ${esc(e.reason)}</td></tr>`).join('')+'</tbody>';
+  drawTC()}
+function drawTC(){const r=RT;if(!r)return;const TC=r.TC,A=r.A,qf=r.qf,f50=r.tcFits.p50,M=TC.months.length,ru=S.tcNorm==='peak'?'q / q peak':'Rate, '+rUnit()+(S.tcNorm==='lateral'?' (normalised)':''),vu=S.tcNorm==='peak'?'q/qpeak × d':vUnit();
+  // horizon in months: the data, extended by the P50 forecast (at most 50 years)
+  const Hm=Math.max(M,f50.ok&&isFinite(f50.E.tEnd)?Math.min(f50.E.tEnd/D.DPM+.5,600):Math.min(M*1.5,600));
+  const mod=(f,dash)=>{if(!f.ok)return[];const tl=f.tLast,te=isFinite(f.E.tEnd)?f.E.tEnd:Hm*D.DPM,pts=[],N=240;for(let i=0;i<=N;i++){const t=D.DPM*.5+(te-D.DPM*.5)*i/N;pts.push([t/D.DPM+.5,D.rate(r.key,f.p,t)/qf,t])}
+    return[{kind:'line',col:TCC.fit,w:dash?1.4:2,dash,pts:pts.filter(p=>p[2]<=tl).map(p=>[p[0],p[1]])},{kind:'line',col:TCC.fit,w:1.4,dash:true,pts:pts.filter(p=>p[2]>=tl).map(p=>[p[0],p[1]])}]};
+  const all=[];A.wells.forEach(w=>w.q.forEach(v=>{if(v>0)all.push(v)}));const ymax=Math.max(...all)*1.6,ymin=Math.max(Math.min(...all),ymax*1e-4)*.6;
+  const okM=TC.months.filter(x=>x.ok),sh=[];if(TC.firstHalf)sh.push({kind:'vshade',x0:TC.firstHalf-.5,x1:Hm,col:'rgba(92,90,82,.07)'});const lastOk=TC.lastOk;if(lastOk<M)sh.push({kind:'vshade',x0:lastOk+.5,x1:Hm,col:'rgba(92,90,82,.10)',hatch:true});
+  chart('cvTc',{logy:true,xmin:0,xmax:Hm,ymin,ymax,xlab:'Production month (month 1 = '+(A.align==='peak'?'peak':'first production')+')',ylab:ru,hline:S.tcNorm==='peak'?0:S.qel,
+    legend:[[TCC.well,'wells'],[TCC.p50,'P50'],[TCC.p50,'P10 / P90 (dashed)'],[TCC.mean,'mean'],[TCC.fit,SHORT[r.key]+' fitted']],
+    series:[...sh,...A.wells.map(w=>({kind:'line',col:TCC.well,w:1,pts:w.q.map((v,i)=>[i+1,v>0?v:NaN])})),{kind:'band',col:'rgba(42,120,214,.14)',pts:okM.map(x=>[x.m,x.p90,x.p10])},
+      {kind:'line',col:TCC.p50,w:1.4,dash:true,pts:okM.map(x=>[x.m,x.p10])},{kind:'line',col:TCC.p50,w:1.4,dash:true,pts:okM.map(x=>[x.m,x.p90])},{kind:'line',col:TCC.mean,w:1.6,pts:okM.map(x=>[x.m,x.mean])},{kind:'line',col:TCC.p50,w:2.4,pts:okM.map(x=>[x.m,x.p50])},
+      ...mod(r.tcFits.p10,true),...mod(r.tcFits.p90,true),...mod(f50,false)]});
+  $('tcNote').innerHTML=`P10 = high (10 % of the producing wells above), P90 = low. Hatched: fewer than ${TC.minWells} wells, not used.${TC.firstHalf?` <span class="warn">⚠ From month ${TC.firstHalf} fewer than half of the ${TC.nWells} wells remain: the curves describe the survivors (survivor bias).</span>`:''}`;
+  chart('cvN',{xmin:0,xmax:Hm,ymin:0,ymax:TC.nWells*1.1,xlab:'Production month',ylab:'Wells',hline:TC.minWells,series:[...sh,{kind:'bar',col:'#8a8678',pts:TC.months.map(x=>[x.m-.45,x.m+.45,x.n])}]});
+  // rate - cumulative
+  const rc=A.wells.map(w=>D.rateCumData(w.q.map(v=>v*qf))),c50=D.rateCumData(TC.months.map(x=>x.ok?x.p50*qf:NaN)),ser=[],mx=[0],qx=[0];
+  rc.forEach(a=>a.forEach(p=>{if(isFinite(p.np)){mx.push(p.np);qx.push(p.q/qf)}}));
+  let el=null;if(f50.ok){const te=isFinite(f50.E.tEnd)?f50.E.tEnd:Hm*D.DPM,cs=[],ts=[];for(let i=0;i<=240;i++)ts.push(te*i/240);const cc=D.cumSeries(r.key,f50.p,ts);ts.forEach((t,i)=>cs.push([cc[i],D.rate(r.key,f50.p,t)/qf]));mx.push(cc[cc.length-1]);
+    ser.push({kind:'line',col:TCC.fit,w:2,pts:cs});el=D.expLine(r.key,f50.p);if(el)ser.push({kind:'line',col:'#232220',w:1.2,dash:true,pts:[[el.np0,el.q0/qf],[el.np0+el.q0/el.D,0]]})}
+  const cmax=Math.max(...mx)*1.05||1;
+  chart('cvTq',{xmin:0,xmax:cmax,ymin:0,ymax:Math.max(...qx)*1.1||1,xlab:'Cumulative, '+vu,ylab:ru,hline:S.tcNorm==='peak'?0:S.qel,legend:[[TCC.well,'wells',true],[TCC.p50,'P50 type curve'],[TCC.fit,SHORT[r.key]+' fit to P50'],...(el?[['#232220','exponential: slope −D']]:[])],
+    series:[...rc.map(a=>({kind:'dot',col:TCC.well,pts:a.map(p=>[p.np,p.q/qf])})),{kind:'line',col:TCC.p50,w:2.4,pts:c50.map(p=>[p.np,p.q/qf])},...ser]});
+  $('tqNote').innerHTML=el?`Exponential ${el.from==='start'?'decline':'part after the switch to D<sub>min</sub>'}: q = q<sub>0</sub> − D (N<sub>p</sub> − N<sub>p0</sub>) with D = ${g3(el.D)} /d (${g3(el.D*D.DPY*100)} %/yr nominal); intercept ${vf(el.np0+el.q0/el.D)} ${esc(vu)}.`:'The fitted model has no exponential part (no straight line on this plot): choose the exponential or the modified hyperbolic to see one.';
+  // EUR histogram
+  const E=r.eurStats;if(E.n){const hi=E.vals[E.n-1]*1.05||1,h=D.histogram(E.vals,0,hi,Math.min(20,Math.max(6,Math.round(Math.sqrt(E.n))*2))),ym=Math.max(...h.counts)*1.25,vl=(x,col,dash)=>({kind:'line',col,w:1.6,dash,pts:[[x,0],[x,ym]]});
+    chart('cvEur',{xmin:0,xmax:hi,ymin:0,ymax:ym,xlab:'EUR, '+vu,ylab:'Wells',legend:[['#2a78d6','wells',true],['#232220','P90 / P10 (dashed)'],['#232220','P50'],[TCC.mean,'mean']],
+      series:[{kind:'bar',col:'#2a78d6',pts:h.counts.map((c,i)=>[i*h.w+h.w*.05,(i+1)*h.w-h.w*.05,c])},vl(E.p90,'#232220',true),vl(E.p10,'#232220',true),vl(E.p50,'#232220',false),vl(E.mean,TCC.mean,false)]})}else chart('cvEur',null);
+  if(r.bvals&&r.bvals.length){const bm=S.bmax,nb=Math.max(1,Math.round(bm/.1)),h=D.histogram(r.bvals,0,bm,nb);
+    chart('cvB',{xmin:0,xmax:bm,ymin:0,ymax:Math.max(...h.counts)*1.2,xlab:'Fitted b ('+r.bvals.length+' wells)',ylab:'Wells',series:[{kind:'bar',col:'#2a78d6',pts:h.counts.map((c,i)=>[i*h.w+.005,(i+1)*h.w-.005,c])}]})}
+  else chart('cvB',null,'No b factor: choose the hyperbolic or the modified hyperbolic model')}
+$('bTcIn').onclick=()=>$('tcfile').click();
+$('tcfile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;f.text().then(t=>{S.tcText=t;S.name=f.name.replace(/\.[^.]*$/,'');tcSynth=false;renderInputs();compute();say('Wells loaded.')})};
+$('bTcCsv').onclick=()=>{const r=RT;if(!r)return;const qf=r.qf,L=['# Type curve'+(tcSynth?' (SYNTHETIC example data)':'')+'; rates in '+(S.tcNorm==='peak'?'q/qpeak':rUnit())+'; month 1 = '+(r.A.align==='peak'?'peak month':'first month with production')+'; normalisation '+S.tcNorm+(S.tcNorm==='lateral'?' (Lref '+r.A.lref+')':'')+'; P10 = high (90th percentile of the wells), P90 = low; used = at least '+r.TC.minWells+' wells; fit '+r.key,
+  ['month','wells','zero_months','used','p10','p50','p90','mean','fit_p10','fit_p50','fit_p90'].join(',')];const fv=(f,m)=>f.ok?+(D.rate(r.key,f.p,D.tMid(m))/qf).toPrecision(8):'',q=v=>isFinite(v)?+v.toPrecision(8):'';
+  for(const x of r.TC.months)L.push([x.m,x.n,x.nz,x.ok?1:0,q(x.p10),q(x.p50),q(x.p90),q(x.mean),fv(r.tcFits.p10,x.m),fv(r.tcFits.p50,x.m),fv(r.tcFits.p90,x.m)].join(','));download('dca_type_curve.csv',L.join('\n')+'\n');say('Type curve CSV saved.')};
+$('bTcWells').onclick=()=>{const r=RT;if(!r)return;const K=['qi','Di','b','Dmin','a','m','tu','tau','n','Dinf'],L=['# Type curve wells'+(tcSynth?' (SYNTHETIC example data)':'')+'; time in days from month 1 (mid-month), rates per day; EUR from month 1 in '+(S.tcNorm==='peak'?'q/qpeak x d':vUnit())+'; model '+r.key,
+  ['well','month1','months_before','months_pos','months_zero','lateral','factor','points',...K.map(k=>k==='n'?'n_exponent':k),'eur','end_by','warnings'].join(',')];
+  r.A.wells.forEach((w,i)=>{const x=r.wells[i],f=x.fit;L.push(['"'+w.name.replace(/"/g,"'")+'"',r.P.mode==='date'?monthIso(w.start):w.start,w.skipped,w.nPos,w.nZero,w.lat>0?w.lat:'',+w.f.toPrecision(8),x.n,...K.map(k=>f.ok&&f.p[k]!==undefined?+f.p[k].toPrecision(10):''),f.ok?(isFinite(x.eur)?x.eur:'inf'):'',f.ok?x.E.by:'','"'+(f.ok?(f.atBound.length?'at bound: '+f.atBound.join(' '):''):'not fitted: '+f.msg)+'"'].join(','))});
+  r.A.excluded.forEach(e=>L.push(['"'+e.name.replace(/"/g,"'")+'"','','','','','','','',...K.map(()=>''),'','','"left out: '+e.reason+'"'].join(',')));download('dca_type_curve_wells.csv',L.join('\n')+'\n');say('Wells CSV saved.')};
+// ---- files
+const fname=()=>(S.name||'dca').replace(/[^\w.-]+/g,'_');
+$('bSave').onclick=()=>{download(fname()+'.json',JSON.stringify(Object.assign({},S,{synthetic:synth,tcSynthetic:tcSynth}),null,1),'application/json');say('Case saved.')};
+// exchange file (RGMX, docs/exchange.md): the volume unit of the page is free text, so a volume block is written only when it reads as bbl / Mbbl (Mstb) / MMbbl (oil) or scf / Mscf / MMscf / Bcf / Tcf (gas);
+// m3 and unknown labels give no volume block (oil or gas is not known), only the native block. Single well: EUR, cumulative and remaining of the best-AIC model; type-curve mode: P90/P50/P10 of the well EURs
+// (normalised type curves have no volume). In = the page's own case (native block) only: a decline case is data, not a volume.
+function dcaUnit(){const t=String(S.vol||'').trim().replace(/\s+/g,'').toLowerCase(),M={bbl:['oil','bbl'],stb:['oil','bbl'],mbbl:['oil','Mbbl'],mstb:['oil','Mbbl'],mmbbl:['oil','MMbbl'],mmstb:['oil','MMbbl'],scf:['gas','scf'],mscf:['gas','Mscf'],mmscf:['gas','MMscf'],bcf:['gas','Bcf'],tcf:['gas','Tcf']};return M[t]||null}
+function exchangeOut(){const Q=RGMX.Q,u=dcaUnit(),nat=RGMX.native('dca','dca-case',1,Object.assign({},S,{synthetic:synth,tcSynthetic:tcSynth})),blocks=[];
+  if(S.mode==='tc'){if(!RT)return{error:'Nothing to export: fix the type-curve inputs first.'};const e=RT.eurStats;
+    if(u&&S.tcNorm==='none'&&e&&e.n>0&&[e.p90,e.p50,e.p10].every(isFinite))blocks.push({type:'recoverable-distribution',fluid:u[0],p90:Q(e.p90,u[1]),p50:Q(e.p50,u[1]),p10:Q(e.p10,u[1]),mean:isFinite(e.mean)?Q(e.mean,u[1]):null,note:'Distribution of the EUR of '+e.n+' wells (each fitted alone, model '+D.MODELS[RT.key].name+'), per well, not a field total. P90 = low case.'})}
+  else{if(!R||!R.fits.some(f=>f.ok))return{error:'Nothing to export: no model could be fitted.'};const B=R.fits.find(f=>f.key===R.best);
+    if(u&&B&&B.ok&&isFinite(B.E.eur))blocks.push({type:'well-forecast',model:D.MODELS[B.key].name+' (best AIC)',fluid:u[0],eur:Q(B.E.eur,u[1]),remaining:isFinite(B.remaining)?Q(B.remaining,u[1]):null,cumulative:Q(R.dataCum[R.dataCum.length-1]||0,u[1]),economicLimit:S.qel+' '+rUnit()+', maximum '+S.tmaxYr+' yr',note:'EUR of the fit to the history, to the economic limit or the maximum time, whichever comes first. The models differ: see the Models compared table.'})}
+  return RGMX.make('dca',S.name,blocks.concat([nat]))}
+function exchangeIn(o){const n=RGMX.nativeOf(o,'dca','dca-case');if(!n)return{error:'This exchange file comes from '+o.source.tool+' and holds '+RGMX.blockTypes(o).join(', ')+': Decline curve analysis only reads files that carry its own case (written by Export JSON on this page).'};
+  S=D.clean(n);synth=!!n.synthetic;tcSynth=!!n.tcSynthetic;renderInputs();compute();return 'case restored from the file written by '+o.source.tool+'.'}
+RGMX.mount($('rgmx-host'),{tool:'dca',build:exchangeOut,apply:exchangeIn,say:(m,e)=>say(m),
+  legacy:t=>{try{const o=JSON.parse(t);if(o&&o.format==='dca-case'){S=D.clean(o);synth=!!o.synthetic;tcSynth=!!o.tcSynthetic;renderInputs();compute();return 'Case opened.'}}catch(x){}return null}});
+$('bLoad').onclick=()=>$('jfile').click();
+$('jfile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;f.text().then(t=>{try{const o=JSON.parse(t);if(o.format!=='dca-case')throw new Error('not a decline curve analysis case');S=D.clean(o);synth=!!o.synthetic;tcSynth=!!o.tcSynthetic;renderInputs();compute();say('Case opened.')}catch(err){say('Cannot open: '+err.message)}})};
+$('bCsvIn').onclick=()=>$('cfile').click();
+$('cfile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;f.text().then(t=>{S.text=t;S.name=f.name.replace(/\.[^.]*$/,'');synth=false;renderInputs();compute();say('Data loaded.')})};
+$('bFc').onclick=()=>{if(!R||!R.fits.some(f=>f.ok))return;const F=D.forecast(R,{step:S.step}),dd=R.d.dates?Date.parse(R.d.d0):null,ru=rUnit().replace(/[^\w/.-]+/g,'_'),vu=vUnit().replace(/[^\w.-]+/g,'_');
+  const rows=['# Decline curve analysis forecast'+(synth?' (SYNTHETIC example data)':'')+'; rate in '+rUnit()+', cumulative in '+vUnit()+' from t = 0; after its end (q_el or maximum time) a model has rate 0 and cumulative = EUR',
+    ['t_days',...(dd!==null?['date']:[]),'t_years',...F.keys.flatMap(k=>['q_'+k+'_'+ru,'Np_'+k+'_'+vu])].join(',')];
+  for(const r of F.rows)rows.push([+r.t.toFixed(3),...(dd!==null?[D.isoOf(dd+Math.round(r.t)*864e5)]:[]),+(r.t/D.DPY).toFixed(4),...r.cols.flatMap(([q,c])=>[+(q/R.qf).toPrecision(8),+c.toPrecision(10)])].join(','));
+  download('dca_forecast.csv',rows.join('\n')+'\n');say('Forecast CSV saved.')};
+$('bPar').onclick=()=>{if(!R)return;const K=['qi','Di','b','Dmin','a','m','tu','tau','n','Dinf'],rows=['# Decline curve analysis parameters'+(synth?' (SYNTHETIC example data)':'')+'; time in days, rates per day in '+vUnit()+'/d (Duong a and q1 use tu days per time unit); Di nominal per day; AIC = n ln(SSE/n) + 2k on ln q',
+   ['model','points','k',...K.map(k=>k==='n'?'n_exponent':k),'Di_nominal_pct_per_yr','sse_lnq','rmse_lnq','r2_lnq','aic','delta_aic','t_qel_days','eur_'+vUnit().replace(/[^\w.-]+/g,'_'),'np_last_point','remaining','end_by','unbounded','warnings'].join(',')];
+  for(const f of R.fits){if(!f.ok){rows.push([f.key,f.n,f.k,...K.map(()=>''),'','','','','','','','','','','','','not fitted: '+f.msg].join(','));continue}
+    rows.push([f.key,f.n,f.k,...K.map(k=>f.p[k]===undefined?'':+f.p[k].toPrecision(10)),f.p.Di!==undefined&&f.key!=='ple'?+(f.p.Di*D.DPY*100).toPrecision(8):'',f.sse,f.rmse,f.r2,f.aic,f.dAic,isFinite(f.E.tq)?f.E.tq:'',isFinite(f.E.eur)?f.E.eur:'inf',f.npLast,isFinite(f.remaining)?f.remaining:'inf',f.E.by,f.E.unbounded,'"'+f.warn.join(' ').replace(/"/g,"'")+'"'].join(','))}
+  download('dca_parameters.csv',rows.join('\n')+'\n');say('Parameters CSV saved.')};
+$('exSel').onchange=()=>{if($('exSel').value==='synth'){S=D.clean({text:D.example()});synth=true;renderInputs();compute()}
+  else if($('exSel').value==='multi'){S=D.clean(Object.assign({},S,{tcText:D.exampleMulti().text,mode:'tc',name:'Synthetic wells (type curve)',vol:'bbl',qPer:'day',tcNorm:'none',tcAlign:'first'}));tcSynth=true;renderInputs();compute()}$('exSel').value=''};
+document.querySelectorAll('.panel h2').forEach(h=>h.addEventListener('click',e=>{if(e.target.closest('.tt'))return;h.parentElement.classList.toggle('collapsed')}));
+renderInputs();compute();
+</script>
+<script id="start-cfg">
+RGM.examplesFromSelect('exSel');
+</script>
+<script id="tt-fix">
+// Hints ("?"): placed below (or above, when the window is too short below) their "?", inside the window, never cut by the scrolling sidebar.
+(function(){
+  function place(t){
+    var r=t.getBoundingClientRect(),vw=document.documentElement.clientWidth,vh=window.innerHeight,cs=getComputedStyle(t,'::after');
+    var px=(parseFloat(cs.paddingLeft)||0)+(parseFloat(cs.paddingRight)||0),py=(parseFloat(cs.paddingTop)||0)+(parseFloat(cs.paddingBottom)||0);
+    var w=Math.min(300,vw-16),x=r.right+6-w;if(x<8)x=Math.max(8,r.left-6);if(x+w>vw-8)x=Math.max(8,vw-8-w);
+    var s=t.style;s.setProperty('--ttx',x+'px');s.setProperty('--ttw',(w-px)+'px');s.setProperty('--tty',(r.bottom+6)+'px');t.classList.add('ttfix');
+    var h=parseFloat(getComputedStyle(t,'::after').height)+py;if(!(h>0))h=vh*0.4;
+    if(r.bottom+6+h>vh-8){var y=r.top-6-h;if(y<8)y=Math.max(8,vh-8-h);s.setProperty('--tty',y+'px')}
+  }
+  function on(e){var t=e.target&&e.target.closest?e.target.closest('.tt'):null;if(t)place(t)}
+  document.addEventListener('mouseover',on);document.addEventListener('focusin',on);
+  document.addEventListener('scroll',function(){var a=document.querySelectorAll('.tt.ttfix');for(var i=0;i<a.length;i++)if(a[i].matches(':hover,:focus'))place(a[i])},true);
+})();
+</script>
+<script id="rgm-js">
+/* rgm: shared "Method & sources" panel for the tool pages. Data object D = {what, method:[html], sources:[[item,source,status]], validation:[html], limits:[html]} */
+(function(D){
+  const css=`
+.rgm-btn{font:inherit;font-size:.8rem;border:1px solid rgba(245,243,237,.55);background:transparent;color:#f5f3ed;border-radius:4px;padding:.2rem .6rem;cursor:pointer;margin-left:8px}
+.rgm-btn:hover,.rgm-btn.on{background:#f5f3ed;color:#4a5a4e;border-color:#f5f3ed}
+#rgm{position:fixed;left:0;right:0;bottom:0;top:56px;overflow:auto;background:var(--bg,#eeece6);color:var(--fg,#232220);z-index:40;display:none;font:14px/1.5 Inter,system-ui,sans-serif}
+#rgm.on{display:block}
+#rgm .rgdoc{max-width:1000px;margin:0 auto;padding:18px 18px 70px}
+#rgm h2{font:600 1.15rem "Space Grotesk",Inter,sans-serif;margin:26px 0 8px}
+#rgm h2:first-child{margin-top:4px}
+#rgm p{max-width:82ch;margin:6px 0}
+#rgm ul{max-width:82ch;margin:6px 0 6px 20px;padding:0}
+#rgm li{margin:4px 0}
+#rgm table{width:100%;border-collapse:collapse;background:var(--card,#f5f3ed);border:1px solid var(--line,#c9c4b6);font-size:.84rem;margin:8px 0 14px}
+#rgm th,#rgm td{text-align:left;vertical-align:top;padding:6px 9px;white-space:normal;border-bottom:1px solid var(--line,#c9c4b6)}
+#rgm th{background:var(--alt,#e2ded3);position:static}
+#rgm td.rgst{white-space:normal;width:12em;min-width:9em}
+#rgm .rgchip{display:inline-block;padding:0 7px;border-radius:9px;font-size:.72rem;font-weight:600;background:#e3dfd2;color:#5c5a52}
+#rgm .rgchip.ok{background:rgba(74,90,78,.2);color:#3a4a3e}
+#rgm .rgchip.warn{background:rgba(168,98,58,.2);color:#8a4e2c}
+#rgm .rgleg{color:var(--mut,#5c5a52);font-size:.78rem;max-width:90ch}
+@media(max-width:700px){#rgm table{display:block;overflow-x:auto}}`;
+  const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
+  const chip=s=>{const l=String(s).toLowerCase(),c=l.startsWith('published')?'ok':(/^(supplied|memory)|not retrieved|to add|to complete|to verify/.test(l)?'warn':'');return `<span class="rgchip ${c}">${s}</span>`};
+  let h='<div class="rgdoc">';
+  h+=`<h2>What it does</h2><p>${D.what}</p>`;
+  if(D.method&&D.method.length)h+='<h2>Method</h2><ul>'+D.method.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  if(D.sources&&D.sources.length){h+='<h2>Sources and status</h2><table><thead><tr><th>Item</th><th>Source</th><th>Status</th></tr></thead><tbody>'+D.sources.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td class="rgst">${chip(r[2])}</td></tr>`).join('')+'</tbody></table>';
+    h+='<p class="rgleg">Status tags: <b>published (read)</b> the content for the number or method concerned was read in the publication or standard; <b>published (metadata verified)</b> the reference exists and its citation (authors, year, title, journal, volume, pages) was checked in Crossref or another scholarly metadata service, but its content was not re-read; <b>to verify</b> a citation that could not be verified, with what is missing; <b>published (second hand)</b> as reported by a secondary page; <b>figure</b> values read off a published figure, not from a table; <b>supplied</b> numbers supplied by the site author, not checked against the paper; <b>derived</b> own derivation from a mass balance or first principles; <b>memory</b> written from memory, not checked; <b>existence confirmed</b> the reference exists (title, year), its content was not read; <b>classical</b> standard method, reference still to add; <b>on the page</b> the rule or default is shown and editable in the tool itself. A reference is listed only when its existence was confirmed; when only the record is known, the details are left out rather than guessed.</p>'}
+  if(D.validation&&D.validation.length)h+='<h2>Validation</h2><ul>'+D.validation.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  if(D.limits&&D.limits.length)h+='<h2>Limits and not implemented</h2><ul>'+D.limits.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  h+=`<p class="rgleg">Last updated ${D.date||'12 October 2026'}.</p></div>`;
+  const box=document.createElement('div');box.id='rgm';box.innerHTML=h;document.body.appendChild(box);
+  const top=document.querySelector('.top'),btn=document.createElement('button');btn.type='button';btn.className='rgm-btn';btn.textContent='Method & sources';
+  const bar=top&&top.querySelector('.bar'),back=top&&Array.from(top.children).find(e=>e.tagName==='A');
+  if(bar)bar.appendChild(btn);else if(top)top.insertBefore(btn,back||null);else{btn.style.cssText='position:fixed;right:10px;top:10px;z-index:50;background:#4a5a4e';document.body.appendChild(btn)}
+  function set(on){box.classList.toggle('on',on);btn.classList.toggle('on',on);btn.textContent=on?'← Back to the tool':'Method & sources';
+    if(on){const r=top?top.getBoundingClientRect():{bottom:0};box.style.top=Math.max(0,Math.round(r.bottom))+'px';box.scrollTop=0}}
+  btn.onclick=()=>set(!box.classList.contains('on'));
+  // ---- Tools menu: switch between the tool pages without going back to the site
+  (function(){
+    const CAT=[['Workflow canvas',[['Workflow canvas','workflow']]],['0 · Prepare the data',[['LAS checker','las-checker'],['LAS merge','las-merge'],['Log predictor','logpred'],['ZMAP checker','zmap-checker'],['Plot digitizer','digitizer'],['Continuous map digitizer','mapdigitizer'],['Discrete map digitizer','discretemap'],['Well-log digitizer','logdigitizer']]],['1 · Stratigraphic and depositional framework',[['Log correlation (DTW)','logcorr'],['Lithology from well logs','lithology'],['Multimineral solver','multimineral'],['TR cycles','tr-cycles'],['GDE map generator','gdemap3']]],['2 · Map the play',[['Map interpolation','gridding'],['Facies mapping','facies'],['Variogram','variogram'],['Grid attributes','gridattr']]],['3 · Source rock and charge',[['Rock-Eval QC','rockeval'],['Source rock potential','source'],['TOC from well logs','toclog'],['Biomarkers','biomarkers'],['Chromatogram','chromatogram'],['Ternary diagram','ternary'],['PVT fluid behaviour','pvt']]],['4 · Burial, heat and timing',[['BHT correction','bht'],['Compaction fit','compaction'],['Burial history (1D)','burial'],['Source rock kinetics','kinetics'],['Thermal maturity','maturity'],['Petroleum system events','psec']]],['5 · Prospect: volumes and risk',[['Distribution fitting','distfit'],['Contact and well POS','wellpos'],['Gas volumetrics','gasvol'],['CO2 storage capacity','co2'],['Prospect risking','risking'],['POS map','posmap'],['Traps and drainage areas','drainage']]],['6 · Portfolio and decision',[['Portfolio consolidation','portfolio'],['Decision tree & VOI','voi'],['Fiscal regimes','fiscal'],['MCDA AHP','mcda-ahp'],['MCDA PROMETHEE','mcda-promethee'],['Field development screening','fdp'],['Decline curve analysis','dca']]],['7 · Utilities',[['Colour-blind check','cvd'],['Convex & concave hulls','hull'],['Clustering','clustering']]]];
+    const top=document.querySelector('.top');if(!top)return;
+    const cur=(location.pathname.replace(/\/index\.html$/,'/').split('/').filter(Boolean).pop()||'');
+    const st=document.createElement('style');st.textContent=`
+.rgnav{position:relative;display:inline-block}
+.rgnav>button{font:inherit;font-size:.8rem;border:1px solid rgba(245,243,237,.55);background:transparent;color:#f5f3ed;border-radius:4px;padding:.2rem .6rem;cursor:pointer}
+.rgnav>button:hover,.rgnav>button[aria-expanded=true]{background:#f5f3ed;color:#4a5a4e;border-color:#f5f3ed}
+.rgnav .rgmenu{display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:80;background:#f5f3ed;color:#232220;border:1px solid #c9c4b6;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.22);padding:12px 14px;width:max-content;max-width:min(92vw,760px);font:13px/1.4 Inter,system-ui,sans-serif;columns:2 230px;column-gap:22px}
+.rgnav.on .rgmenu{display:block}
+.rgnav .rgmenu h3{font:600 .72rem Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:#5c5a52;margin:0 0 4px;break-after:avoid}
+.rgnav .rgmenu div{break-inside:avoid;margin-bottom:12px}
+.rgnav .rgmenu a{display:block;color:#232220;text-decoration:none;border:0;opacity:1;font-size:.84rem;padding:3px 6px;border-radius:4px}
+.rgnav .rgmenu a:hover{background:#e2ded3}
+.rgnav .rgmenu a.cur{background:rgba(74,90,78,.18);font-weight:600}
+.rgnav .rgmenu a.home{margin-bottom:10px;border-bottom:1px solid #c9c4b6;border-radius:0;column-span:all}
+@media(max-width:700px){.rgnav{position:static}.rgnav .rgmenu{position:fixed;left:8px;right:8px;top:56px;width:auto;max-width:none;columns:1;max-height:calc(100vh - 70px);overflow:auto}}`;
+    document.head.appendChild(st);
+    const w=document.createElement('span');w.className='rgnav';
+    const b=document.createElement('button');b.type='button';b.textContent='Tools ▾';b.setAttribute('aria-haspopup','true');b.setAttribute('aria-expanded','false');
+    const m=document.createElement('nav');m.className='rgmenu';m.setAttribute('aria-label','Tools');
+    m.innerHTML='<a class="home" href="../">← Back to the site</a>'+CAT.map(([c,l])=>'<div><h3>'+c+'</h3>'+l.map(([n,s])=>'<a href="../'+s+'/"'+(s===cur?' class="cur" aria-current="page"':'')+'>'+n+'</a>').join('')+'</div>').join('');
+    w.appendChild(b);w.appendChild(m);
+    const h1=top.querySelector('h1');if(h1&&h1.nextSibling)top.insertBefore(w,h1.nextSibling);else top.appendChild(w);
+    const set=on=>{w.classList.toggle('on',on);b.setAttribute('aria-expanded',on?'true':'false')};
+    b.onclick=e=>{e.stopPropagation();set(!w.classList.contains('on'))};
+    document.addEventListener('click',e=>{if(!w.contains(e.target))set(false)});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&w.classList.contains('on')){set(false);b.focus()}});
+  })();
+
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&box.classList.contains('on'))set(false)});
+  window.addEventListener('resize',()=>{if(box.classList.contains('on'))set(true)});
+})
+({what:'Runs entirely in your browser: nothing you enter leaves your machine. Decline curve analysis of one well\'s rate-time history: seven empirical decline models (Arps exponential, harmonic and hyperbolic, modified hyperbolic with a terminal decline, Duong, stretched exponential SEPD and power-law exponential PLE) are fitted by least squares on ln q, compared by RMSE, R² and AIC, and extrapolated to an economic limit rate or a maximum time to give the EUR, the time to the limit and the remaining reserves. A second tab builds a type curve from several wells: wells aligned by production month, optional normalisation, P10 / P50 / P90 and mean per month with the number of wells, decline fits to the type curve and to each well, EUR and b distributions, rate–cumulative plot. The idea of a browser DCA module comes from ResoLogix; no code or number was taken from it.',
+method:['<b>Data.</b> Time as a number (days or months) or a YYYY-MM-DD date (days from the first date); rate per day or per month (converted to per day); optional cumulative. Internally time is in days and rates are per day. Points with t = 0 or a zero rate are never fitted; the fit window (from / to day) selects the others. The same points are used for every model so that their AIC can be compared.',
+ '<b>Models</b> (q<sub>i</sub>, D<sub>i</sub> nominal, t in days): exponential q = q<sub>i</sub> e<sup>−D<sub>i</sub>t</sup>; hyperbolic q = q<sub>i</sub> (1 + b D<sub>i</sub> t)<sup>−1/b</sup> with 0 &lt; b ≤ b max (default 2); harmonic b = 1; modified hyperbolic: hyperbolic until D(t) = D<sub>i</sub> / (1 + b D<sub>i</sub> t) reaches D<sub>min</sub>, at t* = (D<sub>i</sub>/D<sub>min</sub> − 1)/(b D<sub>i</sub>), then exponential at D<sub>min</sub> (if D<sub>i</sub> ≤ D<sub>min</sub> the decline is exponential at D<sub>min</sub> from the start); Duong q = q<sub>1</sub> t<sup>−m</sup> exp[a/(1 − m)(t<sup>1−m</sup> − 1)] with t in the time unit of the data (months when the numbers are months, else days); SEPD q = q<sub>i</sub> exp[−(t/τ)<sup>n</sup>]; PLE q = q<sub>i</sub> exp(−D<sub>∞</sub>t − D<sub>i</sub>t<sup>n</sup>). D<sub>i</sub> is shown per day and as nominal % per year (× 365.25 × 100); D<sub>min</sub> is entered as nominal % per year.',
+ '<b>Fit.</b> Least squares on ln q. Every model is q<sub>i</sub> × g(t): ln q<sub>i</sub> is solved exactly as the mean residual for each trial of the other parameters (and D<sub>∞</sub> ≥ 0 of the PLE by a linear regression). The remaining one or two parameters are searched by a Nelder–Mead simplex in a box (rate constants and τ in log space), vertices clamped to the box; starts on a regular grid (13 or 8 × 8 points), Nelder–Mead from the three best, each restarted until it stops improving. Deterministic: the same data give the same parameters. A parameter that ends on its bound is reported.',
+ '<b>Comparison.</b> RMSE and R² of ln q, AIC = n ln(SSE/n) + 2k with k the number of fitted parameters (2 exponential and harmonic, 3 hyperbolic, modified hyperbolic, Duong and SEPD, 4 PLE; D<sub>min</sub> and b max are inputs, not counted). The lowest AIC is highlighted; it ranks the fit to the history only.',
+ '<b>Cumulative.</b> Analytic: exponential N<sub>p</sub> = (q<sub>i</sub> − q)/D<sub>i</sub>; hyperbolic N<sub>p</sub> = q<sub>i</sub>/((1 − b)D<sub>i</sub>) [1 − (q/q<sub>i</sub>)<sup>1−b</sup>]; harmonic N<sub>p</sub> = (q<sub>i</sub>/D<sub>i</sub>) ln(q<sub>i</sub>/q); modified hyperbolic = hyperbolic to t* + (q* − q)/D<sub>min</sub>; Duong N<sub>p</sub> = (q<sub>1</sub>/a)[E(t) − E(0)] with E = exp[a/(1 − m)(t<sup>1−m</sup> − 1)] (equivalent to q t<sup>m</sup>/a for m &gt; 1); SEPD N<sub>p</sub> = (q<sub>i</sub>τ/n) γ(1/n, (t/τ)<sup>n</sup>) with the lower incomplete gamma from a series or a continued fraction and ln Γ by the Lanczos approximation, so EUR(∞) = (q<sub>i</sub>τ/n) Γ(1/n). PLE: adaptive Simpson integration on pieces refined towards t = 0.',
+ '<b>Forecast and EUR.</b> Each model ends at the first of: the time where q = q<sub>el</sub> (analytic for the Arps family and SEPD; after the last data point, by a scan and bisection, for Duong and PLE) and the maximum time from t = 0. EUR = model cumulative from t = 0 to that end; remaining = EUR − model cumulative at the last data point. Without q<sub>el</sub> and maximum time the EUR is the cumulative to infinity, flagged unbounded when it diverges (hyperbolic b ≥ 1, harmonic, Duong m ≤ 1). Arps b &gt; 1 is always warned: without a terminal decline its EUR is set only by the limits.',
+ '<b>Example.</b> Synthetic well, clearly labelled: modified hyperbolic q<sub>i</sub> 1000 per day, D<sub>i</sub> 0.8 /yr nominal, b 1.2, D<sub>min</sub> 8 %/yr, monthly dates from 2015-01-01 for 15 years, multiplicative lognormal noise (σ = 0.05, Box–Muller on a seeded mulberry32 generator), cumulative column from the noisy rates.','<b>Colours.</b> One fixed colour per model from a validated categorical palette (the colour follows the model, not its rank; every chart has a legend); data points in ink, hollow grey when outside the fit window.',"<b>Type curve (several wells), data.</b> Tab <i>Type curve</i>: one row per well and month, columns well, date (YYYY-MM or YYYY-MM-DD) or production-month number, rate, optional lateral length, found by their header names or else in that order. Numbers are decoded with a decimal comma or thousands separators (a value like 1,234 without any decimal comma elsewhere in the table is read as 1234 and reported); rates equal to a null value (default -999, -999.25, -9999, 9999, 1e30, 1.70141e38, editable) are excluded and counted; a value that looks like a null value and appears at least twice gives a warning only. Every skipped row is counted with its reason and first line numbers (well name missing, date or month missing or not understood, invalid date, rate missing or not a number, negative rate, duplicate month of the same well: first row kept). A failed load removes the previous results. Months absent from a well's record are gaps, not zeros; zero-rate months stay in the record but are not used in the percentiles or the fits.","<b>Alignment and normalisation.</b> Each well is shifted so that its month 1 is its first month with a rate above 0, or (option) its peak month; the months before are dropped and not counted in its EUR. Optional normalisation, labelled on the charts: to a reference lateral length, q × L<sub>ref</sub> / L (L<sub>ref</sub> = median of the wells unless typed; wells without a lateral are left out and listed), or by the peak rate, q / q<sub>peak</sub> (dimensionless).","<b>Percentile bands.</b> For each production month the rates above 0 of the wells producing that month give P10 (high: the 90th percentile of the wells, 10 % of them above), P50, P90 (low: the 10th percentile) and the mean; sample quantiles by linear interpolation between order statistics (Hyndman and Fan type 7). The number of wells contributing per month is charted; months with fewer wells than the minimum (default 5) are not used and are hatched; from the month where fewer than half of the wells remain the chart is shaded and a warning says that the curves describe the survivors (survivor bias: the wells with longer records are the older or better ones).","<b>Type-curve and well fits.</b> The model chosen in panel 1 (any model of the page, default modified hyperbolic; b max and D<sub>min</sub> from panel 2) is fitted by the same least squares on ln q to the P50, P10, P90 and mean curves (used months only) and to each well (its months with a rate above 0), at mid-month times t = (m − ½) × 30.44 days. EUR of each type curve and of each well = model cumulative from month 1 to q<sub>el</sub> or the maximum time (panel 3). Shown: the EUR distribution of the wells (histogram, P90 / P50 / P10 and mean of the finite EURs; unbounded and unfitted wells counted apart) and the histogram of the fitted b (hyperbolic and modified hyperbolic). The P50 of the well EURs is not the EUR of the P50 curve: both are given.","<b>Rate–cumulative plot (type curve).</b> Monthly rate of each well against its cumulative at mid-month (previous months + half of the current one, 30.44 days per month), the P50 curve and its fitted model. Where the fitted model is exponential (the whole curve for the exponential model, after the switch to D<sub>min</sub> for the modified hyperbolic) the straight line q = q<sub>0</sub> − D (N<sub>p</sub> − N<sub>p0</sub>) of slope −D is drawn and its intercept (cumulative to infinity) given. Exports: type curve CSV (P10 / P50 / P90 / mean and wells per month, fitted curves) and wells CSV (alignment, factor, parameters, b, EUR)."],
+sources:[['Arps exponential, hyperbolic and harmonic declines (citation)','Arps, J.J. (1945), Analysis of decline curves, Transactions of the AIME 160(1), 228–247, <a href="https://doi.org/10.2118/945228-G" target="_blank" rel="noopener">doi:10.2118/945228-G</a>','published (metadata verified)'],
+ ["Type curves fitted with Arps declines (context; the Fetkovich dimensionless log-log type curves for a single well are a different method, not implemented here)","Fetkovich, M.J. (1980), Decline curve analysis using type curves, Journal of Petroleum Technology 32(6), 1065–1077, <a href=\"https://doi.org/10.2118/4629-PA\" target=\"_blank\" rel=\"noopener\">doi:10.2118/4629-PA</a>","published (metadata verified)"],
+ ["Sample quantiles P10 / P50 / P90 by linear interpolation between order statistics (type 7)","Hyndman, R.J. &amp; Fan, Y. (1996), Sample quantiles in statistical packages, The American Statistician 50(4), 361–365, <a href=\"https://doi.org/10.2307/2684934\" target=\"_blank\" rel=\"noopener\">doi:10.2307/2684934</a>; the formula is written from memory and checked by the tests on hand values","published (metadata verified)"],
+ ["Multi-well type curve: alignment by production month, normalisation by lateral or peak rate, percentile bands per month, wells-per-month count, survivor-bias warning, P10 = high convention","Usual practice for type wells, written from memory; no publication is cited for these rules (the thresholds, minimum 5 wells and half of the wells, are the page's choices)","on the page (no publication)"],
+ ["Exponential decline as a straight line q = q<sub>i</sub> − D N<sub>p</sub> on the rate–cumulative plot","Follows from the exponential rate and cumulative (Arps 1945, above); derived here and checked by the tests","derived"],
+ ['Arps rate and cumulative equations, b &gt; 1 without finite cumulative','Classical equations written from memory; the paper was not re-read','memory (classical equations, paper not re-read)'],
+ ['Duong model (citation)','Duong, A.N. (2011), Rate-decline analysis for fracture-dominated shale reservoirs, SPE Reservoir Evaluation &amp; Engineering 14(3), 377–387, <a href="https://doi.org/10.2118/137748-PA" target="_blank" rel="noopener">doi:10.2118/137748-PA</a>','published (metadata verified)'],
+ ['Duong rate and cumulative equations','Written from memory; the paper was not read. The cumulative is derived here by integration of the rate','memory (paper not read)'],
+ ['Stretched exponential (SEPD) (citation)','Valkó, P.P. &amp; Lee, W.J. (2010), A better way to forecast production from unconventional gas wells, SPE Annual Technical Conference and Exhibition, SPE-134231-MS, <a href="https://doi.org/10.2118/134231-MS" target="_blank" rel="noopener">doi:10.2118/134231-MS</a>','published (metadata verified)'],
+ ['SEPD rate equation; cumulative with the incomplete gamma function','Written from memory; the paper was not read. The cumulative (q<sub>i</sub>τ/n) γ(1/n, (t/τ)<sup>n</sup>) is checked here against numerical integration','memory (paper not read)'],
+ ['Power-law exponential (PLE) (citation)','Ilk, D., Rushing, J.A., Perego, A.D. &amp; Blasingame, T.A. (2008), Exponential vs. hyperbolic decline in tight gas sands — understanding the origin and implications for reserve estimates using Arps\' decline curves, SPE Annual Technical Conference and Exhibition, SPE-116731-MS, <a href="https://doi.org/10.2118/116731-MS" target="_blank" rel="noopener">doi:10.2118/116731-MS</a>','published (metadata verified)'],
+ ['PLE rate equation q = q<sub>i</sub> exp(−D<sub>∞</sub>t − D<sub>i</sub>t<sup>n</sup>)','Written from memory; the paper was not read','memory (paper not read)'],
+ ['Review of decline curve methods for shale gas (context for the model list)','Tan, L., Zuo, L. &amp; Wang, B. (2018), Methods of decline curve analysis for shale gas reservoirs, Energies 11(3), 552, <a href="https://doi.org/10.3390/en11030552" target="_blank" rel="noopener">doi:10.3390/en11030552</a> (open access); citation verified, content not read: the site could not fetch it','memory (not read: the site could not fetch it)'],
+ ['Modified hyperbolic (hyperbolic then exponential at a terminal decline D<sub>min</sub>)','Common industry practice, written from memory; no publication is cited for the exact switching rule','memory'],
+ ['Fit on ln q, qi solved exactly, bounded Nelder–Mead with grid starts, AIC = n ln(SSE/n) + 2k','Choices of the page. Nelder–Mead and the Akaike criterion are standard methods, written from memory; no publication is cited','memory'],
+ ['Cumulatives of the modified hyperbolic and Duong models, EUR rules (first of q<sub>el</sub> and maximum time; unbounded flag)','Integration of the rate equations; checked by the tests against numerical integration','derived'],
+ ['Incomplete gamma (series and continued fraction), Lanczos ln Γ, adaptive Simpson','Standard numerical methods written from memory, checked by the tests (Γ(5) = 24, Γ(1/2) = √π, P(1, x) = 1 − e<sup>−x</sup>, analytic vs numerical cumulatives)','memory'],
+ ['Idea of the page','ResoLogix (resologix.alfazen.org), a commercial DCA / volumetrics tool listed in the Resources; no code or number taken from it','on the page (no publication)'],
+ ['Synthetic example well and defaults (q<sub>el</sub> 5, 30 years, b max 2, D<sub>min</sub> 8 %/yr)','Invented to show the mechanics; not data from any well','on the page (no publication)']],
+validation:['<code>node scripts/dca_test.mjs</code> (23 checks, the first 16 on one well): each model recovers its own parameters from noise-free synthetic data (q<sub>i</sub> to 1e-3, the others to 1e-2; in practice about 1e-9); the modified hyperbolic switches where the hyperbolic decline equals D<sub>min</sub>, with a continuous rate and D = D<sub>min</sub> on both sides; every analytic cumulative (exponential, harmonic, hyperbolic with b &lt; 1 and b &gt; 1, modified hyperbolic, Duong with m &lt; 1 and m &gt; 1, SEPD) equals the adaptive Simpson integral to 1e-6; SEPD EUR = q<sub>i</sub>τ/n Γ(1/n); harmonic and exponential are the b → 1 and b → 0 limits of the hyperbolic; EUR with q<sub>el</sub> is the integral to the time where q = q<sub>el</sub>, the maximum time cuts first, b &gt; 1 without D<sub>min</sub> and q<sub>el</sub> = 0 is flagged unbounded; parser (dates, numbers in days or months, header, separators, decimal comma, bad lines with their reason); determinism; AIC ranks the generating model first on the synthetic modified hyperbolic example, on noisy exponential and on noisy hyperbolic data; remaining = EUR − cumulative at the last point and the forecast table ends at the EUR.',"Type curves (7 checks added 30 November 2026, 23 in all): parser with dates, month numbers, decimal comma, a null value and bad rows counted with their line; alignment on the first producing month or the peak; quantiles 2.5 / 1.3 / 3.7 of [1, 2, 3, 4] at 0.5 / 0.1 / 0.9; five noise-free hyperbolic wells of the same shape (D<sub>i</sub> 0.004 /d, b 0.8) with different q<sub>i</sub>, start dates, record lengths and laterals: normalised by peak, P10 = P50 = P90 = mean = the shape at every month (1e-12), wells per month 5, 4, 3, 2, 1 as the records end, the P50 fit recovers D<sub>i</sub> and b to 1e-6; without normalisation the P50 is the median q<sub>i</sub> times the shape; lateral normalisation makes every well identical; each well fit recovers its own q<sub>i</sub>, D<sub>i</sub> and b; seven wells with b 0.35–1.42: fitted b to 1e-6 and the histogram counts; exponential wells: EUR = (q<sub>i</sub> − q<sub>el</sub>)/D, distribution quantiles from the well EURs; hyperbolic EUR = integral to the end time; rate per month divided by 30.44 days; rate–cumulative: slope −D for the exponential model and exactly −(2/Δt) tanh(DΔt/2) for monthly data (Δt = 30.44 d), modified hyperbolic straight after the switch with slope −D<sub>min</sub>; seeded 30-well example reproducible; a failed load gives an error."],
+limits:["Type curve: wells are aligned in time only; no correction for different completion designs or vintages beyond the optional lateral normalisation; zero-rate months are left out of the percentiles (shut-ins do not pull the curves down) and months missing from a record are gaps; the percentiles of the late months rest on the survivors; 30.44 days per month for every month; the EUR of a peak-aligned well excludes its months before the peak.",'Empirical curve fits, no flow physics: no reservoir model, no flowing pressure, no rate-transient analysis, no Fetkovich dimensionless type-curve matching. A good match of the history is not a forecast: models with close AIC can give very different EURs, and the AIC does not test the extrapolation.','Arps b &gt; 1 (transient flow in tight and shale wells) has no finite cumulative: it needs a terminal decline (modified hyperbolic) or an economic limit and a maximum time; the EUR then depends strongly on D<sub>min</sub> and on the limits.','Data quality is the user\'s job: shut-ins, choke and artificial-lift changes, refracs, interference and allocation errors must be removed with the fit window or by editing the data; the fit uses unweighted ln q and is not robust to outliers.','Single phase, one stream: no GOR or water-cut forecast, no multi-segment decline beyond the modified hyperbolic, no probabilistic forecast of a single well (the type-curve P90/P50/P10 describe the spread of the wells, not the uncertainty of one well), no economics (see Field development screening).'],
+date:'30 November 2026'});
+</script>
+<p id="build-stamp" style="margin:0;padding:14px 12px 18px;text-align:center;font:11px/1.4 system-ui,sans-serif;color:#8a867b;letter-spacing:.02em">Last updated <time datetime="2026-12-17T18:47:41Z">2026-12-17 18:47 UTC</time><span id="build-size"></span> · <a href="../privacy/" style="color:inherit">Privacy</a></p><style>@media print{#build-stamp{display:none}}</style><script>(function(){var t=document.querySelector('#build-stamp time');if(!t)return;var d=new Date(t.getAttribute('datetime'));if(isNaN(d))return;try{t.textContent=d.toLocaleString(undefined,{year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}catch(e){}})();(function(){var s=document.getElementById('build-size');if(!s||!window.fetch)return;fetch('../' + 'site-size.json').then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.bytes>0)s.textContent=' \u00b7 '+(j.bytes/1e6).toFixed(1)+' MB'}).catch(function(){})})()</script></body></html>

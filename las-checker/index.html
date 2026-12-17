@@ -1,0 +1,1137 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LAS checker</title>
+<link rel="canonical" href="https://RomainGiboreau.github.io/My_Website/las-checker/">
+<meta name="description" content="QC of LAS 1.2 / 2.0 well log files before loading: structure, header syntax, mandatory items, data rows, null markers, plausibility, batch consistency, with a corrected file. Runs entirely in your browser.">
+<link rel="stylesheet" href="../stylesheets/fonts.css">
+<style>
+
+:root{--bg:#eeece6;--card:#f5f3ed;--alt:#e2ded3;--fg:#232220;--mut:#5c5a52;--line:#c9c4b6;--acc:#4a5a4e;--acc2:#a8623a}
+html{color-scheme:light only}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,sans-serif}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;margin:0}
+.top{background:var(--acc);color:#f5f3ed;display:flex;gap:6px 24px;flex-wrap:wrap;align-items:baseline;justify-content:space-between;padding:12px 18px}
+.top h1{font-size:1.15rem;font-weight:700}
+.top a{color:#f5f3ed;opacity:.88;font-size:.85rem;text-decoration:none;border-bottom:1px solid rgba(245,243,237,.45)}
+.layout{display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px;padding:14px 16px 32px}
+.side{display:flex;flex-direction:column;gap:12px;min-width:0}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.panel h2{font-size:.95rem;font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:8px}
+.panel h2 .n{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--acc);color:#f5f3ed;font-size:.72rem}
+.hint{color:var(--mut);font-size:.78rem;margin:2px 0 8px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
+button,select,input[type=text],input[type=number]{font:inherit;font-size:.85rem;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:4px;padding:.3rem .55rem}
+button{cursor:pointer;background:var(--card)}
+button:hover{border-color:var(--acc)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#f5f3ed}
+button.on{background:var(--alt);border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+button:disabled{opacity:.5;cursor:default}
+.grid2{display:grid;grid-template-columns:auto 1fr 90px;gap:4px 8px;align-items:center;font-size:.82rem}
+.grid2 input{width:100%}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--line)}
+.dot.ok{background:var(--acc)}
+.stage{position:relative;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;height:max(430px,64vh);touch-action:none}
+canvas#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tools{position:absolute;left:8px;top:8px;display:flex;gap:6px;z-index:2}
+.tools button{background:rgba(245,243,237,.94)}
+#loupe{position:absolute;right:8px;top:8px;width:150px;height:150px;border:2px solid var(--acc);border-radius:6px;background:#fff;z-index:2;display:none;image-rendering:pixelated}
+.ro{position:absolute;left:8px;bottom:8px;background:rgba(245,243,237,.94);border:1px solid var(--line);border-radius:4px;padding:2px 8px;font-size:.78rem;color:var(--mut);z-index:2;font-variant-numeric:tabular-nums}
+.drop{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--mut);pointer-events:none;padding:24px}
+.drop b{font-family:"Space Grotesk",Inter,sans-serif;font-size:1.1rem;color:var(--fg)}
+.msg{font-size:.8rem;color:var(--mut);min-height:1.2em}
+.msg.err{color:var(--acc2)}
+.dpanel{margin-top:12px}
+.tw{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:6px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:.8rem;font-variant-numeric:tabular-nums}
+th,td{padding:3px 8px;text-align:right;border-bottom:1px solid var(--line)}
+th{position:sticky;top:0;background:#d6d1c2;font-family:"Space Grotesk",Inter,sans-serif;font-weight:600}
+tbody tr{cursor:pointer}tbody tr.sel{background:rgba(74,90,78,.16)}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.sw{display:inline-block;width:22px;height:22px;border-radius:4px;border:1px solid var(--line);vertical-align:middle;background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/8px 8px}
+label.inl{display:flex;gap:6px;align-items:center;font-size:.82rem}
+.note{color:var(--mut);font-size:.74rem;line-height:1.4;margin-top:10px}
+.panel h2{cursor:pointer;user-select:none;margin-bottom:0}
+.panel h2 .tt{margin-left:auto}
+.panel h2 .chev{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--mut);transition:transform .15s}
+.panel.collapsed h2 .chev{transform:rotate(-90deg)}
+.panel .body{margin-top:6px}
+.panel.collapsed .body{display:none}
+.tt{position:relative;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--mut);font:600 .68rem Inter,sans-serif;cursor:help;flex:none}
+.tt:hover,.tt:focus{border-color:var(--acc);color:var(--acc);outline:none}
+.tt::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);right:-6px;width:260px;padding:8px 10px;background:var(--fg);color:#f5f3ed;border-radius:6px;font:400 .76rem/1.4 Inter,sans-serif;text-align:left;white-space:normal;box-shadow:0 4px 14px rgba(0,0,0,.22);z-index:20;opacity:0;visibility:hidden;transition:opacity .12s;pointer-events:none}
+.tt:hover::after,.tt:focus::after{opacity:1;visibility:visible}
+.top .tt{background:transparent;border-color:rgba(245,243,237,.55);color:#f5f3ed}
+.top .tt:hover,.top .tt:focus{border-color:#fff;color:#fff}
+.top .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.top .bar select,.top .bar button{padding:.2rem .5rem;font-size:.8rem}
+.top .bar button.pri{background:#f5f3ed;color:var(--acc);border-color:#f5f3ed}
+.top .bar label{display:flex;gap:4px;align-items:center;font-size:.8rem}
+.top .bar .msg{color:#f5f3ed;opacity:.9;min-height:0;font-size:.78rem}
+.top{align-items:center}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+
+.stage{position:relative;height:max(520px,76vh)}
+.banner{pointer-events:none;position:absolute;left:50%;top:10px;transform:translateX(-50%);max-width:80%;z-index:3;background:var(--fg);color:#f5f3ed;border-radius:6px;padding:7px 14px;font-size:.84rem;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.banner.err{background:var(--acc2)}
+.panel h2{cursor:pointer;user-select:none;margin-bottom:0}
+.panel h2 .tt{margin-left:auto}
+.panel h2 .chev{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--mut);transition:transform .15s}
+.panel.collapsed h2 .chev{transform:rotate(-90deg)}
+.panel .body{margin-top:6px}.panel.collapsed .body{display:none}
+.tt{position:relative;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--mut);font:600 .68rem Inter,sans-serif;cursor:help;flex:none}
+.tt:hover,.tt:focus{border-color:var(--acc);color:var(--acc);outline:none}
+.tt::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);right:-6px;width:280px;padding:8px 10px;background:var(--fg);color:#f5f3ed;border-radius:6px;font:400 .76rem/1.4 Inter,sans-serif;text-align:left;white-space:normal;box-shadow:0 4px 14px rgba(0,0,0,.22);z-index:20;opacity:0;visibility:hidden;transition:opacity .12s;pointer-events:none}
+.tt:hover::after,.tt:focus::after{opacity:1;visibility:visible}
+.top .tt{background:transparent;border-color:rgba(245,243,237,.55);color:#f5f3ed}
+.top .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.top .bar button{padding:.2rem .5rem;font-size:.8rem}
+.top .bar button.pri{background:#f5f3ed;color:var(--acc);border-color:#f5f3ed}
+.top .bar label{display:flex;gap:4px;align-items:center;font-size:.8rem}
+.top .bar .msg{color:#f5f3ed;opacity:.9;min-height:0;font-size:.78rem}
+.top{align-items:center}
+.side{position:sticky;top:8px;align-self:start;max-height:calc(100vh - 16px);overflow-y:auto;padding-right:2px}
+textarea{width:100%;font:12px/1.35 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:4px;padding:6px;resize:vertical;white-space:pre}
+.pg{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:center;font-size:.82rem;margin:4px 0}.pg input,.pg select{width:100%}
+.g3{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:4px 8px;align-items:center;font-size:.82rem}.g3 input{width:100%}
+canvas.v{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:4px;margin-top:6px}
+table.cvt{width:100%;font-size:.76rem;margin-top:6px}table.cvt th,table.cvt td{padding:2px 5px;text-align:right}table.cvt th:first-child,table.cvt td:first-child{text-align:left}
+table.cvt tr.best td{background:rgba(74,90,78,.18);font-weight:600}table.cvt .err{color:var(--acc2);text-align:left}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}.side{position:static;max-height:none}}
+
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tabs button{padding:.35rem .9rem}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:12px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px 8px 8px;position:relative;min-width:0}
+.card h3{font:600 .86rem "Space Grotesk",Inter,sans-serif;margin:2px 4px 2px;display:flex;align-items:center;gap:6px}
+.card h3 .sp{margin-left:auto}
+.card h3 button{padding:.05rem .4rem;font-size:.72rem}
+.card canvas{width:100%;height:340px;display:block}
+.card.wide{grid-column:1/-1}.card.wide canvas{height:460px}
+.legend{display:flex;gap:4px 14px;flex-wrap:wrap;font-size:.8rem;margin:0 0 10px;color:var(--mut)}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;border:1px solid #232220;vertical-align:-1px;margin-right:4px}
+.legend i.x{border:none;background:none;width:auto;height:auto;font-style:normal;color:#9a968a;font-weight:700;margin-right:3px}
+#tip{position:fixed;z-index:50;pointer-events:none;background:var(--fg);color:#f5f3ed;border-radius:6px;padding:5px 9px;font-size:.76rem;line-height:1.35;display:none;max-width:300px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.chip{display:inline-block;padding:0 7px;border-radius:9px;font-size:.72rem;font-weight:600}
+.chip.ok{background:rgba(74,90,78,.2);color:#3a4a3e}.chip.warn{background:rgba(168,98,58,.2);color:#8a4e2c}.chip.masked{background:#e3dfd2;color:#5c5a52}.chip.excluded{background:#d8c9c2;color:#7a3a2a}
+.rules{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:start;font-size:.8rem}
+.rules .r{display:contents}.rules input[type=number]{width:62px;padding:.1rem .3rem}.rules select{padding:.1rem .2rem;font-size:.76rem}
+.rules .act{display:block;margin-top:2px}
+.sum{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 10px}.sum div{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:.8rem}.sum b{font:700 1.2rem "Space Grotesk",Inter,sans-serif;display:block}
+.tw.tall{max-height:62vh}
+td.l,th.l{text-align:left}
+.pane{display:none}.pane.on{display:block}
+.empty{padding:40px 16px;text-align:center;color:var(--mut)}
+/* Hints: the sticky sidebar scrolls (overflow-y:auto also clips x) and some "?" sit near the window edges, so the tt-fix script places every hint in fixed position inside the window */
+.tt.ttfix::after{position:fixed!important;left:var(--ttx)!important;right:auto!important;top:var(--tty)!important;bottom:auto!important;width:var(--ttw)!important;margin:0!important;z-index:60}
+</style><script data-goatcounter="https://romaingiboreau.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+<style id="rgm-start-css">
+/* Shared start screen and example menu (scripts/shared/start.css, synced into every tool page by scripts/sync_start.mjs). Do not edit inside a page. */
+.rgm-wrap{position:absolute;inset:0;z-index:20;background:var(--bg);overflow:auto;padding:0 0 12px}
+.rgm-empty{position:relative}
+.intro{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:28px 30px;max-width:900px}
+.intro h2{font:700 1.7rem/1.2 "Space Grotesk",Inter,sans-serif;margin:0 0 8px}
+.intro p{color:var(--mut);max-width:62ch;margin:0 0 18px}
+.intro .dz{border:2px dashed var(--line);border-radius:10px;padding:26px 18px;text-align:center;margin-bottom:22px}
+.intro .dz b{font:600 .95rem "Space Grotesk",Inter,sans-serif;color:var(--fg)}
+.intro .dz .dzn{color:var(--mut);font-size:.84rem}
+.intro .dz .row{justify-content:center;margin-top:10px}
+.intro .dz button{padding:.45rem 1rem;font-size:.9rem}
+.intro dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px 26px;margin:0}
+.intro dt{font:600 .9rem "Space Grotesk",Inter,sans-serif;margin-bottom:2px}
+.intro dd{margin:0;color:var(--mut);font-size:.82rem}
+body.dragging .intro .dz{border-color:var(--acc);background:rgba(74,90,78,.08)}
+.exsplit{display:inline-flex;vertical-align:middle}
+.exsplit>button:first-child{border-top-right-radius:0;border-bottom-right-radius:0}
+.exsplit>.excar{border-top-left-radius:0;border-bottom-left-radius:0;border-left-width:0;padding-left:.45rem;padding-right:.45rem;font-size:.7rem;line-height:1}
+.exmenu{position:fixed;z-index:1000;min-width:240px;max-width:340px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 22px rgba(0,0,0,.18);padding:4px;display:flex;flex-direction:column;text-align:left}
+.exmenu[hidden]{display:none}
+.exmenu button.exitem{display:block;width:100%;text-align:left;background:transparent;border:0;border-radius:6px;padding:6px 9px;font:inherit;color:var(--fg);cursor:pointer}
+.exmenu button.exitem:hover,.exmenu button.exitem:focus{background:var(--alt);outline:0}
+.exmenu .exitem b{display:block;font-weight:600;font-size:.84rem}
+.exmenu .exitem small{display:block;color:var(--mut);font-size:.74rem;line-height:1.3;margin-top:1px}
+.exmenu .extag{display:inline-block;margin-left:6px;padding:0 .4rem;border:1px solid var(--line);border-radius:999px;font-size:.66rem;font-weight:500;color:var(--mut);vertical-align:1px}
+.exmenu .exsep{font-size:.68rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);padding:6px 9px 2px}
+</style><script id="rgm-start">
+// Shared start screen and example menu (scripts/shared/start.js, synced into every tool page by scripts/sync_start.mjs). Do not edit inside a page.
+// RGM.examples(button, list): one example -> the button runs it; several -> the same button runs list[0] (the default) and a caret opens the menu of all.
+//   list item: {label, desc, tag, run}.   RGM.startCard(cfg): the card as a DOM node.   RGM.start(cfg): card laid over the page's main area while cfg.has() is false.
+//   cfg: {title, lead, drop, note, choose (function, or id of an <input type=file>, or null), chooseLabel, examples, exLabel, blocks:[[title,text]], has, host, sideExample (button id)}
+(function(){
+  var W=window.RGM=window.RGM||{};
+  function el(t,c,h){var e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e}
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  var menu=null,menuFor=null;
+  function closeMenu(){if(menu){menu.hidden=true;menuFor=null}}
+  function openMenu(anchor,list){
+    if(!menu){menu=el('div','exmenu');menu.hidden=true;menu.setAttribute('role','menu');document.body.appendChild(menu)}
+    if(menuFor===anchor&&!menu.hidden){closeMenu();return}
+    menu.innerHTML='';var group=null;
+    list.forEach(function(it){
+      if(it.group&&it.group!==group){group=it.group;menu.appendChild(el('div','exsep',esc(group)))}
+      var b=el('button','exitem','<b>'+esc(it.label)+(it.tag?'<span class="extag">'+esc(it.tag)+'</span>':'')+'</b>'+(it.desc?'<small>'+esc(it.desc)+'</small>':''));
+      b.type='button';b.setAttribute('role','menuitem');b.onclick=function(){closeMenu();it.run()};menu.appendChild(b)});
+    menu.hidden=false;menuFor=anchor;
+    var r=anchor.getBoundingClientRect(),vw=document.documentElement.clientWidth,vh=window.innerHeight;
+    var w=menu.offsetWidth,h=menu.offsetHeight,x=Math.min(Math.max(8,r.left),vw-w-8),y=r.bottom+4;
+    if(y+h>vh-8)y=Math.max(8,r.top-4-h);
+    menu.style.left=x+'px';menu.style.top=y+'px';
+    var f=menu.querySelector('button');if(f)f.focus()}
+  document.addEventListener('click',function(e){if(menu&&!menu.hidden&&!menu.contains(e.target)&&!(e.target.closest&&e.target.closest('.exsplit')))closeMenu()});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')closeMenu()});
+  addEventListener('resize',closeMenu);
+  W.examples=function(btn,list){
+    if(typeof btn==='string')btn=document.getElementById(btn);
+    if(!btn||!list||!list.length)return btn;
+    btn.type='button';
+    btn.onclick=function(){closeMenu();list[0].run()};
+    if(list.length<2)return btn;
+    var wrap=el('span','exsplit');btn.parentNode.insertBefore(wrap,btn);wrap.appendChild(btn);
+    var car=el('button','excar','▾');car.type='button';car.title='Choose an example';car.setAttribute('aria-label','Choose an example');car.setAttribute('aria-haspopup','true');
+    car.onclick=function(e){e.stopPropagation();openMenu(wrap,list)};wrap.appendChild(car);
+    btn.title=(btn.title?btn.title+' — ':'')+'default example: '+list[0].label;
+    return wrap};
+  // Replaces a <select> of named examples (first option = placeholder) by the same button + menu; picking runs the page's own change handler.
+  W.examplesFromSelect=function(sel){
+    if(typeof sel==='string')sel=document.getElementById(sel);
+    if(!sel)return;
+    var list=[].slice.call(sel.options).filter(function(o){return o.value!==''}).map(function(o){return{label:o.textContent,run:function(){sel.value=o.value;sel.dispatchEvent(new Event('change'))}}});
+    var b=el('button','','Example');b.id=sel.id+'Btn';b.title='Load an example';sel.parentNode.insertBefore(b,sel);sel.hidden=true;sel.style.display='none';
+    return W.examples(b,list)};
+  function chooseFn(c){if(typeof c==='function')return c;if(typeof c==='string')return function(){var i=document.getElementById(c);if(i)i.click()};return null}
+  W.startCard=function(cfg){
+    var s=el('section','intro rgm-start');
+    s.appendChild(el('h2','',esc(cfg.title)));
+    if(cfg.lead)s.appendChild(el('p','',esc(cfg.lead)));
+    var dz=el('div','dz');
+    dz.appendChild(el('b','',esc(cfg.drop||'Drop files here')));
+    if(cfg.note)dz.appendChild(el('div','dzn',esc(cfg.note)));
+    var row=el('div','row'),ch=chooseFn(cfg.choose);
+    if(ch){var b=el('button','pri',esc(cfg.chooseLabel||'Choose files…'));b.type='button';b.onclick=ch;row.appendChild(b)}
+    if(cfg.examples&&cfg.examples.length){var e=el('button','',esc(cfg.exLabel||'Try the example'));row.appendChild(e);W.examples(e,cfg.examples)}
+    if(row.childNodes.length)dz.appendChild(row);
+    s.appendChild(dz);
+    if(cfg.blocks&&cfg.blocks.length){var dl=el('dl');cfg.blocks.forEach(function(b){dl.appendChild(el('div','','<dt>'+esc(b[0])+'</dt><dd>'+esc(b[1])+'</dd>'))});s.appendChild(dl)}
+    return s};
+  W.start=function(cfg){
+    var host=typeof cfg.host==='string'?document.querySelector(cfg.host):(cfg.host||document.querySelector('main'));
+    if(!host)return;
+    if(cfg.sideExample!==false&&cfg.examples){var sb=document.getElementById(cfg.sideExample||'bExample');if(sb){sb.textContent='Example';sb.classList.remove('pri');W.examples(sb,cfg.examples)}}
+    var wrap=el('div','rgm-wrap');wrap.appendChild(W.startCard(cfg));host.appendChild(wrap);
+    var last=null;
+    function sync(){var e=!cfg.has();if(e===last)return;last=e;wrap.hidden=!e;host.classList.toggle('rgm-empty',e);host.style.minHeight=e?(wrap.firstChild.offsetHeight+12)+'px':''}
+    var q=0;function later(){if(!q)q=requestAnimationFrame(function(){q=0;sync()})}
+    new MutationObserver(later).observe(document.body,{childList:true,subtree:true,characterData:true});
+    document.addEventListener('change',later,true);document.addEventListener('click',function(){setTimeout(sync,0);later()},true);
+    if(window.ResizeObserver)new ResizeObserver(function(){if(!wrap.hidden)host.style.minHeight=(wrap.firstChild.offsetHeight+12)+'px'}).observe(wrap.firstChild);
+    sync();W.startSync=sync;return wrap};
+  addEventListener('dragover',function(){document.body.classList.add('dragging')});
+  addEventListener('dragleave',function(e){if(!e.relatedTarget)document.body.classList.remove('dragging')});
+  addEventListener('drop',function(){document.body.classList.remove('dragging')});
+})();
+</script><script id="rgm-a11y">
+// SPDX-License-Identifier: GPL-3.0-or-later
+/* Accessible names for form controls. Source of truth for the <script id="rgm-a11y"> block copied into the tool pages by scripts/sync_a11y.mjs.
+   Every input / select / textarea that has no accessible name (no <label>, aria-label, aria-labelledby or title) gets an aria-label (data-a11y="auto"), taken from
+   its context: table column header + row label, else the text just before it, else the text of its container, else its placeholder, else its id.
+   Nothing visible changes. Controls created later by the page (tables rebuilt with innerHTML) are handled by a MutationObserver. */
+(function(){
+var SKIP={hidden:1,button:1,submit:1,reset:1,image:1};
+function clean(s){return(s||'').replace(/\s+/g,' ').replace(/[?:*]+\s*$/,'').trim()}
+function own(el){ // visible text of el without its controls, hints ("?"), scripts and styles
+  var c=el.cloneNode(true),k=c.querySelectorAll('select,textarea,input,button,script,style,.tt,svg,canvas,option');
+  for(var i=0;i<k.length;i++)k[i].parentNode.removeChild(k[i]);
+  return clean(c.textContent);
+}
+function named(e){
+  if((e.getAttribute('aria-label')||'').trim()||e.getAttribute('aria-labelledby')||(e.title||'').trim())return true;
+  return !!(e.labels&&e.labels.length&&[].some.call(e.labels,function(l){return clean(l.textContent)}));
+}
+function before(e){ // text of the previous siblings, nearest first, stopping at another control
+  var n=e.previousSibling,t='';
+  while(n){
+    if(n.nodeType===3)t=n.textContent+t;
+    else if(n.nodeType===1){
+      if(/^(INPUT|SELECT|TEXTAREA|BUTTON|BR|TABLE)$/.test(n.tagName)&&clean(t))break;
+      if(/^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(n.tagName)){n=n.previousSibling;continue}
+      t=own(n)+' '+t;
+    }
+    if(clean(t))break;
+    n=n.previousSibling;
+  }
+  return clean(t);
+}
+function cellName(e){
+  var td=e.closest('td,th'),tr=td&&td.parentNode,tb=tr&&tr.closest('table');
+  if(!td||!tb)return '';
+  var idx=0,c=td.previousElementSibling;while(c){idx+=c.colSpan||1;c=c.previousElementSibling}
+  var head='',rows=tb.tHead?tb.tHead.rows:[],hr=rows.length?rows[rows.length-1]:null;
+  if(!hr&&tb.rows.length&&tb.rows[0]!==tr&&tb.rows[0].querySelector('th'))hr=tb.rows[0];
+  if(hr){var p=0;for(var i=0;i<hr.cells.length;i++){var w=hr.cells[i].colSpan||1;if(idx>=p&&idx<p+w){head=own(hr.cells[i]);break}p+=w}}
+  var row='',f=tr.cells[0];
+  if(f&&f!==td){row=own(f);if(!row){var fi=f.querySelector('input[type=text],input:not([type]),select');if(fi)row=clean(fi.value||(fi.selectedOptions&&fi.selectedOptions[0]&&fi.selectedOptions[0].text))}}
+  var own1=td.children.length===1?'':before(e);
+  return clean([head,own1,row?'(row '+row+')':''].filter(Boolean).join(' '));
+}
+function nameOf(e){
+  var s=cellName(e);if(s)return s;
+  s=before(e);if(s)return s;
+  if(e.type==='checkbox'||e.type==='radio'){var a=e.nextSibling;s=a&&a.nodeType===3?clean(a.textContent):'';if(s)return s}
+  for(var p=e.parentElement,d=0;p&&d<3&&p!==document.body;p=p.parentElement,d++){s=own(p);if(s&&s.length<=70)return s}
+  if(e.placeholder)return clean(e.placeholder);
+  if(e.type==='file')return 'Open file';
+  return e.id||e.name||e.type||e.tagName.toLowerCase();
+}
+function run(root){
+  var a=(root||document).querySelectorAll('input,select,textarea');
+  for(var i=0;i<a.length;i++){var e=a[i];
+    if(SKIP[e.type]||named(e))continue;
+    var s=nameOf(e);if(s.length>90)s=s.slice(0,87)+'…';
+    e.setAttribute('aria-label',s);e.setAttribute('data-a11y','auto');
+  }
+}
+var tm=0;function later(){clearTimeout(tm);tm=setTimeout(function(){run()},120)}
+function start(){run();new MutationObserver(later).observe(document.body,{childList:true,subtree:true})}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+window.RGA11Y={run:run};
+})();
+</script></head><body>
+<script id="las-core">
+/* LAS checker core: parse / check / write. No DOM access; exposed as window.LAS. */
+(function(W){
+const F=(sev,rule,line,msg,fix)=>({sev,rule,line:line==null?null:line,msg,fix:fix||null});
+const NUM=/^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
+const TEXT_NULL=/^(na|n\/a|#n\/a|nan|null|\(null\)|inf|-inf|\+inf|-1\.#ind|-1\.#inf|-1\.#io|1\.#inf|-+)$/i;
+const NUM_NULL=[-999.25,-999,-9999,-99999,9999.25,999.25,-999.99,9999,32767,-32767,2147483647,-2147483648];
+const INDEX=/^(DEPT|DEPTH|DEP|MD|TDEP|TVD|TVDSS|TVDKB|TVDSD|TIME|ETIM|INDEX)$/i;
+const up=s=>String(s||'').toUpperCase();
+const GAP_FACTOR=1.5;
+const PLACEHOLDER=/^(UNKNOWN|UNK|NONE|N\/?A|NA|NULL|NIL|NO NAME|NONAME|UNNAMED|UNDEFINED|TBD|TBC|\?+|-+|\.+|XXX+|TEST|WELL|WELL NAME|NOT AVAILABLE|NOT KNOWN)$/i;
+
+// Split "MNEM.UNIT  VALUE : DESCRIPTION". Mnemonic ends at the first dot, unit at the first
+// whitespace after it; the description starts at the first colon preceded by whitespace (so colons
+// inside units/values such as hh:mm or 23:15 survive), else at the last colon.
+// LAS 1.2 ~W labels written in the value slot ("WELL.  WELL : ACME-1")
+const LABEL=/^(COMPANY|WELL( NAME)?|FIELD( NAME)?|LOCATION|PROVINCE|COUNTY|STATE|COUNTRY|(SERVICE|LOGGING) COMPANY|LOG DATE|DATE( LOGGED)?|UNIQUE WELL ID|UWI|API( NUMBER| NO\.?)?|LICEN[CS]E( NUMBER)?)$/i;
+function splitHeader(s){
+  const t=s.replace(/^\s+/,'');
+  const d=t.indexOf('.'),c0=t.indexOf(':');
+  if(d<0||(c0>=0&&c0<d)){ // no dot before the description
+    if(c0<0)return null;
+    return {mnem:t.slice(0,c0).trim(),unit:'',value:'',desc:t.slice(c0+1).trim(),nodot:true};
+  }
+  const mnem=t.slice(0,d).trim();let rest=t.slice(d+1),unit='';
+  const sp=rest.search(/\s/);
+  if(sp<0){unit=rest;rest=''}else{unit=rest.slice(0,sp);rest=rest.slice(sp)}
+  // no ' :' → a 1.2 label glued to its colon ("LOG DATE:  13-DEC-86 10:30") splits at the first colon, else the last
+  let ci=rest.search(/\s:/);if(ci>=0)ci++;else{const k=rest.indexOf(':');ci=k>=0&&LABEL.test(rest.slice(0,k).trim())?k:rest.lastIndexOf(':')}
+  // unit with a colon swallowed the delimiter ("UNIT:desc"): only when nothing follows
+  if(ci<0&&unit.includes(':')&&!rest.trim()){const k=unit.indexOf(':');rest=' '+unit.slice(k);unit=unit.slice(0,k);ci=1}
+  if(unit==='1000'&&/^\s+LBF\b/i.test(rest)){unit='1000 LBF';rest=rest.replace(/^\s+LBF/i,'');ci=rest.search(/\s:/);ci=ci>=0?ci+1:rest.lastIndexOf(':')}
+  const value=(ci<0?rest:rest.slice(0,ci)).trim(),desc=ci<0?'':rest.slice(ci+1).trim();
+  return {mnem,unit,value,desc,nocolon:ci<0};
+}
+
+function parse(text,name){
+  const las={name:name||'file.las',findings:[],sections:[],ver:{},well:[],curves:[],params:[],other:[],rows:[],data:[],nVersion:0};
+  const P=(...a)=>las.findings.push(F(...a));
+  las.bom=text.charCodeAt(0)===0xFEFF;if(las.bom)text=text.slice(1);
+  las.crOnly=/\r(?!\n)/.test(text)&&!/\n/.test(text);
+  const lines=text.split(/\r\n|\n|\r/);if(lines.length&&lines[lines.length-1]==='')lines.pop();
+  las.lines=lines;
+  // sections
+  let cur=null;
+  lines.forEach((l,i)=>{const t=l.trim();if(t[0]==='~'){
+    if(cur)cur.end=i;cur={tag:up(t[1]||''),title:t.slice(1).trim(),start:i,end:lines.length};las.sections.push(cur)}});
+  if(!las.sections.length)return las;
+  las.nVersion=las.sections.filter(s=>s.tag==='V').length;
+  const first=t=>las.sections.find(s=>s.tag===t);
+  const items=(sec,into)=>{if(!sec)return;for(let i=sec.start+1;i<sec.end;i++){const l=lines[i],t=l.trim();
+    if(!t||t[0]==='#')continue;const h=splitHeader(l);
+    if(!h||!h.mnem){las.findings.push(F('E','hdr.parse',i+1,`Line cannot be read as MNEM.UNIT VALUE : DESCRIPTION: “${t.slice(0,60)}”`));continue}
+    h.line=i+1;h.raw=l;into.push(h)}};
+  const V=[];items(first('V'),V);las.vItems=V;
+  for(const h of V)las.ver[up(h.mnem)]=h.value;
+  items(first('W'),las.well);items(first('C'),las.curves);items(first('P'),las.params);
+  const ver=parseFloat(las.ver.VERS);
+  // LAS 1.2 ~W layout: value in the description for the text items
+  const txt=['COMP','WELL','FLD','LOC','SRVC','DATE','PROV','CNTY','STAT','CTRY','UWI','API'];
+  // an item is in 1.2 layout when its value slot is empty or holds a label ("WELL.  WELL : ACME-1")
+  // an empty value counts only when the description is data, not a label (2.0 files often leave LOC/PROV… empty)
+  const is12=h=>txt.includes(up(h.mnem))&&h.desc&&(LABEL.test(h.value)||(!h.value&&!LABEL.test(h.desc)));
+  const w12=las.well.filter(is12).length;
+  las.layout12=w12>=3||(ver===1.2&&w12>=1);
+  if(las.layout12)for(const h of las.well)if(is12(h)){const lab=h.value;h.value=h.desc;h.desc=lab;h.from12=true}
+  // ~A
+  const A=first('A');if(!A)return las;
+  las.aHeader=lines[A.start].trim().split(/\s+/).slice(1);
+  las.wrapped=up(las.ver.WRAP)==='YES';
+  const nc=las.curves.length,nullTok=(las.well.find(h=>up(h.mnem)==='NULL')||{}).value;
+  las.nullStr=nullTok;las.nullVal=NUM.test(nullTok||'')?+nullTok:NaN;
+  const tok=s=>s.trim().split(/[\s,]+/).filter(Boolean);
+  const mkRow=(line,tokens,lineCount)=>{const vals=tokens.map(x=>NUM.test(x)?+x:NaN);
+    const ok=tokens.length===nc&&tokens.every(x=>NUM.test(x)||TEXT_NULL.test(x));
+    las.rows.push({line,tokens,vals,ok,lineCount:lineCount||1})};
+  las.aComments=[];
+  if(!las.wrapped){
+    for(let i=A.start+1;i<A.end;i++){const t=lines[i].trim();if(!t)continue;if(t[0]==='#'){las.aComments.push(i+1);continue}mkRow(i+1,tok(t))}
+  }else{
+    let buf=null,start=0,cnt=0,prev=NaN,dz=NaN;las.wrapIssues=[];
+    const stp=parseFloat((las.well.find(h=>up(h.mnem)==='STEP')||{}).value);
+    const flush=()=>{mkRow(start,buf,cnt);const z=+buf[0];if(isFinite(prev)&&isFinite(z))dz=z-prev;prev=z;buf=null};
+    for(let i=A.start+1;i<A.end;i++){const t=lines[i].trim();if(!t)continue;if(t[0]==='#'){las.aComments.push(i+1);continue}
+      if(lines[i].length>80)las.wrapIssues.push([i+1,'line longer than 80 characters']);
+      const tk=tok(t);
+      // a short record followed by a lone value at the expected next depth: the record lost a line, start a new one
+      if(buf&&buf.length<nc&&tk.length===1&&NUM.test(tk[0])&&isFinite(prev)){const st=stp&&isFinite(stp)?stp:dz;
+        if(isFinite(st)&&st&&Math.abs(+tk[0]-(+buf[0]+st))<=Math.abs(st)*0.5){las.wrapIssues.push([start,'record without all its values']);flush()}}
+      if(!buf){buf=tk.slice();start=i+1;cnt=1;if(tk.length!==1)las.wrapIssues.push([i+1,'index value is not alone on its line'])}
+      else{buf.push(...tk);cnt++}
+      if(nc&&buf.length>=nc)flush()}
+    if(buf)flush();
+  }
+  las.data=las.rows.filter(r=>r.ok).map(r=>r.vals);
+  return las;
+}
+
+const isNull=(las,v)=>!isFinite(v)||v===las.nullVal;
+// no Math.min(...a): it overflows the stack on long logs
+const amin=a=>a.reduce((m,x)=>x<m?x:m,Infinity),amax=a=>a.reduce((m,x)=>x>m?x:m,-Infinity);
+const median=a=>{if(!a.length)return NaN;const s=[...a].sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2};
+const fmtN=v=>String(+(+v).toPrecision(10));
+
+// index statistics shared by check() and write()
+function indexInfo(las){
+  // every row whose index token is a number, even if the rest of the row is bad: a truncated row must not leave a gap
+  const recs=las.rows?las.rows.filter(r=>NUM.test(r.tokens[0])).map(r=>({t:r.tokens[0],line:r.line})):las.data.map(r=>({t:String(r[0]),line:null}));
+  const src=recs.map(r=>r.t),keep=recs.filter(r=>!isNull(las,+r.t));
+  const idx=keep.map(r=>+r.t),lns=keep.map(r=>r.line);
+  // printed precision: depths rounded to 2 decimals make a 0.1524 step look irregular
+  let dec=0;for(const t of src){const m=/\.(\d+)/.exec(t);if(m&&m[1].length>dec)dec=m[1].length}
+  const rtol=Math.pow(10,-dec)*1.0001;
+  const d=[];for(let i=1;i<idx.length;i++)d.push(idx[i]-idx[i-1]);
+  const md=median(d),tol=Math.max(Math.abs(md)*1e-3,rtol)||1e-6;
+  const regular=d.length>0&&d.every(x=>Math.abs(x-md)<=tol);
+  const jitter=d.length?amax(d.map(x=>Math.abs(x-md))):0;
+  const n=idx.length,est=regular&&n>1?(idx[n-1]-idx[0])/(n-1):md;
+  let mono=true;for(let i=1;i<d.length;i++)if(Math.sign(d[i])!==Math.sign(d[0])||!d[i]){mono=false;break}
+  // gaps: an interval longer than GAP_FACTOR x the nominal step (the declared STEP, else the median step), when most intervals are about that step
+  const gaps=[];let nominal=md,gapRegular=false;
+  if(d.length>1&&md){const sg=Math.sign(md),dst=las.well?parseFloat((las.well.find(h=>up(h.mnem)==='STEP')||{}).value):NaN;
+    for(const nm of [Math.abs(dst),Math.abs(md)]){if(!(nm>0))continue;const g=[];let near=0;
+      for(let i=0;i<d.length;i++){if(d[i]*sg>GAP_FACTOR*nm+tol)g.push({line:lns[i+1],from:idx[i],to:idx[i+1],dz:d[i]});else if(Math.abs(d[i]-sg*nm)<=Math.max(nm*1e-3,rtol))near++}
+      if(g.length&&g.length<=d.length/2&&near>=d.length/2){gaps.push(...g);nominal=sg*nm;gapRegular=d.every(x=>Math.abs(x-nominal)<=Math.max(Math.abs(nominal)*1e-3,rtol)||x*sg>GAP_FACTOR*nm+tol);break}}}
+  return {idx,d,gaps,nominal,gapRegular,step:est,regular,jitter,dec,rtol,mono,stepTol:Math.max(Math.abs(est)*1e-3,2*rtol/Math.max(1,n-1)),endTol:Math.max(Math.abs(est)*0.01,rtol),first:idx[0],last:idx[n-1]};
+}
+
+const lineList=a=>a.slice(0,5).join(', ')+(a.length>5?` … (${a.length} in all)`:'');
+const DEPTH_UNITS=/^(M|FT|F|FEET|METERS?|METRES?)$/i,TIME_UNITS=/^(S|MS|MIN|H|HR|SEC|US)$/i;
+const normDU=u=>/^(F|FT|FEET)$/i.test(u)?'FT':/^(M|METERS?|METRES?)$/i.test(u)?'M':up(u);
+const KNOWN_SEC=new Set(['V','W','C','P','O','A']);
+// plausibility: [mnemonic regex, test(unit) -> [lo, hi] or null, label]
+const RANGES=[
+  [/^(GR|SGR|CGR|GRC|GR_EDTC|HSGR|HCGR)$/i,u=>[0,1000],'gamma ray'],
+  [/^(RHOB|RHOZ|DEN|ZDEN|RHO8)$/i,u=>/K\/?M3|KG/i.test(u)?[1000,3200]:[1.0,3.2],'bulk density'],
+  [/^(NPHI|TNPH|NPOR|CNC|NPHS|NPHE|CN|NEUT|APLC)$/i,u=>/%|PU/i.test(u)?[-15,100]:[-0.15,1],'neutron porosity'],
+  [/^(DT|DTC|DTCO|AC|DT4P|DTP)$/i,u=>/M/i.test(u)&&!/F/i.test(u)?[130,650]:[40,200],'sonic'],
+  [/^(CALI|CAL|HCAL|C1|C2|CALS)$/i,u=>[0,40],'caliper'],
+  [/^(RT|RD|ILD|ILM|LLD|LLS|MSFL|SFLU|SFL|RILD|RILM|AT90|AT60|AT30|AT10|RXO|RS|RM|RES.*)$/i,u=>[1e-9,1e6],'resistivity']];
+
+function check(las){
+  const out=[...las.findings];const P=(...a)=>out.push(F(...a));
+  if(!las.sections.length){const csv=las.lines.slice(0,5).some(l=>(l.match(/,/g)||[]).length>=2);
+    P('E','file.notlas',null,'No “~” section found: this is not a LAS file'+(csv?' (looks like a CSV renamed .las)':'')+'.');return out}
+  // ---- file level
+  if(las.nVersion>1){const ls=las.sections.filter(s=>s.tag==='V').map(s=>s.start+1);P('E','file.concat',ls[1],`${las.nVersion} ~V sections: several LAS files are concatenated (lines ${ls.join(', ')}). Split them before loading.`)}
+  if(las.bom)P('W','file.bom',1,'UTF-8 byte-order mark at the start of the file; some readers fail on it.','bom');
+  if(las.crOnly)P('W','file.eol',null,'Old Mac line endings (CR only); many readers see a single line.','eol');
+  const tabs=[],nona=[];las.lines.forEach((l,i)=>{if(l.includes('\t'))tabs.push(i+1);if(/[^\x00-\x7F]/.test(l))nona.push(i+1)});
+  if(tabs.length)P('W','file.tabs',tabs[0],`Tab characters on lines ${lineList(tabs)}; LAS columns are separated by spaces.`,'tabs');
+  if(nona.length)P('W','file.nonascii',nona[0],`Non-ASCII characters (°, µ, accents…) on lines ${lineList(nona)}; LAS is ASCII and the encoding of these bytes is ambiguous.`);
+  // ---- structure
+  const S=las.sections,tags=S.map(s=>s.tag);
+  const ver=parseFloat(las.ver.VERS),las3=ver===3;
+  const miss=['V','W','C','A'].filter(t=>!tags.includes(t));
+  if(miss.length)P('E','struct.missing',null,`Missing mandatory section(s): ${miss.map(t=>'~'+t).join(', ')}.`);
+  if(tags[0]!=='V')P('E','struct.order',S[0].start+1,'~V (version) must be the first section.');
+  if(tags.includes('A')&&las.nVersion<2&&!las3&&tags[tags.length-1]!=='A')P('E','struct.order',S[S.length-1].start+1,'~A (data) must be the last section.');
+  if(tags[0]==='V'&&tags.includes('W')&&tags[1]!=='W')P('W','struct.order',S[1].start+1,'~W should be the second section.');
+  const unk=S.filter(s=>!KNOWN_SEC.has(s.tag));
+  if(unk.length)P(las3?'I':'W','struct.unknown',unk[0].start+1,`Non-standard section(s) ${unk.map(s=>'~'+s.title.split(/\s/)[0]).join(', ')}: ignored by most readers.`);
+  if(las.nVersion<2)for(const t of ['W','C','P','A']){const n=tags.filter(x=>x===t).length;if(n>1)P('W','struct.dup',S.filter(s=>s.tag===t)[1].start+1,`Section ~${t} appears ${n} times; only the first is read.`)}
+  // ---- ~V
+  const V=las.ver;
+  if(!('VERS' in V))P('E','ver.vers',null,'VERS missing in ~V.');
+  else if(![1.2,2,3].includes(parseFloat(V.VERS)))P('E','ver.vers',null,`VERS = “${V.VERS}”: expected 1.2, 2.0 or 3.0.`,'vers');
+  if(las3)P('I','ver.las3',null,'LAS 3.0 file: typed sections and Definition/Data pairs are not validated; only the basic checks ran.');
+  if(!('WRAP' in V)||!['YES','NO'].includes(up(V.WRAP).trim()))P('E','ver.wrap',null,`WRAP ${'WRAP' in V?`= “${V.WRAP}”`:'missing'}: expected YES or NO.`);
+  else if(las.wrapped)P('W','ver.wrapyes',null,'Wrapped file (WRAP YES): several importers only read unwrapped LAS.','wrap');
+  if(las.layout12&&ver!==1.2)P('W','ver.layout',null,`VERS ${V.VERS} but ~W uses the LAS 1.2 layout (value after the colon).`,'vers');
+  // ---- header syntax
+  for(const [list,sec] of [[las.vItems||[],'V'],[las.well,'W'],[las.curves,'C'],[las.params,'P']]){
+    const seen={};
+    for(const h of list){
+      if(h.nodot)P('W','hdr.nodot',h.line,`No dot after the mnemonic “${h.mnem}” (expected MNEM.UNIT).`,'syntax');
+      else if(h.nocolon)P('W','hdr.nocolon',h.line,`No colon before the description in “${h.raw.trim().slice(0,50)}”.`,'syntax');
+      if(/^\./.test(h.value)&&h.unit)P('W','hdr.dotmnem',h.line,`Mnemonic “${h.mnem}.${h.unit}” seems to contain a dot: readers split it at the first dot.`);
+      if(sec==='C'&&!h.unit&&/^[A-Za-z%][\w\/%*.\-]*$/.test(h.value))P('W','hdr.unitspace',h.line,`Space between the dot and the unit “${h.value}” of ${h.mnem}: the unit is read as empty.`,'syntax');
+      if(/\./.test(h.unit)&&!/^\.\d/.test(h.unit))P('I','hdr.dotunit',h.line,`Unit “${h.unit}” contains a dot; some readers mis-split it.`);
+      const k=up(h.mnem);if(seen[k])P('W',sec==='C'?'curve.dup':'hdr.dup',h.line,`Duplicate mnemonic ${h.mnem} in ~${sec} (also line ${seen[k]}); readers rename or drop one.`);else seen[k]=h.line}}
+  // ---- ~W
+  const w={};for(const h of las.well)if(!(up(h.mnem) in w))w[up(h.mnem)]=h;
+  const all={...Object.fromEntries(las.params.map(h=>[up(h.mnem),h])),...w};
+  for(const k of ['STRT','STOP','STEP','NULL'])if(!w[k])P('E','well.required',null,`${k} missing in ~W.`);else if(!NUM.test(w[k].value))P('E','well.required',w[k].line,`${k} = “${w[k].value}” is not a number.`);
+  if(!w.WELL||!w.WELL.value.trim())P('E','well.name',w.WELL?w.WELL.line:null,'WELL name is empty: importers fall back to the file name and cannot match the well.');
+  if(w.WELL&&PLACEHOLDER.test(w.WELL.value.trim()))P('I','well.name',w.WELL.line,`WELL name “${w.WELL.value.trim()}” is a placeholder: importers cannot match the well.`);
+  const rec=['COMP','FLD','LOC','SRVC','DATE'].filter(k=>!w[k]||!w[k].value.trim());
+  if(rec.length)P('W','well.recommended',null,`Missing or empty in ~W: ${rec.join(', ')}.`);
+  if(!['PROV','CNTY','STAT','CTRY'].some(k=>w[k]&&w[k].value.trim()))P('W','well.location',null,'None of PROV, CNTY, STAT, CTRY given.');
+  if(!['UWI','API'].some(k=>w[k]&&w[k].value.trim()))P('W','well.uwi',null,'No UWI or API identifier: the well cannot be matched safely on import.');
+  const ix=indexInfo(las);las.ix=ix;
+  const num=k=>w[k]&&NUM.test(w[k].value)?+w[k].value:NaN;
+  const strt=num('STRT'),stop=num('STOP'),step=num('STEP');
+  if(ix.idx.length>1){const tol=ix.endTol;
+    const bad=[];if(isFinite(strt)&&Math.abs(strt-ix.first)>tol)bad.push(`STRT ${w.STRT.value} ≠ first index ${fmtN(ix.first)}`);
+    if(isFinite(stop)&&Math.abs(stop-ix.last)>tol)bad.push(`STOP ${w.STOP.value} ≠ last index ${fmtN(ix.last)}`);
+    if(bad.length)P('W','well.strtstop',(w.STRT||w.STOP).line,bad.join('; ')+'.','strtstop');
+    if(isFinite(step)){
+      if(step===0&&ix.regular)P('W','well.step',w.STEP.line,`STEP = 0 (irregular) but the data step is constant (${fmtN(ix.step)}).`,'step');
+      else if(step!==0&&!ix.regular&&ix.gaps.length&&ix.gapRegular){if(Math.abs(Math.abs(step)-Math.abs(ix.nominal))>Math.max(Math.abs(ix.nominal)*1e-3,ix.rtol))P('W','well.step',w.STEP.line,`STEP = ${w.STEP.value} but the data step is ${fmtN(Math.abs(ix.nominal))} between the depth gaps (see data.gap); STEP is not changed by the correction.`)}
+      else if(step!==0&&!ix.regular)P('W','well.step',w.STEP.line,`STEP = ${w.STEP.value} but the data step is irregular: it should be 0.`,'step');
+      else if(step!==0&&Math.sign(step)!==Math.sign(ix.step))P('W','well.step',w.STEP.line,`STEP sign (${w.STEP.value}) does not match the index direction (${fmtN(ix.first)} → ${fmtN(ix.last)}).`,'step');
+      else if(step!==0&&Math.abs(step-ix.step)>ix.stepTol)P('W','well.step',w.STEP.line,`STEP = ${w.STEP.value} but the data step is ${fmtN(ix.step)}.`,'step');
+      if(ix.regular&&ix.jitter>ix.rtol&&ix.jitter>Math.abs(ix.step)*1e-6)P('I','data.jitter',null,`Index step varies by up to ${ix.jitter.toExponential(1)} around ${fmtN(ix.step)} (rounding).`)}}
+  const c0=las.curves[0],iu=c0?c0.unit:'';
+  const wu=['STRT','STOP','STEP'].filter(k=>w[k]).map(k=>w[k].unit);
+  if(c0&&INDEX.test(c0.mnem)&&!/^(TIME|ETIM)$/i.test(c0.mnem)){
+    const diff=wu.filter(u=>normDU(u)!==normDU(iu));
+    if(diff.length)P('W','well.units',w.STRT?w.STRT.line:null,`STRT/STOP/STEP unit (${[...new Set(wu)].join(', ')||'none'}) differs from the index curve unit (${iu||'none'}).`);
+    else if(iu&&!DEPTH_UNITS.test(iu))P('W','well.units',c0.line,`Index unit “${iu}” is not M or FT.`);
+    else if(!iu)P('W','well.units',c0.line,'Index curve has no unit.');
+    const dmax=Math.max(Math.abs(ix.first||0),Math.abs(ix.last||0)),st=Math.abs(ix.regular?ix.step:ix.nominal||0),nearS=v=>Math.abs(st-v)<=v*0.005;
+    if(normDU(iu)==='M'){
+      if(dmax>9000)P('W','well.depthunit',null,`Depth reaches ${fmtN(dmax)} with unit M (deeper than almost any well): unit may be feet.`);
+      else if(st&&[0.1524,0.3048,0.6096].some(nearS))P('W','well.depthunit',null,`Step ${fmtN(st)} with unit M is a round number of feet (0.5 / 1 / 2 ft): unit may be feet.`)}
+    else if(normDU(iu)==='FT'&&st&&nearS(0.2))P('I','well.depthunit',null,`Step ${fmtN(st)} with unit FT is typical of metric logs: check the unit (m or ft).`)}
+  const anyOf=ks=>ks.map(k=>all[k]).find(h=>h&&h.value.trim()&&NUM.test(h.value)&&+h.value!==0);
+  const X=anyOf(['X','XCOORD','SURFX','XWELL','EAST','EASTING','X_COORD']),Y=anyOf(['Y','YCOORD','SURFY','YWELL','NORTH','NORTHING','Y_COORD']);
+  const LA=anyOf(['LAT','SLAT','LATI','LATITUDE']),LO=anyOf(['LON','SLON','LONG','LONGITUDE']);
+  if(!(X&&Y)&&!(LA&&LO))P('I','well.xy',null,'No surface X/Y (or lat/lon): importers place the well at the origin.');
+  if(LA&&Math.abs(+LA.value)>90)P('W','well.xy',LA.line,`Latitude ${LA.value} out of range.`);
+  if(LO&&Math.abs(+LO.value)>180)P('W','well.xy',LO.line,`Longitude ${LO.value} out of range.`);
+  if(!anyOf(['EKB','KB','EREF','EDF','EGL','ELEV','KBE','APD','GL']))P('I','well.kb',null,'No KB / reference elevation (EKB, EREF, EGL…): offset taken as 0.');
+  // ---- ~C
+  const nc=las.curves.length;
+  if(tags.includes('C')&&!nc)P('E','curve.none',null,'~C declares no curve.');
+  if(c0&&!INDEX.test(c0.mnem))P('E','curve.index',c0.line,`First curve “${c0.mnem}” is not an index (DEPT, DEPTH, TIME…).`);
+  const nou=las.curves.filter(h=>!h.unit&&!(h.value&&/^[A-Za-z%]/.test(h.value)));
+  if(nou.length)P('I','curve.nounit',nou[0].line,`Curve(s) without unit: ${nou.map(h=>h.mnem).join(', ')}.`);
+  // ---- ~A
+  const A=S.find(s=>s.tag==='A');
+  const ah=(las.aHeader||[]).map(x=>up(x.split(/[.([\[]/)[0])),cn=las.curves.map(h=>up(h.mnem));
+  if(A&&ah.some(x=>cn.includes(x))&&(ah.length!==cn.length||ah.some((x,i)=>x!==cn[i])))P('W','data.colorder',A.start+1,`The column names on the ~A line (${(las.aHeader||[]).join(' ')}) differ from the ~C curve order (${las.curves.map(h=>h.mnem).join(' ')}): most readers use the ~C order, so values may be attached to the wrong curve.`);
+  if(A&&!las.rows.length){P('E','file.nodata',A.start+1,'~A contains no data.');return out}
+  if(!A||!nc)return out;
+  const lens=[...new Set(las.rows.map(r=>r.tokens.length))];
+  const runon=las.rows.filter(r=>r.tokens.some(t=>!NUM.test(t)&&!TEXT_NULL.test(t)&&/^[-+]?\d*\.\d+[-+]?\d*\.\d+/.test(t)));
+  const ronSet=new Set(runon);
+  const com=[];for(let i=A.start+1;i<A.end;i++)if(las.lines[i].includes(',')&&las.lines[i].trim()[0]!=='#')com.push(i+1);
+  if(com.length)P('W','data.commas',com[0],`Commas in the data (lines ${lineList(com)}): LAS columns are separated by spaces; most readers fail.`);
+  if(runon.length)P('E','data.runon',runon[0].line,`Values glued together (no space), e.g. “${runon[0].tokens.find(t=>/^[-+]?\d*\.\d+[-+]?\d*\.\d+/.test(t))}” on lines ${lineList(runon.map(r=>r.line))}.`);
+  if(lens.length===1&&lens[0]!==nc)P('E','curve.count',las.rows[0].line,`~C lists ${nc} curves but every data row has ${lens[0]} values.`);
+  else{const bad=las.rows.filter(r=>r.tokens.length!==nc&&!ronSet.has(r));
+    if(bad.length)P('E','data.rowlen',bad[0].line,`${bad.length} row(s) without ${nc} values (lines ${lineList(bad.map(r=>r.line))}); truncated line or missing column.`)}
+  const nn=[],tn=new Map();
+  for(const r of las.rows)r.tokens.forEach(t=>{if(NUM.test(t))return;if(TEXT_NULL.test(t))tn.set(t,(tn.get(t)||0)+1);else if(!ronSet.has(r))nn.push([r.line,t])});
+  if(nn.length)P('E','data.nonnumeric',nn[0][0],`Non-numeric value(s) “${[...new Set(nn.map(x=>x[1]))].slice(0,5).join('”, “')}” on lines ${lineList([...new Set(nn.map(x=>x[0]))])}.`);
+  if(las.aComments.length)P('W','data.comment',las.aComments[0],`Comment line(s) inside ~A (lines ${lineList(las.aComments)}).`);
+  const ex=las.rows.filter(r=>r.tokens.some(t=>/e/i.test(t)&&NUM.test(t)));
+  if(ex.length)P('I','data.exponent',ex[0].line,`Exponent notation (e.g. 1.2E+03) on lines ${lineList(ex.map(r=>r.line))}; a few readers reject it.`);
+  if(las.wrapped&&las.wrapIssues&&las.wrapIssues.length)P('W','data.wrap',las.wrapIssues[0][0],`Wrapped data malformed: ${las.wrapIssues[0][1]} (lines ${lineList(las.wrapIssues.map(x=>x[0]))}).`);
+  // index
+  const idx=las.data.map(r=>r[0]);
+  const nidx=las.rows.filter(r=>r.ok&&isNull(las,r.vals[0]));
+  if(nidx.length)P('W','data.nullindex',nidx[0].line,`NULL in the index column on lines ${lineList(nidx.map(r=>r.line))}.`);
+  const okr=las.rows.filter(r=>r.ok&&!isNull(las,r.vals[0]));
+  if(okr.length>2){const dir=Math.sign(okr[okr.length-1].vals[0]-okr[0].vals[0])||1;const back=[],dup=[];
+    for(let i=1;i<okr.length;i++){const d=(okr[i].vals[0]-okr[i-1].vals[0])*dir;if(d<0)back.push(okr[i].line);else if(d===0)dup.push(okr[i].line)}
+    if(back.length)P('E','data.monotonic',back[0],`Index goes backwards on lines ${lineList(back)}.`);
+    if(dup.length)P('E','data.dupindex',dup[0],`Duplicate index values on lines ${lineList(dup)}.`)}
+  if(ix.gaps.length){const g=ix.gaps,big=g.reduce((m,x)=>Math.abs(x.dz)>Math.abs(m.dz)?x:m,g[0]),nom=Math.abs(ix.nominal);
+    P('W','data.gap',g[0].line,`${g.length} depth gap${g.length>1?'s':''} (interval longer than ${GAP_FACTOR} x the step ${fmtN(nom)}): largest ${fmtN(Math.abs(big.dz))} (about ${Math.round(Math.abs(big.dz)/nom)-1} samples missing) between ${fmtN(big.from)} and ${fmtN(big.to)}, line ${big.line}; gaps at line${g.length>1?'s':''} ${lineList(g.map(x=>`${x.line} (${fmtN(x.from)} → ${fmtN(x.to)})`))}. Missing samples are not interpolated; the file is not changed.`)}
+  // nulls
+  const sent=new Map();
+  for(const r of las.rows)r.tokens.forEach((t,j)=>{if(j===0&&!TEXT_NULL.test(t))return;const v=NUM.test(t)?+t:NaN;
+    if(TEXT_NULL.test(t)||(NUM_NULL.includes(v)&&v!==las.nullVal))sent.set(t,(sent.get(t)||0)+1)});
+  if(sent.size)P('W','data.nulls',null,`Candidate null markers other than NULL = ${las.nullStr}: ${[...sent].map(([k,n])=>`${k} (${n}×)`).join(', ')}. They are only candidates: a real measurement can have such a value, check before replacing.`,'nulls');
+  // per curve
+  const allnull=[],constant=[];
+  las.qc=[];
+  for(let j=1;j<nc;j++){const v=las.data.map(r=>r[j]).filter(x=>!isNull(las,x)&&!NUM_NULL.includes(x));
+    const qv=[],qz=[];for(const r of las.data)if(!isNull(las,r[j])){qv.push(r[j]);if(!isNull(las,r[0]))qz.push(r[0])}
+    const q={mnem:las.curves[j].mnem,unit:las.curves[j].unit||'',n:las.data.length,nValid:qv.length,pctNull:las.data.length?+(100*(las.data.length-qv.length)/las.data.length).toFixed(2):0,
+      min:qv.length?amin(qv):null,max:qv.length?amax(qv):null,z0:qz.length?amin(qz):null,z1:qz.length?amax(qz):null,flags:[]};las.qc.push(q);
+    if(!v.length){allnull.push(las.curves[j].mnem);q.flags.push('all null');continue}
+    if(qv.length>v.length)q.flags.push(`${qv.length-v.length} candidate null value(s) kept as data`);
+    if(v.length>2&&v.every(x=>x===v[0])){constant.push(las.curves[j].mnem);q.flags.push('constant')}
+    const c=las.curves[j],R=RANGES.find(x=>x[0].test(c.mnem));
+    if(R){const [lo,hi]=R[1](c.unit),o=v.filter(x=>x<lo||x>hi);
+      if(o.length){q.flags.push(`${o.length} value(s) outside ${lo}-${hi}`);const pct=/neutron/.test(R[2])&&!/%|PU/i.test(c.unit)&&median(v)>1.5?' — values look like % with a V/V unit':'';
+        P('I','plaus.range',null,`${c.mnem} (${R[2]}, ${c.unit||'no unit'}): ${o.length} value(s) outside ${lo}–${hi}, min ${fmtN(amin(v))}, max ${fmtN(amax(v))}${pct}.`)}
+      if(/neutron/.test(R[2])&&/%|PU/i.test(c.unit)&&v.length>2&&amax(v.map(Math.abs))<1)P('I','plaus.range',null,`${c.mnem} unit ${c.unit} but all values < 1: probably a fraction (V/V).`)}
+    if(v.length>=20){const d=[];for(let i=1;i<v.length;i++)d.push(v[i]-v[i-1]);const md=median(d),mad=median(d.map(x=>Math.abs(x-md)))*1.4826||1e-12;
+      let n=0;for(let i=1;i<d.length;i++)if(Math.abs(d[i-1]-md)>10*mad&&Math.abs(d[i]-md)>10*mad&&Math.sign(d[i-1])!==Math.sign(d[i]))n++;
+      if(n)q.flags.push(`${n} possible spike(s)`);
+      if(n)P('I','plaus.spike',null,`${c.mnem}: ${n} possible spike(s) (isolated jump > 10 robust σ of the sample-to-sample change).`)}}
+  if(allnull.length)P('I','data.allnull',null,`Curve(s) entirely NULL: ${allnull.join(', ')}.`);
+  if(constant.length)P('I','data.constant',null,`Constant curve(s): ${constant.join(', ')}.`);
+  return out;
+}
+const LOOK=/^(plaus\.|data\.allnull|data\.constant)/;
+const lookCount=f=>f.filter(x=>x.sev==='I'&&LOOK.test(x.rule)).length;
+// pass (green) only when nothing at all about the data is flagged; plausibility flags give 'look' (amber)
+const verdict=f=>f.some(x=>x.sev==='E')?'fail':f.some(x=>x.sev==='W')?'warn':lookCount(f)?'look':'pass';
+// QC report: one row per curve and file, then the changes made by the corrections
+function qcCsv(items){const q=s=>{const num=typeof s==='number';s=String(s==null?'':s);if(!num&&/^[=+\-@\t\r]/.test(s))s="'"+s;return /[",\n;]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+  const L=['file,curve,unit,n_rows,n_valid,percent_null,min,max,depth_first,depth_last,flags'];
+  for(const x of items)for(const c of (x.las.qc||[]))L.push([x.name,c.mnem,c.unit,c.n,c.nValid,c.pctNull,c.min,c.max,c.z0,c.z1,c.flags.join('; ')].map(q).join(','));
+  L.push('','file,change');
+  for(const x of items)for(const c of (x.changes||[]))L.push([x.name,c].map(q).join(','));
+  return L.join('\r\n')}
+
+function checkBatch(lases){
+  const out=[],P=(sev,rule,file,msg)=>out.push({...F(sev,rule,null,msg),file});
+  const info=lases.filter(l=>l.sections.length).map(l=>{const g=k=>{const h=l.well.find(x=>up(x.mnem)===k);return h?h.value.trim():''};
+    const ix=indexInfo(l);return {l,well:up(g('WELL')),uwi:up(g('UWI')||g('API')),du:l.curves[0]?normDU(l.curves[0].unit):'',lo:Math.min(ix.first,ix.last),hi:Math.max(ix.first,ix.last)}});
+  const by=(key)=>{const m=new Map();for(const i of info){const k=i[key];if(!k)continue;if(!m.has(k))m.set(k,[]);m.get(k).push(i)}return m};
+  for(const [wn,g] of by('well')){const u=[...new Set(g.map(i=>i.uwi).filter(Boolean))];if(u.length>1)P('W','batch.uwi',g.map(i=>i.l.name).join(', '),`Well ${wn} has different UWI/API: ${u.join(', ')}.`)}
+  for(const [uw,g] of by('uwi')){const n=[...new Set(g.map(i=>i.well).filter(Boolean))];if(n.length>1)P('W','batch.uwi',g.map(i=>i.l.name).join(', '),`UWI ${uw} has different well names: ${n.join(', ')}.`)}
+  for(const [wn,g] of by('well'))for(let a=0;a<g.length;a++)for(let b=a+1;b<g.length;b++){const A=g[a],B=g[b];
+    if(!(A.lo<B.hi&&B.lo<A.hi))continue;const ca=new Set(A.l.curves.slice(1).map(c=>up(c.mnem))),cm=B.l.curves.slice(1).map(c=>up(c.mnem)).filter(m=>ca.has(m));
+    if(cm.length)P('W','batch.overlap',`${A.l.name}, ${B.l.name}`,`Well ${wn}: ${A.l.name} and ${B.l.name} overlap (${fmtN(Math.max(A.lo,B.lo))}–${fmtN(Math.min(A.hi,B.hi))}) on ${cm.slice(0,6).join(', ')}: duplicate runs?`)}
+  const du=[...new Set(info.map(i=>i.du).filter(Boolean))];if(du.length>1)P('W','batch.units',info.map(i=>`${i.l.name}: ${i.du}`).join(', '),`Mixed depth units in the batch: ${du.join(', ')}.`);
+  const cu=new Map();for(const i of info)for(const c of i.l.curves.slice(1)){const k=up(c.mnem);if(!cu.has(k))cu.set(k,new Set());cu.get(k).add(up(c.unit))}
+  const mix=[...cu].filter(([k,s])=>s.size>1);if(mix.length)P('I','batch.curveunits','',`Same mnemonic, different units: ${mix.slice(0,8).map(([k,s])=>`${k} (${[...s].join('/')||'none'})`).join(', ')}.`);
+  return out;
+}
+
+const FIXES=[
+  {id:'bom',label:'Remove the byte-order mark',defaultOn:true},
+  {id:'eol',label:'Normalise line endings (CRLF)',defaultOn:true},
+  {id:'tabs',label:'Replace tabs by spaces',defaultOn:true},
+  {id:'syntax',label:'Rewrite malformed header lines as MNEM.UNIT VALUE : DESC',defaultOn:true},
+  {id:'wrap',label:'Unwrap data (WRAP NO, one line per depth)',defaultOn:true},
+  {id:'vers',label:'Write as LAS 2.0 (VERS 2.0, 2.0 ~W layout)',defaultOn:true},
+  {id:'strtstop',label:'Set STRT / STOP to the first / last index',defaultOn:true},
+  {id:'step',label:'Set STEP to the data step (0 if irregular)',defaultOn:true},
+  {id:'nulls',label:'Replace other null markers by the declared NULL (changes values)',defaultOn:false},
+  {id:'emptyrows',label:'Drop all-NULL rows at the top and bottom of the data',defaultOn:true}];
+
+function fmtItem(h){const a=(' '+h.mnem.padEnd(4)+'.'+h.unit).padEnd(16)+' ';return (a+h.value).padEnd(40)+' : '+h.desc}
+
+function write(las,fixIds){
+  // work on copies: the parsed file stays as loaded, so a fix can be unticked
+  const cl=a=>(a||[]).map(h=>({...h})),H={vItems:cl(las.vItems),well:cl(las.well),curves:cl(las.curves),params:cl(las.params)};
+  const on=new Set(fixIds),log=[],lines=las.lines.slice(),A=las.sections.find(s=>s.tag==='A');
+  const ver=parseFloat(las.ver.VERS),isLas3=ver===3;
+  const setItem=(h,patch,why)=>{const old=h.value;Object.assign(h,patch);lines[h.line-1]=fmtItem(h);if(why)log.push(`Line ${h.line}: ${h.mnem} ${old} → ${h.value} (${why})`)};
+  const item=(list,k)=>list.find(h=>up(h.mnem)===k);
+  if(las.bom&&on.has('bom'))log.push('Removed the byte-order mark.');
+  if(las.crOnly&&on.has('eol'))log.push('Converted CR line endings to CRLF.');
+  // ---- data rows
+  let rows=las.rows.map(r=>({...r,tokens:r.tokens.slice()})),dataChanged=false;
+  if(on.has('nulls')&&las.nullStr){let n=0;
+    for(const r of rows)r.tokens=r.tokens.map((t,j)=>{if(j===0&&!TEXT_NULL.test(t))return t;const v=NUM.test(t)?+t:NaN;
+      if(TEXT_NULL.test(t)||(NUM_NULL.includes(v)&&v!==las.nullVal)){n++;return las.nullStr}return t});
+    if(n){dataChanged=true;log.push(`Replaced ${n} null marker(s) by NULL = ${las.nullStr}.`)}}
+  if(on.has('emptyrows')){const empty=r=>r.ok&&r.tokens.slice(1).every(t=>TEXT_NULL.test(t)||(NUM.test(t)&&+t===las.nullVal));
+    let a=0,b=rows.length;while(a<b&&empty(rows[a]))a++;while(b>a&&empty(rows[b-1]))b--;
+    const k=rows.length-(b-a);if(k&&b>a){rows=rows.slice(a,b);dataChanged=true;log.push(`Dropped ${k} all-NULL row(s) at the top/bottom of the data.`)}}
+  const tabsInA=A&&las.lines.slice(A.start+1,A.end).some(l=>l.includes('\t'));
+  const unwrap=las.wrapped&&on.has('wrap');
+  if(unwrap)log.push('Unwrapped the data: one line per depth step.');
+  if(tabsInA&&on.has('tabs'))dataChanged=true;
+  // ---- header items
+  const wrapItem=item(H.vItems||[],'WRAP'),versItem=item(H.vItems||[],'VERS');
+  if(unwrap&&wrapItem)setItem(wrapItem,{value:'NO',desc:'One line per depth step'});
+  if(on.has('vers')&&!isLas3&&versItem&&(String(versItem.value).trim()!=='2.0'||las.layout12)){
+    if(String(versItem.value).trim()!=='2.0')setItem(versItem,{value:'2.0',desc:'CWLS log ASCII Standard - version 2.0'},'LAS 2.0');
+    if(las.layout12){for(const h of H.well)if(h.from12)setItem(h,{desc:h.desc||h.mnem},null);log.push('Rewrote the ~W text items in the LAS 2.0 layout (value before the colon).')}}
+  const okRows=rows.filter(r=>NUM.test(r.tokens[0])&&+r.tokens[0]!==las.nullVal);
+  if(okRows.length>1){
+    const f=okRows[0].tokens[0],l=okRows[okRows.length-1].tokens[0];
+    const S=item(H.well,'STRT'),T=item(H.well,'STOP'),P=item(H.well,'STEP');
+    const ix=indexInfo({data:okRows.map(r=>[+r.tokens[0]]),nullVal:las.nullVal});
+    const ix0=indexInfo(las),tol=ix0.endTol,trimmed=log.some(x=>x.startsWith('Dropped'));
+    if(!ix.mono&&(on.has('strtstop')||on.has('step')))log.push('STRT/STOP/STEP not changed: the index is not monotonic, fix the data rows first.');
+    else{
+    if((on.has('strtstop')||trimmed)){
+      if(S&&(!NUM.test(S.value)||Math.abs(+S.value-+f)>tol))setItem(S,{value:f},'first index');
+      if(T&&(!NUM.test(T.value)||Math.abs(+T.value-+l)>tol))setItem(T,{value:l},'last index')}
+    if(on.has('step')&&P&&!ix0.regular&&ix0.gaps.length&&ix0.gapRegular)log.push(`STEP not changed (${P.value}): the data have ${ix0.gaps.length} depth gap(s), writing STEP 0 would hide them.`);
+    else if(on.has('step')&&P){const want=ix0.regular?+ix0.step.toFixed(6):0;
+      if(!NUM.test(P.value)||Math.abs(+P.value-want)>ix0.stepTol)setItem(P,{value:fmtN(want)},ix.regular?'data step':'irregular data')}}}
+  // ---- syntax and tabs in the other header lines
+  const touched=new Set();
+  for(const list of [H.vItems||[],H.well,H.curves,H.params])for(const h of list){
+    if(on.has('syntax')&&(h.nodot||h.nocolon||(list===H.curves&&!h.unit&&/^[A-Za-z%][\w\/%*.\-]*$/.test(h.value)))){
+      if(list===H.curves&&!h.unit&&/^[A-Za-z%][\w\/%*.\-]*$/.test(h.value)){h.unit=h.value;h.value=''}
+      h.nodot=h.nocolon=false;
+      // a 1.2-layout item stays in 1.2 layout when the file is not rewritten as 2.0
+      lines[h.line-1]=fmtItem(h.from12&&!(on.has('vers')&&!isLas3)?{...h,value:h.desc,desc:h.value}:h);touched.add(h.line);log.push(`Line ${h.line}: rewrote ${h.mnem} as MNEM.UNIT VALUE : DESC.`)}}
+  if(on.has('tabs')){let n=0;for(let i=0;i<lines.length;i++){if(A&&i>A.start&&i<A.end)continue;if(lines[i].includes('\t')){lines[i]=lines[i].replace(/\t+/g,' ');n++}}
+    if(n||tabsInA)log.push('Replaced tab characters by spaces.')}
+  // ---- assemble
+  let outLines=lines;
+  if(A&&(dataChanged||unwrap)){
+    const wrapOut=las.wrapped&&!unwrap,okR=rows.filter(r=>r.ok);
+    const wid=[];for(const r of okR)r.tokens.forEach((t,j)=>{wid[j]=Math.max(wid[j]||0,t.length)});
+    const fmtRow=r=>{if(!r.ok)return [r.tokens.join(' ')];const t=r.tokens.map((x,j)=>x.padStart(wid[j]));
+      if(!wrapOut)return [t.join(' ')];const o=[r.tokens[0]];let cur='';for(const x of t.slice(1)){if((cur+' '+x).length>79){o.push(cur);cur=''}cur+=' '+x}if(cur)o.push(cur);return o};
+    const items=[...rows.map(r=>[r.line,fmtRow(r)]),...las.aComments.map(n=>[n,[las.lines[n-1]]])].sort((a,b)=>a[0]-b[0]);
+    outLines=[...lines.slice(0,A.start+1),...items.flatMap(x=>x[1]),...lines.slice(A.end)];
+  }
+  let text=outLines.join('\r\n')+'\r\n';
+  if(las.bom&&!on.has('bom'))text='﻿'+text;
+  return {text,log};
+}
+
+W.LAS={parse,check,verdict,lookCount,qcCsv,checkBatch,FIXES,write,fmtItem,amin,amax,splitHeader,indexInfo,median,NUM,TEXT_NULL,NUM_NULL,INDEX,isNull,fmtN,F,up};
+})(window);
+</script>
+<style>
+/* LAS checker page: verdict first, problems in plain words, details in tabs */
+.layout{grid-template-columns:300px minmax(0,1fr) minmax(300px,380px)}
+.rside{min-width:0;position:sticky;top:8px;align-self:start;max-height:calc(100vh - 16px);overflow-y:auto;padding-right:2px}
+.rside:empty{display:none}
+.rside .grp:first-child h3{margin-top:0}
+main{min-width:0}
+.side .drop{position:static;pointer-events:auto;display:block;margin-top:2px;border:2px dashed var(--line);border-radius:8px;padding:12px 10px;text-align:center;color:var(--mut);font-size:.8rem}
+body.dragging .side .drop{border-color:var(--acc);background:rgba(74,90,78,.08)}
+.flist{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:4px}
+.flist li{display:flex;gap:8px;align-items:center;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);cursor:pointer;font-size:.82rem;min-width:0}
+.flist li:hover{border-color:var(--acc)}
+.flist li.sel{border-color:var(--acc);box-shadow:inset 3px 0 0 var(--acc);background:#fff}
+.flist li .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.flist li small{color:var(--mut);white-space:nowrap}
+.flist li button{padding:0 .35rem;font-size:.72rem;border-color:transparent;background:transparent;color:var(--mut)}
+.flist li button:hover{color:var(--acc2);border-color:var(--line)}
+.st{width:10px;height:10px;border-radius:50%;flex:none;background:#8c8a80}
+/* status colours (reserved, always next to a word or an icon): pass green, look / warning amber, fail red */
+.st.pass{background:#0ca30c}.st.look{background:#fab219}.st.warn{background:#fab219}.st.fail{background:#d03b3b}
+.fx{display:flex;gap:6px;align-items:flex-start;font-size:.8rem;margin:5px 0;cursor:pointer}.fx input{margin-top:3px}.fx small{color:var(--mut);margin-left:auto;white-space:nowrap}
+
+/* empty state */
+
+/* verdict */
+.verdict{display:grid;grid-template-columns:auto 1fr auto;gap:6px 18px;align-items:center;background:#fff;border:1px solid var(--line);border-left:8px solid var(--vc);border-radius:10px;padding:16px 20px;--vc:#0ca30c}
+.verdict.warn,.verdict.look{--vc:#fab219}.verdict.fail{--vc:#d03b3b}
+.verdict svg{width:40px;height:40px;color:var(--vc);grid-row:1/3}
+.verdict h2{font:700 1.45rem/1.2 "Space Grotesk",Inter,sans-serif;margin:0}
+.verdict .sub{color:var(--mut);font-size:.88rem;grid-column:2}
+.verdict .act{grid-row:1/3;grid-column:3;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.verdict .act button{padding:.5rem 1rem;font-size:.9rem}
+.verdict .act a{font-size:.78rem;color:var(--acc);cursor:pointer}
+.facts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 22px;margin:10px 0 0;padding-top:10px;border-top:1px solid var(--alt);font-size:.82rem}
+.facts div{display:flex;gap:6px}.facts dt{color:var(--mut)}.facts dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
+.across{margin:12px 0 0;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.across h3{font:600 .9rem "Space Grotesk",Inter,sans-serif;margin:0 0 4px}
+.across p{margin:3px 0;font-size:.82rem}
+
+/* problems */
+.grp{margin-top:18px}
+.grp>h3{font:600 1rem "Space Grotesk",Inter,sans-serif;margin:0 0 6px;display:flex;align-items:center;gap:8px}
+.grp>h3 .c{font:600 .75rem Inter,sans-serif;background:var(--alt);border-radius:9px;padding:0 7px;color:var(--mut)}
+
+.sev{display:inline-block;width:18px;text-align:center;border-radius:3px;font-weight:700;font-size:.72rem;color:#f5f3ed;background:#8c8a80}.sev.E{background:#d03b3b}.sev.W{background:#fab219;color:#232220}
+.pb{background:#fff;border:1px solid var(--line);border-left:4px solid var(--pc,#8c8a80);border-radius:8px;padding:9px 12px;margin:6px 0;display:grid;grid-template-columns:1fr auto;gap:2px 14px}
+.pb.E{--pc:#d03b3b}.pb.W{--pc:#fab219}
+.pb b{font-weight:600;font-size:.88rem}
+.pb p{margin:0;font-size:.82rem;color:var(--fg);grid-column:1;overflow-wrap:anywhere}
+.pb .meta{grid-column:1;font-size:.74rem;color:var(--mut);display:flex;gap:12px;flex-wrap:wrap}
+.pb .meta a{color:var(--acc);cursor:pointer;text-decoration:underline}
+.pb .fixit{grid-column:2;grid-row:1/4;align-self:center;font-size:.78rem;display:flex;gap:5px;align-items:center;white-space:nowrap;color:var(--acc);cursor:pointer}
+.pb .fixit.off{color:var(--mut)}
+.allgood{background:#fff;border:1px solid var(--line);border-radius:8px;padding:14px;color:var(--mut);font-size:.86rem;margin-top:14px}
+
+/* details tabs */
+.det{margin-top:14px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px 10px}
+.tabs{display:flex;gap:4px;margin:0 0 8px;border-bottom:1px solid var(--line);padding-bottom:6px}
+.tabs button{padding:.3rem .8rem;border-color:transparent;background:transparent}
+.tabs button.on{background:#fff;border-color:var(--line);box-shadow:none;font-weight:600}
+.pane{display:none}.pane.on{display:block}
+.trk{overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:6px;position:relative}
+.trk canvas{display:block;height:520px}
+#trkRo{font-size:.78rem;color:var(--mut);min-height:1.3em;margin:4px 2px 0;font-variant-numeric:tabular-nums}
+#tH td,#tH th{text-align:left;vertical-align:top}
+.htabs{display:flex;gap:4px;margin-bottom:6px}.htabs button{padding:.05rem .5rem;font-size:.76rem}
+.src{font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;background:#fff;border:1px solid var(--line);border-radius:6px;max-height:460px;overflow:auto;white-space:pre;margin:0}
+.src .ln{display:block;padding:0 8px 0 0}
+.src .ln i{display:inline-block;width:5.5em;padding-right:10px;margin-right:8px;text-align:right;color:#9a968a;font-style:normal;border-right:1px solid var(--alt);user-select:none}
+.src .ln.E{background:rgba(208,59,59,.13)}.src .ln.W{background:rgba(250,178,25,.18)}.src .ln.I{background:rgba(140,138,128,.12)}
+.src .ln.tgt{outline:2px solid var(--acc);outline-offset:-2px}
+.srcbar{display:flex;gap:8px;align-items:center;font-size:.8rem;margin-bottom:6px;flex-wrap:wrap}
+.srcbar input{width:90px}
+.log{font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;background:#fff;border:1px solid var(--line);border-radius:6px;padding:8px 10px;max-height:360px;overflow:auto;margin:0}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,li:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (max-width:1200px){.layout{grid-template-columns:300px minmax(0,1fr)}.rside{grid-column:1/-1;position:static;max-height:none;overflow:visible}}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}.verdict{grid-template-columns:auto 1fr}.verdict .act{grid-row:auto;grid-column:1/-1;align-items:flex-start}.pb{grid-template-columns:1fr}.pb .fixit{grid-column:1;grid-row:auto}}
+</style>
+<div class="top"><h1>LAS checker</h1>
+ <div class="bar"><span style="opacity:.85;font-size:.8rem">Export</span>
+  <button id="bAll" disabled title="One corrected file per loaded file, with the corrections ticked">All corrected files</button>
+  <button id="bCsv" disabled title="Every problem of every file, one line each">Report (CSV)</button>
+  <button id="bQc" disabled title="Per curve: valid values, % null, min, max, interval covered, flags; then the changes made by the ticked corrections">QC report (CSV)</button><span class="msg" id="exportMsg"></span>
+  <span class="tt" tabindex="0" data-tip="Everything runs in your browser: the files are read in memory and never uploaded. Each file is checked against the LAS 1.2 / 2.0 conventions and a few plausibility rules. Mechanical problems can be fixed in a downloaded copy; measured values are never changed unless you tick the null-marker correction.">?</span></div>
+ <a href="https://romaingiboreau.github.io/My_Website/">← Back to site</a></div>
+<div class="layout">
+<aside class="side">
+ <section class="panel"><h2>Files<i class="chev"></i></h2>
+  <div class="body"><div class="drop">Drop .las files here or anywhere on the page</div>
+  <input type="file" id="file" accept=".las,.LAS,.txt,text/*" multiple hidden>
+  <div class="row"><button class="pri" id="bOpen">Add files…</button><button id="bExample">Example</button><button id="bClear" title="Remove every file">Clear</button></div>
+  <ul class="flist" id="flist"></ul></div></section>
+ <section class="panel collapsed" id="pFix"><h2>Corrections<span class="tt" tabindex="0" data-tip="What the corrected file changes. They apply to the downloaded copy only; the loaded file is untouched. You can also tick or untick a correction directly on a problem. The number is how many problems of the selected file each correction solves.">?</span><i class="chev"></i></h2>
+  <div class="body"><div id="fixes"></div>
+  <div class="note">Units, plausibility, spikes and duplicate runs are reported, never changed.</div></div></section>
+</aside>
+<main id="main"></main>
+<aside id="rside" class="rside" aria-label="Problems"></aside></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let banT=null;function banner(m,err){let b=$('banner');if(!b){b=document.createElement('div');b.id='banner';b.setAttribute('role','status');document.body.appendChild(b);b.style.cssText='position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:60;pointer-events:none;border-radius:6px;padding:7px 14px;font-size:.84rem;box-shadow:0 4px 14px rgba(0,0,0,.25);color:#f5f3ed;max-width:80%'}
+  b.textContent=m;b.style.background=err?'#a8623a':'#232220';b.style.display='block';clearTimeout(banT);banT=setTimeout(()=>{b.style.display='none'},err?9000:3500)}
+// Write back in the file's own encoding: UTF-8, or windows-1252 when the file was not valid UTF-8.
+const CP1252=(()=>{const d=new TextDecoder('windows-1252'),m=new Map();for(let b=0;b<256;b++)m.set(d.decode(new Uint8Array([b])),b);return m})();
+function encode(text,enc){if(enc!=='windows-1252')return new TextEncoder().encode(text);const o=new Uint8Array(text.length);for(let i=0;i<text.length;i++){const b=CP1252.get(text[i]);o[i]=b==null?63:b}return o}
+// download-begin
+function download(name,data,mime){const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type:mime||'text/plain;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+// download-end
+
+// ---- plain-language titles for each rule
+const T={'file.read':'The file could not be read','file.notlas':'This is not a LAS file','file.concat':'Several LAS files are stuck together','file.nodata':'The data section is empty','file.bom':'Invisible byte-order mark at the start','file.eol':'Old Mac line endings','file.tabs':'Tab characters','file.nonascii':'Special characters (°, µ, accents…)','file.utf16':'File encoded in UTF-16',
+ 'struct.missing':'A mandatory section is missing','struct.order':'Sections in the wrong order','struct.unknown':'Non-standard section','struct.dup':'A section appears twice',
+ 'ver.vers':'Version line missing or invalid','ver.las3':'LAS 3.0 file','ver.wrap':'WRAP line missing or invalid','ver.wrapyes':'Data wrapped over several lines','ver.layout':'Well header in the old LAS 1.2 layout',
+ 'hdr.parse':'Unreadable header line','hdr.nodot':'Header line without a dot','hdr.nocolon':'Header line without a colon','hdr.dotmnem':'Dot inside a name','hdr.unitspace':'Space between the dot and the unit','hdr.dotunit':'Unit containing a dot','hdr.dup':'Same item listed twice',
+ 'well.required':'Depth range or null value missing','well.name':'No well name','well.recommended':'Well information incomplete','well.location':'No country, state or province','well.uwi':'No unique well identifier','well.strtstop':'Start or stop depth does not match the data','well.step':'Declared step does not match the data','well.units':'Depth units disagree','well.depthunit':'Depths look like feet, the unit says metres','well.xy':'No usable well coordinates','well.kb':'No reference elevation (KB)',
+ 'curve.none':'No curve declared','curve.index':'First curve is not a depth or time','curve.count':'Curve list and data columns do not match','curve.dup':'Same curve name twice','curve.nounit':'Curves without unit',
+ 'data.rowlen':'Rows with missing or extra values','data.nonnumeric':'Text in the data','data.runon':'Numbers glued together','data.monotonic':'Depth goes backwards','data.dupindex':'Repeated depths','data.nullindex':'Missing depth values','data.wrap':'Wrapped data broken','data.comment':'Comment lines inside the data','data.exponent':'Numbers in exponent notation','data.nulls':'Other null markers than the declared one','data.commas':'Commas between values','data.allnull':'Empty curves','data.constant':'Constant curves','data.jitter':'Depth step varies slightly (rounding)',
+ 'plaus.range':'Values outside the usual range','plaus.spike':'Possible spikes',
+ 'batch.uwi':'Well identity conflict','batch.overlap':'Overlapping runs of the same well','batch.units':'Mixed depth units','batch.curveunits':'Same curve, different units'};
+const GRP={E:'Blocking',W:'To review',I:'For information'};
+
+const S={files:[],sel:-1,tab:'curves',hdr:'W',fixes:new Set(LAS.FIXES.filter(f=>f.defaultOn).map(f=>f.id)),batch:[],target:null};
+const cur=()=>S.files[S.sel];
+// write() is memoised per file and correction set: the change log is redrawn on every click
+function written(x){const k=[...S.fixes].sort().join();if(x._wk!==k){x._w=LAS.write(x.las,[...S.fixes]);x._wk=k}return x._w}
+
+function addText(name,text,enc,extra){
+  let las,f;try{las=LAS.parse(text,name);f=LAS.check(las)}catch(e){las={name,sections:[],curves:[],data:[],rows:[],well:[],params:[],ver:{},lines:[]};f=[{sev:'E',rule:'file.read',line:null,msg:e.message,fix:null}]}
+  if(extra)f.unshift(extra);
+  S.files.push({name,las,f,enc,v:LAS.verdict(f)})}
+async function readFiles(list){
+  const fs=[...list];if(!fs.length)return;const n0=S.files.length;
+  for(const file of fs){try{const buf=new Uint8Array(await file.arrayBuffer());let text,enc='utf-8',extra=null;
+      if((buf[0]===0xFF&&buf[1]===0xFE)||(buf[0]===0xFE&&buf[1]===0xFF)){text=new TextDecoder(buf[0]===0xFF?'utf-16le':'utf-16be').decode(buf);
+        extra={sev:'W',rule:'file.utf16',line:null,msg:'The file is UTF-16 (two bytes per character); most readers expect ASCII. The corrected file is written as UTF-8.',fix:null}}
+      else try{text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(buf)}catch(e){text=new TextDecoder('windows-1252').decode(buf);enc='windows-1252'}
+      addText(file.name,text,enc,extra)}catch(e){banner(`${file.name}: ${e.message}`,true)}}
+  S.sel=n0<S.files.length?n0:S.sel;refresh()}
+$('bOpen').onclick=()=>$('file').click();$('file').onchange=e=>{readFiles(e.target.files);e.target.value=''};
+$('bClear').onclick=()=>{S.files=[];S.sel=-1;refresh()};
+addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('dragging')});
+addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('dragging')});
+addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('dragging');readFiles(e.dataTransfer.files)});
+
+function refresh(){
+  S.batch=S.files.length>1?LAS.checkBatch(S.files.map(x=>x.las)):[];
+  ['bAll','bCsv','bQc'].forEach(id=>$(id).disabled=!S.files.length);
+  if(S.sel>=S.files.length)S.sel=S.files.length-1;
+  drawList();drawFixes();drawMain()}
+
+function drawList(){
+  $('flist').innerHTML=S.files.map((x,i)=>{const n=x.f.filter(f=>f.sev!=='I').length;
+    return `<li tabindex="0" data-i="${i}" class="${i===S.sel?'sel':''}" title="${esc(x.name)}"><span class="st ${x.v}"></span><span class="nm">${esc(x.name)}</span><small>${x.v==='pass'?'ready':x.v==='look'?LAS.lookCount(x.f)+' to look at':n+' to fix'}</small><button data-rm="${i}" aria-label="Remove ${esc(x.name)}">✕</button></li>`}).join('');
+  $('flist').querySelectorAll('li').forEach(li=>{const go=()=>{S.sel=+li.dataset.i;S.target=null;drawList();drawFixes();drawMain()};li.onclick=e=>{if(e.target.dataset.rm!=null){S.files.splice(+e.target.dataset.rm,1);if(S.sel>=+e.target.dataset.rm)S.sel--;if(S.sel<0&&S.files.length)S.sel=0;refresh();return}go()};li.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}}})}
+
+function drawFixes(){const fl=cur()?cur().f:[];
+  $('fixes').innerHTML=LAS.FIXES.map(x=>{const n=fl.filter(f=>f.fix===x.id).length;
+    return `<label class="fx"><input type="checkbox" data-id="${x.id}" ${S.fixes.has(x.id)?'checked':''}><span>${esc(x.label)}</span><small>${n||''}</small></label>`}).join('');
+  $('fixes').querySelectorAll('input').forEach(i=>i.onchange=()=>setFix(i.dataset.id,i.checked))}
+function setFix(id,on){on?S.fixes.add(id):S.fixes.delete(id);drawFixes();drawMain(true)}
+
+// ---- main column
+const ICON={pass:'<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="none" stroke="currentColor" stroke-width="3"/><path d="M12 20.5l5.5 5.5L29 14" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+ look:'<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="20" cy="20" r="6" fill="none" stroke="currentColor" stroke-width="3"/></svg>',
+ warn:'<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4L37 34H3z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M20 15v9" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><circle cx="20" cy="29" r="2" fill="currentColor"/></svg>',
+ fail:'<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="none" stroke="currentColor" stroke-width="3"/><path d="M13.5 13.5l13 13M26.5 13.5l-13 13" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg>'};
+function drawMain(keepDetails){
+  const x=cur();
+  if(!x){$('rside').innerHTML='';const m=$('main');m.innerHTML='';m.appendChild(RGM.startCard({title:'Is this LAS file ready to load?',
+    lead:'Drop the well log files you received. Each one is checked against the LAS format and gets a clear verdict, the list of problems with their line, and a corrected copy when the problems are mechanical.',
+    drop:'Drop LAS files here',note:'several at once is fine — nothing is uploaded',choose:'file',examples:exList(),
+    blocks:[['Structure and header','Sections, version, wrap, header line syntax, well name, UWI, depth range, step, null value.'],['Data rows','Missing or glued values, text in numbers, depth going backwards or repeated, null markers that differ from the declared one.'],['Plausibility','GR, density, neutron, sonic and resistivity outside their usual range, neutron in % with a V/V unit, spikes, empty curves.'],['Across files','Same well with different identifiers, overlapping runs, mixed depth units.']]}));return}
+  const f=x.f,cnt=s=>f.filter(y=>y.sev===s).length,E=cnt('E'),Wn=cnt('W');
+  const l=x.las,g=k=>{const h=(l.well||[]).find(h=>h.mnem.toUpperCase()===k);return h?h.value:''},ix=l.ix||{},iu=l.curves&&l.curves[0]?l.curves[0].unit:'';
+  const fixable=f.filter(y=>y.fix&&S.fixes.has(y.fix)).length,log=l.sections.length?written(x).log:[];
+  const nl=LAS.lookCount(f),title={pass:'Ready to load',look:`Loads. ${nl} point${nl>1?'s':''} to look at`,warn:`Loads, with ${Wn} point${Wn>1?'s':''} to review`,fail:`Will not load cleanly: ${E} blocking problem${E>1?'s':''}`}[x.v];
+  const sub=x.v==='pass'?'No problem found by the checks.':x.v==='look'?'The file format is fine, but some values look odd (outside the usual range, spikes, constant or empty curves): see “For information” below before trusting the data.':(fixable?`${fixable} problem${fixable>1?'s are':' is'} fixed automatically in the corrected file.`:'Nothing here can be fixed automatically: see the details below.');
+  const facts=[['Well',g('WELL')||'—'],['UWI',g('UWI')||g('API')||'—'],['Curves',Math.max(0,(l.curves||[]).length-1)],['Depth',isFinite(ix.first)?`${LAS.fmtN(ix.first)} – ${LAS.fmtN(ix.last)} ${iu}`:'—'],['Step',g('STEP')||'—'],['Null',g('NULL')||'—'],['Version',(l.ver&&l.ver.VERS)||'—']];
+  let h=`<section class="verdict ${x.v}" aria-live="polite">${ICON[x.v]}<h2>${esc(title)}</h2><div class="sub">${esc(x.name)} — ${esc(sub)}</div>
+    <div class="act"><button class="pri" id="bLas" ${l.sections.length?'':'disabled'}>Download corrected file</button><a id="aChanges" tabindex="0">${log.length?log.length+' change'+(log.length>1?'s':'')+' — see them':'no change needed'}</a></div>
+    <dl class="facts">${facts.map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></section>`;
+  const bt=S.batch.filter(b=>b.file.includes(x.name));
+  if(bt.length)h+=`<section class="across"><h3>Across the loaded files</h3>${bt.map(b=>`<p><span class="sev ${b.sev}">${b.sev}</span> <b>${esc(T[b.rule]||b.rule)}</b> — ${esc(b.msg)}</p>`).join('')}</section>`;
+  let hp='';
+  for(const s of ['E','W','I']){const it=f.filter(y=>y.sev===s).sort((a,b)=>(a.line||0)-(b.line||0));if(!it.length)continue;
+    hp+=`<section class="grp"><h3>${GRP[s]}<span class="c">${it.length}</span></h3>`+it.map((y,k)=>`<div class="pb ${s}"><b>${esc(T[y.rule]||y.rule)}</b><p>${esc(y.msg)}</p>
+      <div class="meta">${y.line?`<a data-line="${y.line}" tabindex="0">line ${y.line}</a>`:''}<span>${esc(y.rule)}</span></div>
+      ${y.fix?`<label class="fixit ${S.fixes.has(y.fix)?'':'off'}"><input type="checkbox" data-fix="${y.fix}" ${S.fixes.has(y.fix)?'checked':''}>Fix in the corrected file</label>`:''}</div>`).join('')+'</section>'}
+  if(!f.length)h+='<div class="allgood">Every check passed. You can load this file as it is.</div>';
+  h+=`<section class="det" id="det"><div class="tabs" role="tablist">${[['curves','Curves'],['header','Header'],['text','File text'],['changes','Changes']].map(([k,n])=>`<button role="tab" data-tab="${k}" class="${S.tab===k?'on':''}">${n}</button>`).join('')}</div>
+    <div class="pane" data-p="curves"><div class="trk" id="trk"><canvas id="cvT"></canvas></div><div id="trkRo">Move over the tracks to read the values.</div></div>
+    <div class="pane" data-p="header"><div class="htabs" id="hT">${['W','C','P','V'].map(t=>`<button data-t="${t}" class="${S.hdr===t?'on':''}">~${t}</button>`).join('')}</div><div class="tw" id="tH" style="max-height:440px"></div></div>
+    <div class="pane" data-p="text"><div class="srcbar">Go to line <input type="number" id="goLine" min="1"> <span style="color:var(--mut)">Lines with a problem are shaded.</span></div><pre class="src" id="src"></pre></div>
+    <div class="pane" data-p="changes"><pre class="log" id="log"></pre></div></section>`;
+  const y0=keepDetails?scrollY:null;$('rside').innerHTML=hp;$('main').innerHTML=h;if(y0!=null)scrollTo(0,y0);
+  $('bLas').onclick=()=>{if(exportOne(x))$('exportMsg').textContent='Saved '+fixedName(x.name)};
+  $('aChanges').onclick=()=>openTab('changes');$('aChanges').onkeydown=e=>{if(e.key==='Enter')openTab('changes')};
+  document.querySelectorAll('#rside [data-fix]').forEach(c=>c.onchange=()=>setFix(c.dataset.fix,c.checked));
+  document.querySelectorAll('#rside [data-line]').forEach(a=>{const go=()=>{S.target=+a.dataset.line;openTab('text')};a.onclick=go;a.onkeydown=e=>{if(e.key==='Enter')go()}});
+  $('det').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>openTab(b.dataset.tab,true));
+  $('hT').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.hdr=b.dataset.t;$('hT').querySelectorAll('button').forEach(z=>z.classList.toggle('on',z===b));drawHeader()});
+  $('goLine').onchange=e=>{S.target=+e.target.value;drawSource()};
+  openTab(S.tab,false,true)}
+function openTab(t,noScroll,silent){S.tab=t;const d=$('det');if(!d)return;
+  d.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('on',b.dataset.tab===t);b.setAttribute('aria-selected',b.dataset.tab===t)});
+  d.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.dataset.p===t));
+  if(t==='curves')drawTracks();if(t==='header')drawHeader();if(t==='text')drawSource();if(t==='changes')drawLog();
+  if(!silent&&!noScroll)d.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})}
+function drawHeader(){const x=cur();if(!x||!$('tH'))return;const l=x.las;
+  const list={W:l.well,C:l.curves,P:l.params,V:l.vItems}[S.hdr]||[];
+  $('tH').innerHTML=list.length?'<table><thead><tr><th>Line</th><th>Name</th><th>Unit</th><th>Value</th><th>Description</th></tr></thead><tbody>'+list.map(h=>`<tr><td>${h.line}</td><td>${esc(h.mnem)}</td><td>${esc(h.unit)}</td><td>${esc(h.value)}</td><td>${esc(h.desc)}</td></tr>`).join('')+'</tbody></table>':'<div class="empty">This section is empty or missing.</div>'}
+function drawLog(){const x=cur();if(!x||!$('log'))return;if(!x.las.sections.length){$('log').textContent='Not a LAS file: nothing to write.';return}
+  const {log}=written(x);$('log').textContent=log.length?log.join('\n'):'No change: the corrected file is the same as the original (apart from Windows line endings).'}
+// File text: a window of lines around the target, shaded where a problem points
+function drawSource(){const x=cur(),el=$('src');if(!x||!el)return;const L=x.las.lines||[];
+  const mark=new Map();for(const f of x.f)if(f.line&&!mark.has(f.line))mark.set(f.line,f.sev);
+  const tgt=S.target||1,a=Math.max(0,tgt-60),b=Math.min(L.length,a+400);
+  el.innerHTML=(a>0?`<span class="ln"><i>…</i>${a} line(s) above</span>`:'')+L.slice(a,b).map((t,k)=>{const n=a+k+1;return `<span class="ln ${mark.get(n)||''} ${n===S.target?'tgt':''}" id="L${n}"><i>${n}</i>${esc(t)||' '}</span>`}).join('')+(b<L.length?`<span class="ln"><i>…</i>${L.length-b} more line(s)</span>`:'');
+  const t=$('L'+tgt);if(t&&S.target)el.scrollTop=t.offsetTop-el.clientHeight/3}
+
+// ---- log tracks: one track per curve, shared depth axis, min/max per pixel row
+const RES=/^(RT|RD|ILD|ILM|LLD|LLS|MSFL|SFLU|SFL|RILD|RILM|AT\d0|RXO|RS|RM|RES.*)$/i;
+// usual well-log display colours by curve family (gamma ray green, neutron blue, density red, sonic violet, resistivity and others ink)
+const logCol=m=>/^(GR|SGR|CGR|HSGR|GRC|GAM.*)$/i.test(m)?'#008300':/^(NPHI|TNPH|NPOR|NPHI.*|CNC|NEU.*)$/i.test(m)?'#2a78d6':/^(RHOB|RHOZ|DEN|ZDEN|RHO.*)$/i.test(m)?'#e34948':/^(DT|DTC|DTCO|AC|DT4P|SON.*)$/i.test(m)?'#6250d6':'#232220';
+function drawTracks(){const x=cur(),wrap=$('trk'),cv=$('cvT');if(!x||!cv)return;const l=x.las,nc=l.curves.length;
+  const g0=cv.getContext('2d');
+  if(nc<2||!l.data.length){cv.width=wrap.clientWidth;cv.height=60;g0.font='13px Inter,sans-serif';g0.fillStyle='#5c5a52';g0.fillText('No curve to show.',14,32);return}
+  const tw=130,axis=62,head=44,Wd=Math.max(wrap.clientWidth,axis+(nc-1)*tw),H=520,dpr=devicePixelRatio||1;
+  cv.style.width=Wd+'px';cv.width=Wd*dpr;cv.height=H*dpr;const g=g0;g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle='#fff';g.fillRect(0,0,Wd,H);
+  const nul=y=>LAS.isNull(l,y)||LAS.NUM_NULL.includes(y);
+  const rows=l.data.filter(r=>!LAS.isNull(l,r[0])),zs=rows.map(r=>r[0]),z0=LAS.amin(zs),z1=LAS.amax(zs);
+  const B=10,Y=z=>head+(z-z0)/((z1-z0)||1)*(H-head-B),tw2=(Wd-axis)/(nc-1);
+  g.font='11px Inter,system-ui,sans-serif';g.textAlign='right';g.fillStyle='#5c5a52';g.strokeStyle='#ece9e1';g.lineWidth=1;
+  for(let k=0;k<=8;k++){const z=z0+(z1-z0)*k/8,y=Y(z);g.beginPath();g.moveTo(axis,y);g.lineTo(Wd,y);g.stroke();g.fillText(LAS.fmtN(+z.toPrecision(6)),axis-6,y+4)}
+  g.save();g.translate(12,head+(H-head)/2);g.rotate(-Math.PI/2);g.textAlign='center';g.fillText(`${l.curves[0].mnem} (${l.curves[0].unit||'no unit'})`,0,0);g.restore();
+  const px=Math.max(1,Math.floor(rows.length/(H-head-B))),sc=[];
+  for(let j=1;j<nc;j++){const x0=axis+(j-1)*tw2,c=l.curves[j],v=rows.map(r=>r[j]).filter(y=>!nul(y));
+    g.strokeStyle='#c9c4b6';g.strokeRect(x0+.5,head+.5,tw2-1,H-head-B);
+    g.fillStyle='#232220';g.textAlign='center';g.font='600 12px Inter,system-ui,sans-serif';g.fillText(c.mnem,x0+tw2/2,15);
+    g.font='11px Inter,system-ui,sans-serif';g.fillStyle='#5c5a52';
+    if(!v.length){g.fillText('all null',x0+tw2/2,30);sc.push(null);continue}
+    const lg=RES.test(c.mnem)&&LAS.amin(v)>0,tx=lg?Math.log10:(y=>y);let lo=LAS.amin(v.map(tx)),hi=LAS.amax(v.map(tx));if(lo===hi){lo-=1;hi+=1}
+    const fx=y=>x0+3+(tx(y)-lo)/(hi-lo)*(tw2-6);sc.push({lg,lo,hi});
+    const lab=u=>lg?LAS.fmtN(+Math.pow(10,u).toPrecision(2)):LAS.fmtN(+u.toPrecision(3));
+    g.textAlign='left';g.fillText(lab(lo),x0+3,30);g.textAlign='right';g.fillText(lab(hi),x0+tw2-3,30);g.textAlign='center';g.fillText((c.unit||'')+(lg?' log':''),x0+tw2/2,41);
+    g.strokeStyle=logCol(c.mnem);g.lineWidth=1.2;g.beginPath();let pen=false;
+    for(let i=0;i<rows.length;i+=px){let mn=Infinity,mx=-Infinity,ok=false;for(let k=i;k<Math.min(i+px,rows.length);k++){const y=rows[k][j];if(nul(y)||(lg&&y<=0))continue;ok=true;if(y<mn)mn=y;if(y>mx)mx=y}
+      if(!ok){pen=false;continue}const yy=Y(rows[i][0]);if(!pen){g.moveTo(fx(mn),yy);pen=true}else g.lineTo(fx(mn),yy);if(mx!==mn)g.lineTo(fx(mx),yy)}
+    g.stroke()}
+  // read-out under the pointer
+  cv.onmousemove=e=>{const r=cv.getBoundingClientRect(),y=e.clientY-r.top;if(y<head){$('trkRo').textContent='Move over the tracks to read the values.';return}
+    const z=z0+(y-head)/(H-head-B)*(z1-z0);let bi=0,bd=Infinity;for(let i=0;i<rows.length;i+=Math.max(1,px>>2)){const d=Math.abs(rows[i][0]-z);if(d<bd){bd=d;bi=i}}
+    const rw=rows[bi];$('trkRo').textContent=`${l.curves[0].mnem} ${LAS.fmtN(rw[0])}  `+l.curves.slice(1).map((c,k)=>`${c.mnem} ${nul(rw[k+1])?'null':LAS.fmtN(+rw[k+1].toPrecision(5))}`).join('   ')};
+  cv.onmouseleave=()=>{$('trkRo').textContent='Move over the tracks to read the values.'}}
+addEventListener('resize',()=>{if(S.tab==='curves')drawTracks()});
+
+// ---- exports
+const fixedName=n=>n.replace(/(\.\w+)?$/,'_checked.las');
+function exportOne(x){if(!x.las.sections.length){banner(`${x.name}: not a LAS file, nothing to write.`,true);return false}
+  download(fixedName(x.name),encode(written(x).text,x.enc),'text/plain');return true}
+$('bAll').onclick=async()=>{let n=0;for(const x of S.files){if(exportOne(x))n++;await new Promise(r=>setTimeout(r,350))}$('exportMsg').textContent=`Saved ${n} file(s)`};
+$('bCsv').onclick=()=>{// cells starting with = + - @ are prefixed so a spreadsheet does not run them as formulas
+  const q=s=>{s=String(s==null?'':s);if(/^[=+\-@\t\r]/.test(s))s="'"+s;return /[",\n;]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+  const L=['file,severity,line,rule,problem,details,correction,corrected_in_download'];
+  for(const x of S.files)for(const f of x.f)L.push([x.name,GRP[f.sev],f.line||'',f.rule,T[f.rule]||'',f.msg,f.fix||'',f.fix&&S.fixes.has(f.fix)?'yes':''].map(q).join(','));
+  for(const b of S.batch)L.push([b.file,GRP[b.sev],'',b.rule,T[b.rule]||'',b.msg,'',''].map(q).join(','));
+  download('las_check_report.csv','﻿'+L.join('\r\n'),'text/csv;charset=utf-8');$('exportMsg').textContent='Saved las_check_report.csv'};
+
+$('bQc').onclick=()=>{const items=S.files.map(x=>({name:x.name,las:x.las,changes:x.las.sections.length?written(x).log:[]}));
+  download('las_qc_report.csv','﻿'+LAS.qcCsv(items),'text/csv;charset=utf-8');$('exportMsg').textContent='Saved las_qc_report.csv'};
+
+// ---- example: two synthetic files of the same well (main log with deliberate defects, overlapping repeat)
+function rng(seed){let s=seed>>>0;return()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+function synth(z0,n,seed,opt){const r=rng(seed),rows=[];
+  for(let i=0;i<n;i++){const z=z0+i*0.1524,sh=0.5+0.5*Math.sin(z/7)+(r()-0.5)*0.3,s=Math.max(0,Math.min(1,sh));
+    let gr=25+110*s+(r()-0.5)*8,rhob=2.62-0.25*(1-s)*0.8+(r()-0.5)*0.03,nphi=0.08+0.25*s+(r()-0.5)*0.02,dt=70+40*s+(r()-0.5)*3,rt=Math.pow(10,1.4-1.2*s+(r()-0.5)*0.2);
+    if(opt.pct)nphi*=100;rows.push([z,gr,rhob,nphi,dt,rt])}
+  return rows}
+function lasText(o){const f=(v,d)=>v.toFixed(d).padStart(11);
+  const rows=o.rows.map(rw=>f(rw[0],4)+f(rw[1],3)+f(rw[2],4)+f(rw[3],4)+f(rw[4],3)+f(rw[5],4));
+  return `~Version Information
+ VERS.                  2.0 : CWLS LOG ASCII STANDARD - VERSION 2.0
+ WRAP.                   NO : ONE LINE PER DEPTH STEP
+~Well Information
+ STRT.M           ${o.strt} : START DEPTH
+ STOP.M           ${o.stop} : STOP DEPTH
+ STEP.M           ${o.step} : STEP
+ NULL.            -999.2500 : NULL VALUE
+ COMP.            EXAMPLE OPERATOR : COMPANY
+ WELL.            EX-1 : WELL
+ FLD .            SYNTHETIC FIELD : FIELD
+ LOC .            BLOCK 1 : LOCATION
+ CTRY.            NOWHERE : COUNTRY
+ SRVC.            ${o.srvc} : SERVICE COMPANY
+ DATE.            2025-03-14 : LOG DATE
+ UWI .            ${o.uwi} : UNIQUE WELL ID
+ X   .M           500000.0 : SURFACE X
+ Y   .M           6500000.0 : SURFACE Y
+ EKB .M           24.5 : KB ELEVATION
+~Curve Information
+ DEPT.M                     : MEASURED DEPTH
+ GR  .GAPI                  : GAMMA RAY
+ RHOB.G/C3                  : BULK DENSITY
+ NPHI.V/V                   : NEUTRON POROSITY
+ DT  .US/F                  : SONIC
+ RT  .OHMM                  : DEEP RESISTIVITY
+~Parameter Information
+ BHT .DEGC        86.0 : BOTTOM HOLE TEMPERATURE${o.extra||''}
+~A  DEPT        GR      RHOB      NPHI        DT        RT
+${rows.join('\n')}
+`}
+function exampleClean(){
+  const b=synth(1540,140,9,{});
+  const t=lasText({rows:b,strt:(1540).toFixed(4),stop:(1540+139*0.1524).toFixed(4),step:'0.1524',srvc:'LOGCO',uwi:'EX-0002'}).replace(/(STRT|STOP|STEP|DEPT)\.M /g,'$1.F ');   // depths in feet: a 0.1524 step in metres would be flagged as feet
+  S.files=[];S.sel=0;addText('EX-2_clean.las',t,'utf-8');refresh();
+  banner('Example: one synthetic file that follows the conventions; nothing to fix.')}
+function example(){
+  const a=synth(1500,400,3,{pct:true});
+  a[0].fill(-999.25,1);a[1].fill(-999.25,1);                    // all-NULL rows at the top
+  a[120][1]=-9999;a[121][1]=-9999;a[200][5]=-9999;              // other null marker
+  a[260][1]=950;                                                 // spike
+  let t1=lasText({rows:a,strt:'1500.0000',stop:'1561.0000',step:'0.1500',srvc:'LOGCO',uwi:'EX-0001',extra:'\n MUDW.G/C3      1.18\n RMF .OHMM      0.08 : MUD FILTRATE RESISTIVITY'});
+  t1=t1.replace(' SRVC.            LOGCO','\tSRVC.            LOGCO');   // tab
+  const lines=t1.split('\n'),k=lines.findIndex(l=>l.startsWith('~A'))+300;lines[k]=lines[k].replace(/\s+\S+$/,'');t1=lines.join('\n');  // truncated row
+  const b=synth(1540,140,9,{});
+  const t2=lasText({rows:b,strt:(1540).toFixed(4),stop:(1540+139*0.1524).toFixed(4),step:'0.1524',srvc:'LOGCO',uwi:'EX-0002'});
+  S.files=[];S.sel=0;addText('EX-1_main.las',t1,'utf-8');addText('EX-1_repeat.las',t2,'utf-8');refresh();
+  banner('Example: two synthetic files of the same well, the first with deliberate defects.')}
+RGM.examples('bExample',exList());
+function exList(){return[
+  {label:'Files with defects',desc:'Two fictitious files (main run and repeat) with a spike, another null marker, a truncated row and other typical problems',run:example},
+  {label:'Clean file',desc:'One synthetic file that follows the conventions: shows what a pass looks like',run:exampleClean}]}
+
+document.querySelectorAll('.panel h2').forEach(h=>h.addEventListener('click',e=>{if(e.target.closest('.tt'))return;h.parentElement.classList.toggle('collapsed')}));
+refresh();
+if(location.hash==='#example')example();  // shareable link to the example
+window.DG={S,refresh,addText};
+</script>
+
+<script id="tt-fix">
+// Hints ("?"): placed below (or above, when the window is too short below) their "?", inside the window, never cut by the scrolling sidebar.
+(function(){
+  function place(t){
+    var r=t.getBoundingClientRect(),vw=document.documentElement.clientWidth,vh=window.innerHeight,cs=getComputedStyle(t,'::after');
+    var px=(parseFloat(cs.paddingLeft)||0)+(parseFloat(cs.paddingRight)||0),py=(parseFloat(cs.paddingTop)||0)+(parseFloat(cs.paddingBottom)||0);
+    var w=Math.min(300,vw-16),x=r.right+6-w;if(x<8)x=Math.max(8,r.left-6);if(x+w>vw-8)x=Math.max(8,vw-8-w);
+    var s=t.style;s.setProperty('--ttx',x+'px');s.setProperty('--ttw',(w-px)+'px');s.setProperty('--tty',(r.bottom+6)+'px');t.classList.add('ttfix');
+    var h=parseFloat(getComputedStyle(t,'::after').height)+py;if(!(h>0))h=vh*0.4;
+    if(r.bottom+6+h>vh-8){var y=r.top-6-h;if(y<8)y=Math.max(8,vh-8-h);s.setProperty('--tty',y+'px')}
+  }
+  function on(e){var t=e.target&&e.target.closest?e.target.closest('.tt'):null;if(t)place(t)}
+  document.addEventListener('mouseover',on);document.addEventListener('focusin',on);
+  document.addEventListener('scroll',function(){var a=document.querySelectorAll('.tt.ttfix');for(var i=0;i<a.length;i++)if(a[i].matches(':hover,:focus'))place(a[i])},true);
+})();
+</script>
+<script id="rgm-js">
+/* rgm: shared "Method & sources" panel for the tool pages. Data object D = {what, method:[html], sources:[[item,source,status]], validation:[html], limits:[html]} */
+(function(D){
+  const css=`
+.rgm-btn{font:inherit;font-size:.8rem;border:1px solid rgba(245,243,237,.55);background:transparent;color:#f5f3ed;border-radius:4px;padding:.2rem .6rem;cursor:pointer;margin-left:8px}
+.rgm-btn:hover,.rgm-btn.on{background:#f5f3ed;color:#4a5a4e;border-color:#f5f3ed}
+#rgm{position:fixed;left:0;right:0;bottom:0;top:56px;overflow:auto;background:var(--bg,#eeece6);color:var(--fg,#232220);z-index:40;display:none;font:14px/1.5 Inter,system-ui,sans-serif}
+#rgm.on{display:block}
+#rgm .rgdoc{max-width:1000px;margin:0 auto;padding:18px 18px 70px}
+#rgm h2{font:600 1.15rem "Space Grotesk",Inter,sans-serif;margin:26px 0 8px}
+#rgm h2:first-child{margin-top:4px}
+#rgm p{max-width:82ch;margin:6px 0}
+#rgm ul{max-width:82ch;margin:6px 0 6px 20px;padding:0}
+#rgm li{margin:4px 0}
+#rgm table{width:100%;border-collapse:collapse;background:var(--card,#f5f3ed);border:1px solid var(--line,#c9c4b6);font-size:.84rem;margin:8px 0 14px}
+#rgm th,#rgm td{text-align:left;vertical-align:top;padding:6px 9px;white-space:normal;border-bottom:1px solid var(--line,#c9c4b6)}
+#rgm th{background:var(--alt,#e2ded3);position:static}
+#rgm td.rgst{white-space:normal;width:12em;min-width:9em}
+#rgm .rgchip{display:inline-block;padding:0 7px;border-radius:9px;font-size:.72rem;font-weight:600;background:#e3dfd2;color:#5c5a52}
+#rgm .rgchip.ok{background:rgba(74,90,78,.2);color:#3a4a3e}
+#rgm .rgchip.warn{background:rgba(168,98,58,.2);color:#8a4e2c}
+#rgm .rgleg{color:var(--mut,#5c5a52);font-size:.78rem;max-width:90ch}
+@media(max-width:700px){#rgm table{display:block;overflow-x:auto}}`;
+  const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
+  const chip=s=>{const l=String(s).toLowerCase(),c=l.startsWith('published')?'ok':(/^(supplied|memory)|not retrieved|to add|to complete|to verify/.test(l)?'warn':'');return `<span class="rgchip ${c}">${s}</span>`};
+  let h='<div class="rgdoc">';
+  h+=`<h2>What it does</h2><p>${D.what}</p>`;
+  if(D.method&&D.method.length)h+='<h2>Method</h2><ul>'+D.method.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  if(D.sources&&D.sources.length){h+='<h2>Sources and status</h2><table><thead><tr><th>Item</th><th>Source</th><th>Status</th></tr></thead><tbody>'+D.sources.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td class="rgst">${chip(r[2])}</td></tr>`).join('')+'</tbody></table>';
+    h+='<p class="rgleg">Status tags: <b>published (read)</b> the content for the number or method concerned was read in the publication or standard; <b>published (metadata verified)</b> the reference exists and its citation (authors, year, title, journal, volume, pages) was checked in Crossref or another scholarly metadata service, but its content was not re-read; <b>to verify</b> a citation that could not be verified, with what is missing; <b>published (second hand)</b> as reported by a secondary page; <b>figure</b> values read off a published figure, not from a table; <b>supplied</b> numbers supplied by the site author, not checked against the paper; <b>derived</b> own derivation from a mass balance or first principles; <b>memory</b> written from memory, not checked; <b>existence confirmed</b> the reference exists (title, year), its content was not read; <b>classical</b> standard method, reference still to add; <b>on the page</b> the rule or default is shown and editable in the tool itself. A reference is listed only when its existence was confirmed; when only the record is known, the details are left out rather than guessed.</p>'}
+  if(D.validation&&D.validation.length)h+='<h2>Validation</h2><ul>'+D.validation.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  if(D.limits&&D.limits.length)h+='<h2>Limits and not implemented</h2><ul>'+D.limits.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  h+=`<p class="rgleg">Last updated ${D.date||'12 October 2026'}.</p></div>`;
+  const box=document.createElement('div');box.id='rgm';box.innerHTML=h;document.body.appendChild(box);
+  const top=document.querySelector('.top'),btn=document.createElement('button');btn.type='button';btn.className='rgm-btn';btn.textContent='Method & sources';
+  const bar=top&&top.querySelector('.bar'),back=top&&Array.from(top.children).find(e=>e.tagName==='A');
+  if(bar)bar.appendChild(btn);else if(top)top.insertBefore(btn,back||null);else{btn.style.cssText='position:fixed;right:10px;top:10px;z-index:50;background:#4a5a4e';document.body.appendChild(btn)}
+  function set(on){box.classList.toggle('on',on);btn.classList.toggle('on',on);btn.textContent=on?'← Back to the tool':'Method & sources';
+    if(on){const r=top?top.getBoundingClientRect():{bottom:0};box.style.top=Math.max(0,Math.round(r.bottom))+'px';box.scrollTop=0}}
+  btn.onclick=()=>set(!box.classList.contains('on'));
+  // ---- Tools menu: switch between the tool pages without going back to the site
+  (function(){
+    const CAT=[['Workflow canvas',[['Workflow canvas','workflow']]],['0 · Prepare the data',[['LAS checker','las-checker'],['LAS merge','las-merge'],['Log predictor','logpred'],['ZMAP checker','zmap-checker'],['Plot digitizer','digitizer'],['Continuous map digitizer','mapdigitizer'],['Discrete map digitizer','discretemap'],['Well-log digitizer','logdigitizer']]],['1 · Stratigraphic and depositional framework',[['Log correlation (DTW)','logcorr'],['Lithology from well logs','lithology'],['Multimineral solver','multimineral'],['TR cycles','tr-cycles'],['GDE map generator','gdemap3']]],['2 · Map the play',[['Map interpolation','gridding'],['Facies mapping','facies'],['Variogram','variogram'],['Grid attributes','gridattr']]],['3 · Source rock and charge',[['Rock-Eval QC','rockeval'],['Source rock potential','source'],['TOC from well logs','toclog'],['Biomarkers','biomarkers'],['Chromatogram','chromatogram'],['Ternary diagram','ternary'],['PVT fluid behaviour','pvt']]],['4 · Burial, heat and timing',[['BHT correction','bht'],['Compaction fit','compaction'],['Burial history (1D)','burial'],['Source rock kinetics','kinetics'],['Thermal maturity','maturity'],['Petroleum system events','psec']]],['5 · Prospect: volumes and risk',[['Distribution fitting','distfit'],['Contact and well POS','wellpos'],['Gas volumetrics','gasvol'],['CO2 storage capacity','co2'],['Prospect risking','risking'],['POS map','posmap'],['Traps and drainage areas','drainage']]],['6 · Portfolio and decision',[['Portfolio consolidation','portfolio'],['Decision tree & VOI','voi'],['Fiscal regimes','fiscal'],['MCDA AHP','mcda-ahp'],['MCDA PROMETHEE','mcda-promethee'],['Field development screening','fdp'],['Decline curve analysis','dca']]],['7 · Utilities',[['Colour-blind check','cvd'],['Convex & concave hulls','hull'],['Clustering','clustering']]]];
+    const top=document.querySelector('.top');if(!top)return;
+    const cur=(location.pathname.replace(/\/index\.html$/,'/').split('/').filter(Boolean).pop()||'');
+    const st=document.createElement('style');st.textContent=`
+.rgnav{position:relative;display:inline-block}
+.rgnav>button{font:inherit;font-size:.8rem;border:1px solid rgba(245,243,237,.55);background:transparent;color:#f5f3ed;border-radius:4px;padding:.2rem .6rem;cursor:pointer}
+.rgnav>button:hover,.rgnav>button[aria-expanded=true]{background:#f5f3ed;color:#4a5a4e;border-color:#f5f3ed}
+.rgnav .rgmenu{display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:80;background:#f5f3ed;color:#232220;border:1px solid #c9c4b6;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.22);padding:12px 14px;width:max-content;max-width:min(92vw,760px);font:13px/1.4 Inter,system-ui,sans-serif;columns:2 230px;column-gap:22px}
+.rgnav.on .rgmenu{display:block}
+.rgnav .rgmenu h3{font:600 .72rem Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:#5c5a52;margin:0 0 4px;break-after:avoid}
+.rgnav .rgmenu div{break-inside:avoid;margin-bottom:12px}
+.rgnav .rgmenu a{display:block;color:#232220;text-decoration:none;border:0;opacity:1;font-size:.84rem;padding:3px 6px;border-radius:4px}
+.rgnav .rgmenu a:hover{background:#e2ded3}
+.rgnav .rgmenu a.cur{background:rgba(74,90,78,.18);font-weight:600}
+.rgnav .rgmenu a.home{margin-bottom:10px;border-bottom:1px solid #c9c4b6;border-radius:0;column-span:all}
+@media(max-width:700px){.rgnav{position:static}.rgnav .rgmenu{position:fixed;left:8px;right:8px;top:56px;width:auto;max-width:none;columns:1;max-height:calc(100vh - 70px);overflow:auto}}`;
+    document.head.appendChild(st);
+    const w=document.createElement('span');w.className='rgnav';
+    const b=document.createElement('button');b.type='button';b.textContent='Tools ▾';b.setAttribute('aria-haspopup','true');b.setAttribute('aria-expanded','false');
+    const m=document.createElement('nav');m.className='rgmenu';m.setAttribute('aria-label','Tools');
+    m.innerHTML='<a class="home" href="../">← Back to the site</a>'+CAT.map(([c,l])=>'<div><h3>'+c+'</h3>'+l.map(([n,s])=>'<a href="../'+s+'/"'+(s===cur?' class="cur" aria-current="page"':'')+'>'+n+'</a>').join('')+'</div>').join('');
+    w.appendChild(b);w.appendChild(m);
+    const h1=top.querySelector('h1');if(h1&&h1.nextSibling)top.insertBefore(w,h1.nextSibling);else top.appendChild(w);
+    const set=on=>{w.classList.toggle('on',on);b.setAttribute('aria-expanded',on?'true':'false')};
+    b.onclick=e=>{e.stopPropagation();set(!w.classList.contains('on'))};
+    document.addEventListener('click',e=>{if(!w.contains(e.target))set(false)});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&w.classList.contains('on')){set(false);b.focus()}});
+  })();
+
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&box.classList.contains('on'))set(false)});
+  window.addEventListener('resize',()=>{if(box.classList.contains('on'))set(true)});
+})
+({"what":"Runs entirely in your browser: the files are read in memory and never uploaded. Quality control of transmitted LAS well log files before loading them in an interpretation package: a file that follows the LAS conventions passes with nothing to do; otherwise every problem is listed with its line, and the mechanical ones can be fixed in a downloaded copy.","method":["Parsing: sections start with “~”; header lines are split as MNEM.UNIT VALUE : DESCRIPTION — the mnemonic ends at the first dot, the unit at the first space after it, the description starts at the first colon preceded by a space (so hh:mm units and 23:15 values survive), otherwise at the last colon. LAS 1.2 ~W layout (value after the colon) is detected.","Data: whitespace-separated values; wrapped files (WRAP YES) are read record by record (index alone on its line, then values until the curve count is reached).","Checks, by severity: E = import fails or data is wrong (missing sections, unreadable lines, STRT/STOP/STEP/NULL missing, empty WELL, curve count ≠ data columns, truncated rows, non-numeric or glued values, index not monotonic); W = non-conforming, imports with risk (BOM, tabs, non-ASCII, missing dot or colon, duplicate mnemonics, STRT/STOP/STEP inconsistent with the data, unit mismatch, wrapped data, comments in ~A, other null markers); I = worth a look (no coordinates or KB, LAS 3.0, placeholder well name, implausible ranges, spikes, all-NULL or constant curves). The headline is green (“Ready to load”) only when nothing at all is flagged; a file with no E or W but with implausible ranges, spikes, constant or all-NULL curves reads “Loads. N points to look at” (amber).","Depth gaps (rule data.gap, W): an interval between two consecutive depths longer than 1.5 times the step (the declared STEP, else the median step, provided most intervals are about that step) is listed with its line and size; the number of gaps and the largest one are reported. When gaps explain the irregular step the STEP correction does not write STEP 0 (it would hide them): STEP is left as declared and the change log says so. Missing samples are never interpolated.","Depth unit cross-check (well.depthunit): unit M with a depth beyond 9000 or a step of 0.1524, 0.3048 or 0.6096 (round numbers of feet) gives a W “unit may be feet” (earlier: information, and only beyond 12000). Unit FT with a step of 0.2 gives an information note. These are hints from typical values, not proof.","Other checks added: the column names written on the ~A line must follow the ~C curve order (data.colorder, W); placeholder well names (UNKNOWN, NONE, N/A…) are information; the other null markers (9999, 32767, 999.25…) are called candidates because a real value can equal them.","QC report (CSV): per file and curve, rows, valid values (not equal to the declared NULL), percent null, min, max, first and last depth with a valid value, flags; then the list of changes made by the ticked corrections.","Plausibility ranges (report only): GR 0–1000 GAPI; RHOB 1.0–3.2 g/cm³; NPHI −0.15–1 V/V or −15–100 %; DT 40–200 µs/ft or 130–650 µs/m; caliper 0–40; resistivity > 0. Spike: isolated jump of more than 10 robust σ (MAD) of the sample-to-sample change, on curves of ≥ 20 samples.","Batch (several files): same WELL with different UWI or the reverse, overlapping depth ranges on the same curve for one well (duplicate runs), mixed depth units, same mnemonic with different units.","Fixes, applied to the downloaded copy only: byte-order mark, line endings, tabs, malformed header lines, unwrap, LAS 2.0 version and ~W layout, STRT/STOP from the first/last index, STEP from the data (0 if irregular), all-NULL rows at the top/bottom. Replacing other null markers by the declared NULL changes values and is off by default. Number text is copied as is, never reformatted."],"sources":[["LAS 2.0 file structure: ~V first, ~W, ~C, ~A last; ~P and ~O optional; one occurrence of each; “#” comment lines; no blank line inside ~A; numeric data separated by at least one space; printable ASCII (13, 10, 32-126)","Canadian Well Logging Society, LAS Committee (C. Struyk, D. Greenwood), LAS Version 2.0: A Digital Standard for Logs, Update February 2017 (first issued 1992; LAS 1.2 in 1989; LAS 3.0 in 1999). A published specification of the society (cwls.org), not a peer-reviewed article. Pages 1-9 read on 26 November 2026 from a copy hosted at kcpetrophysics.mynucleus.ca/LAS_2_Documentation_Feb2017.pdf (the cwls.org site could not be opened from the checking machine) (sections 3.0, 5.1, 5.8)","published (read)"],["Header line syntax: delimiters are the first dot, the first space after it and the last colon; mnemonic without spaces, dots or colons; units directly after the dot","CWLS, LAS Version 2.0, Update February 2017 (full citation in the first row of this table; read) (section 5.2)","published (read)"],["~V content (VERS, WRAP), wrapped mode (index alone on its line, lines of at most 80 characters) and the 2017 withdrawal of the line-length limit in unwrapped mode","CWLS, LAS Version 2.0, Update February 2017 (full citation in the first row of this table; read) (sections 5.3, 5.8)","published (read)"],["Mandatory ~W items (STRT, STOP, STEP, NULL, COMP, WELL, FLD, LOC, PROV or CNTY/STAT/CTRY, SRVC, DATE, UWI or API); STEP 0 when irregular; start/step must be a whole number; usual NULL values (-9999, -999.25, -9999.25); depth units M, F or FT; index mnemonic DEPT, DEPTH, TIME or INDEX","CWLS, LAS Version 2.0, Update February 2017 (full citation in the first row of this table; read) (sections 5.4, 5.5)","published (read)"],["LAS 1.2 ~W layout (value after the colon) and LAS 3.0 detection (version only)","The 2017 CWLS document (read) names LAS 1.2 (1989) and LAS 3.0 (1999) but contains neither specification; those two specifications were not consulted","to complete (LAS 1.2 and LAS 3.0 specifications not read)"],["Behaviours that go beyond the standard: tolerant header split (first colon preceded by a space, so hh:mm units and 23:15 values survive), glued (run-on) values, other null markers, non-numeric tokens, WELL falling back to the file name, X/Y and KB mnemonics, BOM, tabs, encoding","No publication: practice of LAS readers, chosen by the site author and exercised by scripts/las_check_test.mjs (earlier software-documentation sources were removed: they are not scientific sources)","on the page (no publication)"],["Spike rule: robust scale of the sample-to-sample change = 1.4826 x median absolute deviation (MAD), flag an isolated jump beyond 10 such sigmas","Hampel, F. R. (1974), The influence curve and its role in robust estimation, Journal of the American Statistical Association 69(346), 383-393, doi:10.1080/01621459.1974.10482962; Rousseeuw, P. J. & Croux, C. (1993), Alternatives to the median absolute deviation, Journal of the American Statistical Association 88(424), 1273-1283, doi:10.1080/01621459.1993.10476408; Leys, C., Ley, C., Klein, O., Bernard, P. & Licata, L. (2013), Detecting outliers: do not use standard deviation around the mean, use absolute deviation around the median, Journal of Experimental Social Psychology 49(4), 764-766, doi:10.1016/j.jesp.2013.03.013. The median/MAD robust scale and its 1.4826 factor come from this literature; the 10-sigma threshold and the 20-sample minimum are the author's choice (the papers were not re-read)","published (metadata verified)"],["Plausibility ranges (GR, RHOB, NPHI, DT, caliper, resistivity) and batch checks (same well with different UWI, overlapping depth ranges, mixed units)","Thresholds and rules chosen by the site author; not taken from a publication","on the page (no publication)"],["General reference on the log types checked (gamma ray, density, neutron, sonic, caliper, resistivity)","Ellis, D. V. & Singer, J. M. (2007), Well Logging for Earth Scientists, 2nd ed., Springer, doi:10.1007/978-1-4020-4602-5. Listed for context only: the ranges of this page are not taken from it and the book was not read for this check","published (metadata verified)"]],"validation":["Review of 26 November 2026: regression tests for the depth gap (STEP 0.25, depths 1000, 1000.25, 1000.5, 1002.5, 1003: the gap is listed and STEP stays 0.25 in the corrected file), the amber headline (GR from -5000 to 500000, constant RHOB 0, all-NULL curve), feet labelled M (9000-15000 and 0.1524 steps), ~A order, placeholder names, candidate nulls and the QC report. Numbers shown to users change in one way: files that were “Ready to load” can now read “Loads. N points to look at”.","Self-check script (scripts/las_check_test.mjs): one clean LAS 2.0 file with no error or warning, one broken variant per rule, wrapped reading, and round trips of the writer (each fix resolves its findings; values unchanged unless the null fix is ticked; no fix = identical file).","The reading rules above (structure, header delimiters, ~V / ~W content, wrap) were read against the text of the CWLS LAS 2.0 specification (update of February 2017, pages 1-9) on 26 November 2026. The self-check uses the page's own sample files, not an independent implementation of the standard."],"limits":["The gap threshold (1.5 x the step) and the 9000 m depth limit are the author's choices, not from a publication; an irregular log (no dominant step) gets no gap list. Feet versus metres is a hint only: a 0.5 ft step or a 2000 m well in feet cannot be told from metres by the numbers.","LAS 3.0: version detected, typed sections and Definition/Data pairs not validated.","Units and mnemonics are not checked against a dictionary; plausibility ranges cover only the common curves.","Encoding: UTF-8, otherwise read as Windows-1252 and written back the same way.","Corrected files are written unwrapped LAS 2.0 with CRLF line endings; ~O and comments are copied as they are.","Header split: the standard uses the last colon of the line; the page uses the first colon preceded by a space, otherwise the last one, to keep colons inside values. The two agree on well-formed lines.","Source status: the LAS rules are taken from the CWLS specification (a society standard, not a peer-reviewed article); the page's practical checks beyond the standard have no publication behind them."],"date":"26 November 2026"});
+</script>
+<p id="build-stamp" style="margin:0;padding:14px 12px 18px;text-align:center;font:11px/1.4 system-ui,sans-serif;color:#8a867b;letter-spacing:.02em">Last updated <time datetime="2026-12-17T18:47:41Z">2026-12-17 18:47 UTC</time><span id="build-size"></span> · <a href="../privacy/" style="color:inherit">Privacy</a></p><style>@media print{#build-stamp{display:none}}</style><script>(function(){var t=document.querySelector('#build-stamp time');if(!t)return;var d=new Date(t.getAttribute('datetime'));if(isNaN(d))return;try{t.textContent=d.toLocaleString(undefined,{year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}catch(e){}})();(function(){var s=document.getElementById('build-size');if(!s||!window.fetch)return;fetch('../' + 'site-size.json').then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.bytes>0)s.textContent=' \u00b7 '+(j.bytes/1e6).toFixed(1)+' MB'}).catch(function(){})})()</script></body></html>

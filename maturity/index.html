@@ -1,0 +1,712 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Thermal maturity</title>
+<link rel="canonical" href="https://RomainGiboreau.github.io/My_Website/maturity/">
+<meta name="description" content="Thermal maturity from a burial and temperature history: EASY%Ro, Easy%RoDL and Basin%Ro vitrinite reflectance, Lopatin TTI. Runs entirely in your browser.">
+<link rel="stylesheet" href="../stylesheets/fonts.css">
+<style>
+html{overflow-x:clip}
+
+:root{--bg:#eeece6;--card:#f5f3ed;--alt:#e2ded3;--fg:#232220;--mut:#5c5a52;--line:#c9c4b6;--acc:#4a5a4e;--acc2:#a8623a}
+html{color-scheme:light only}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,sans-serif}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;margin:0}
+.top{background:var(--acc);color:#f5f3ed;display:flex;gap:6px 24px;flex-wrap:wrap;align-items:baseline;justify-content:space-between;padding:12px 18px}
+.top h1{font-size:1.15rem;font-weight:700}
+.top a{color:#f5f3ed;opacity:.88;font-size:.85rem;text-decoration:none;border-bottom:1px solid rgba(245,243,237,.45)}
+.layout{display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px;padding:14px 16px 32px}
+.side{display:flex;flex-direction:column;gap:12px;min-width:0}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.panel h2{font-size:.95rem;font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:8px}
+.panel h2 .n{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--acc);color:#f5f3ed;font-size:.72rem}
+.hint{color:var(--mut);font-size:.78rem;margin:2px 0 8px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
+button,select,input[type=text],input[type=number]{font:inherit;font-size:.85rem;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:4px;padding:.3rem .55rem}
+button{cursor:pointer;background:var(--card)}
+button:hover{border-color:var(--acc)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#f5f3ed}
+button.on{background:var(--alt);border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+button:disabled{opacity:.5;cursor:default}
+.grid2{display:grid;grid-template-columns:auto 1fr 90px;gap:4px 8px;align-items:center;font-size:.82rem}
+.grid2 input{width:100%}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--line)}
+.dot.ok{background:var(--acc)}
+.stage{position:relative;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;height:max(430px,64vh);touch-action:none}
+canvas#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tools{position:absolute;left:8px;top:8px;display:flex;gap:6px;z-index:2}
+.tools button{background:rgba(245,243,237,.94)}
+#loupe{position:absolute;right:8px;top:8px;width:150px;height:150px;border:2px solid var(--acc);border-radius:6px;background:#fff;z-index:2;display:none;image-rendering:pixelated}
+.ro{position:absolute;left:8px;bottom:8px;background:rgba(245,243,237,.94);border:1px solid var(--line);border-radius:4px;padding:2px 8px;font-size:.78rem;color:var(--mut);z-index:2;font-variant-numeric:tabular-nums}
+.drop{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--mut);pointer-events:none;padding:24px}
+.drop b{font-family:"Space Grotesk",Inter,sans-serif;font-size:1.1rem;color:var(--fg)}
+.msg{font-size:.8rem;color:var(--mut);min-height:1.2em}
+.msg.err{color:var(--acc2)}
+.dpanel{margin-top:12px}
+.tw{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:6px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:.8rem;font-variant-numeric:tabular-nums}
+th,td{padding:3px 8px;text-align:right;border-bottom:1px solid var(--line)}
+th{position:sticky;top:0;background:#d6d1c2;font-family:"Space Grotesk",Inter,sans-serif;font-weight:600}
+tbody tr{cursor:pointer}tbody tr.sel{background:rgba(74,90,78,.16)}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.sw{display:inline-block;width:22px;height:22px;border-radius:4px;border:1px solid var(--line);vertical-align:middle;background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/8px 8px}
+label.inl{display:flex;gap:6px;align-items:center;font-size:.82rem}
+.note{color:var(--mut);font-size:.74rem;line-height:1.4;margin-top:10px}
+.panel h2{cursor:pointer;user-select:none;margin-bottom:0}
+.panel h2 .tt{margin-left:auto}
+.panel h2 .chev{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--mut);transition:transform .15s}
+.panel.collapsed h2 .chev{transform:rotate(-90deg)}
+.panel .body{margin-top:6px}
+.panel.collapsed .body{display:none}
+.tt{position:relative;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--mut);font:600 .68rem Inter,sans-serif;cursor:help;flex:none}
+.tt:hover,.tt:focus{border-color:var(--acc);color:var(--acc);outline:none}
+.tt::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);right:-6px;width:260px;padding:8px 10px;background:var(--fg);color:#f5f3ed;border-radius:6px;font:400 .76rem/1.4 Inter,sans-serif;text-align:left;white-space:normal;box-shadow:0 4px 14px rgba(0,0,0,.22);z-index:20;opacity:0;visibility:hidden;transition:opacity .12s;pointer-events:none}
+.tt:hover::after,.tt:focus::after{opacity:1;visibility:visible}
+.top .tt{background:transparent;border-color:rgba(245,243,237,.55);color:#f5f3ed}
+.top .tt:hover,.top .tt:focus{border-color:#fff;color:#fff}
+.top .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.top .bar select,.top .bar button{padding:.2rem .5rem;font-size:.8rem}
+.top .bar button.pri{background:#f5f3ed;color:var(--acc);border-color:#f5f3ed}
+.top .bar label{display:flex;gap:4px;align-items:center;font-size:.8rem}
+.top .bar .msg{color:#f5f3ed;opacity:.9;min-height:0;font-size:.78rem}
+.top{align-items:center}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+
+.stage{position:relative;height:max(520px,76vh)}
+.banner{pointer-events:none;position:absolute;left:50%;top:10px;transform:translateX(-50%);max-width:80%;z-index:3;background:var(--fg);color:#f5f3ed;border-radius:6px;padding:7px 14px;font-size:.84rem;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.banner.err{background:var(--acc2)}
+.panel h2{cursor:pointer;user-select:none;margin-bottom:0}
+.panel h2 .tt{margin-left:auto}
+.panel h2 .chev{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--mut);transition:transform .15s}
+.panel.collapsed h2 .chev{transform:rotate(-90deg)}
+.panel .body{margin-top:6px}.panel.collapsed .body{display:none}
+.tt{position:relative;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--mut);font:600 .68rem Inter,sans-serif;cursor:help;flex:none}
+.tt:hover,.tt:focus{border-color:var(--acc);color:var(--acc);outline:none}
+.tt::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);right:-6px;width:280px;padding:8px 10px;background:var(--fg);color:#f5f3ed;border-radius:6px;font:400 .76rem/1.4 Inter,sans-serif;text-align:left;white-space:normal;box-shadow:0 4px 14px rgba(0,0,0,.22);z-index:20;opacity:0;visibility:hidden;transition:opacity .12s;pointer-events:none}
+.tt:hover::after,.tt:focus::after{opacity:1;visibility:visible}
+.top .tt{background:transparent;border-color:rgba(245,243,237,.55);color:#f5f3ed}
+.top .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.top .bar button{padding:.2rem .5rem;font-size:.8rem}
+.top .bar button.pri{background:#f5f3ed;color:var(--acc);border-color:#f5f3ed}
+.top .bar label{display:flex;gap:4px;align-items:center;font-size:.8rem}
+.top .bar .msg{color:#f5f3ed;opacity:.9;min-height:0;font-size:.78rem}
+.top{align-items:center}
+.side{position:sticky;top:8px;align-self:start;max-height:calc(100vh - 16px);overflow-y:auto;padding-right:2px}
+textarea{width:100%;font:12px/1.35 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:4px;padding:6px;resize:vertical;white-space:pre}
+.pg{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:center;font-size:.82rem;margin:4px 0}.pg input,.pg select{width:100%}
+.g3{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:4px 8px;align-items:center;font-size:.82rem}.g3 input{width:100%}
+canvas.v{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:4px;margin-top:6px}
+table.cvt{width:100%;font-size:.76rem;margin-top:6px}table.cvt th,table.cvt td{padding:2px 5px;text-align:right}table.cvt th:first-child,table.cvt td:first-child{text-align:left}
+table.cvt tr.best td{background:rgba(74,90,78,.18);font-weight:600}table.cvt .err{color:var(--acc2);text-align:left}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}.side{position:static;max-height:none}}
+
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tabs button{padding:.35rem .9rem}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:12px}
+main{min-width:0}
+#resT,#parT{max-height:none}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px 8px 8px;position:relative;min-width:0}
+.card h3{font:600 .86rem "Space Grotesk",Inter,sans-serif;margin:2px 4px 2px;display:flex;align-items:center;gap:6px}
+.card h3 .sp{margin-left:auto}
+.card h3 button{padding:.05rem .4rem;font-size:.72rem}
+.card canvas{width:100%;height:340px;display:block}
+.card.wide{grid-column:1/-1}.card.wide canvas{height:460px}
+.legend{display:flex;gap:4px 14px;flex-wrap:wrap;font-size:.8rem;margin:0 0 10px;color:var(--mut)}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;border:1px solid #232220;vertical-align:-1px;margin-right:4px}
+.legend i.x{border:none;background:none;width:auto;height:auto;font-style:normal;color:#9a968a;font-weight:700;margin-right:3px}
+.legend b{color:var(--fg);font-weight:600;margin-right:2px}.legend .lgsep{width:1px;background:var(--line);align-self:stretch}.legend i.grad{width:90px;height:10px;border-radius:3px;border:1px solid var(--line);vertical-align:-1px}.legend i.sq{border-radius:2px}.legend i.ln{width:20px;height:0;border:none;border-top:2px solid;border-radius:0;vertical-align:3px}
+.hint .tt::after,.tt.r::after{right:auto;left:-6px}.hint .tt{display:inline-grid;vertical-align:middle;margin-left:4px}
+#tip{position:fixed;z-index:50;pointer-events:none;background:var(--fg);color:#f5f3ed;border-radius:6px;padding:5px 9px;font-size:.76rem;line-height:1.35;display:none;max-width:300px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.chip{display:inline-block;padding:0 7px;border-radius:9px;font-size:.72rem;font-weight:600}
+.chip.ok{background:rgba(74,90,78,.2);color:#3a4a3e}.chip.warn{background:rgba(168,98,58,.2);color:#8a4e2c}.chip.masked{background:#e3dfd2;color:#5c5a52}.chip.excluded{background:#d8c9c2;color:#7a3a2a}
+.rules{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:start;font-size:.8rem}
+.rules .r{display:contents}.rules input[type=number]{width:62px;padding:.1rem .3rem}.rules select{padding:.1rem .2rem;font-size:.76rem}
+.rules .act{display:block;margin-top:2px}
+.sum{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 10px}.sum div{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:.8rem}.sum b{font:700 1.2rem "Space Grotesk",Inter,sans-serif;display:block}
+.tw.tall{max-height:62vh}
+td.l,th.l{text-align:left}
+.pane{display:none}.pane.on{display:block}
+.empty{padding:40px 16px;text-align:center;color:var(--mut)}
+/* Hints: the sticky sidebar scrolls (overflow-y:auto also clips x) and some "?" sit near the window edges, so the tt-fix script places every hint in fixed position inside the window */
+.tt.ttfix::after{position:fixed!important;left:var(--ttx)!important;right:auto!important;top:var(--tty)!important;bottom:auto!important;width:var(--ttw)!important;margin:0!important;z-index:60}
+</style><script data-goatcounter="https://romaingiboreau.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+<style id="rgm-start-css">
+/* Shared start screen and example menu (scripts/shared/start.css, synced into every tool page by scripts/sync_start.mjs). Do not edit inside a page. */
+.rgm-wrap{position:absolute;inset:0;z-index:20;background:var(--bg);overflow:auto;padding:0 0 12px}
+.rgm-empty{position:relative}
+.intro{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:28px 30px;max-width:900px}
+.intro h2{font:700 1.7rem/1.2 "Space Grotesk",Inter,sans-serif;margin:0 0 8px}
+.intro p{color:var(--mut);max-width:62ch;margin:0 0 18px}
+.intro .dz{border:2px dashed var(--line);border-radius:10px;padding:26px 18px;text-align:center;margin-bottom:22px}
+.intro .dz b{font:600 .95rem "Space Grotesk",Inter,sans-serif;color:var(--fg)}
+.intro .dz .dzn{color:var(--mut);font-size:.84rem}
+.intro .dz .row{justify-content:center;margin-top:10px}
+.intro .dz button{padding:.45rem 1rem;font-size:.9rem}
+.intro dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px 26px;margin:0}
+.intro dt{font:600 .9rem "Space Grotesk",Inter,sans-serif;margin-bottom:2px}
+.intro dd{margin:0;color:var(--mut);font-size:.82rem}
+body.dragging .intro .dz{border-color:var(--acc);background:rgba(74,90,78,.08)}
+.exsplit{display:inline-flex;vertical-align:middle}
+.exsplit>button:first-child{border-top-right-radius:0;border-bottom-right-radius:0}
+.exsplit>.excar{border-top-left-radius:0;border-bottom-left-radius:0;border-left-width:0;padding-left:.45rem;padding-right:.45rem;font-size:.7rem;line-height:1}
+.exmenu{position:fixed;z-index:1000;min-width:240px;max-width:340px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 22px rgba(0,0,0,.18);padding:4px;display:flex;flex-direction:column;text-align:left}
+.exmenu[hidden]{display:none}
+.exmenu button.exitem{display:block;width:100%;text-align:left;background:transparent;border:0;border-radius:6px;padding:6px 9px;font:inherit;color:var(--fg);cursor:pointer}
+.exmenu button.exitem:hover,.exmenu button.exitem:focus{background:var(--alt);outline:0}
+.exmenu .exitem b{display:block;font-weight:600;font-size:.84rem}
+.exmenu .exitem small{display:block;color:var(--mut);font-size:.74rem;line-height:1.3;margin-top:1px}
+.exmenu .extag{display:inline-block;margin-left:6px;padding:0 .4rem;border:1px solid var(--line);border-radius:999px;font-size:.66rem;font-weight:500;color:var(--mut);vertical-align:1px}
+.exmenu .exsep{font-size:.68rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);padding:6px 9px 2px}
+</style><script id="rgm-start">
+// Shared start screen and example menu (scripts/shared/start.js, synced into every tool page by scripts/sync_start.mjs). Do not edit inside a page.
+// RGM.examples(button, list): one example -> the button runs it; several -> the same button runs list[0] (the default) and a caret opens the menu of all.
+//   list item: {label, desc, tag, run}.   RGM.startCard(cfg): the card as a DOM node.   RGM.start(cfg): card laid over the page's main area while cfg.has() is false.
+//   cfg: {title, lead, drop, note, choose (function, or id of an <input type=file>, or null), chooseLabel, examples, exLabel, blocks:[[title,text]], has, host, sideExample (button id)}
+(function(){
+  var W=window.RGM=window.RGM||{};
+  function el(t,c,h){var e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e}
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  var menu=null,menuFor=null;
+  function closeMenu(){if(menu){menu.hidden=true;menuFor=null}}
+  function openMenu(anchor,list){
+    if(!menu){menu=el('div','exmenu');menu.hidden=true;menu.setAttribute('role','menu');document.body.appendChild(menu)}
+    if(menuFor===anchor&&!menu.hidden){closeMenu();return}
+    menu.innerHTML='';var group=null;
+    list.forEach(function(it){
+      if(it.group&&it.group!==group){group=it.group;menu.appendChild(el('div','exsep',esc(group)))}
+      var b=el('button','exitem','<b>'+esc(it.label)+(it.tag?'<span class="extag">'+esc(it.tag)+'</span>':'')+'</b>'+(it.desc?'<small>'+esc(it.desc)+'</small>':''));
+      b.type='button';b.setAttribute('role','menuitem');b.onclick=function(){closeMenu();it.run()};menu.appendChild(b)});
+    menu.hidden=false;menuFor=anchor;
+    var r=anchor.getBoundingClientRect(),vw=document.documentElement.clientWidth,vh=window.innerHeight;
+    var w=menu.offsetWidth,h=menu.offsetHeight,x=Math.min(Math.max(8,r.left),vw-w-8),y=r.bottom+4;
+    if(y+h>vh-8)y=Math.max(8,r.top-4-h);
+    menu.style.left=x+'px';menu.style.top=y+'px';
+    var f=menu.querySelector('button');if(f)f.focus()}
+  document.addEventListener('click',function(e){if(menu&&!menu.hidden&&!menu.contains(e.target)&&!(e.target.closest&&e.target.closest('.exsplit')))closeMenu()});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')closeMenu()});
+  addEventListener('resize',closeMenu);
+  W.examples=function(btn,list){
+    if(typeof btn==='string')btn=document.getElementById(btn);
+    if(!btn||!list||!list.length)return btn;
+    btn.type='button';
+    btn.onclick=function(){closeMenu();list[0].run()};
+    if(list.length<2)return btn;
+    var wrap=el('span','exsplit');btn.parentNode.insertBefore(wrap,btn);wrap.appendChild(btn);
+    var car=el('button','excar','▾');car.type='button';car.title='Choose an example';car.setAttribute('aria-label','Choose an example');car.setAttribute('aria-haspopup','true');
+    car.onclick=function(e){e.stopPropagation();openMenu(wrap,list)};wrap.appendChild(car);
+    btn.title=(btn.title?btn.title+' — ':'')+'default example: '+list[0].label;
+    return wrap};
+  // Replaces a <select> of named examples (first option = placeholder) by the same button + menu; picking runs the page's own change handler.
+  W.examplesFromSelect=function(sel){
+    if(typeof sel==='string')sel=document.getElementById(sel);
+    if(!sel)return;
+    var list=[].slice.call(sel.options).filter(function(o){return o.value!==''}).map(function(o){return{label:o.textContent,run:function(){sel.value=o.value;sel.dispatchEvent(new Event('change'))}}});
+    var b=el('button','','Example');b.id=sel.id+'Btn';b.title='Load an example';sel.parentNode.insertBefore(b,sel);sel.hidden=true;sel.style.display='none';
+    return W.examples(b,list)};
+  function chooseFn(c){if(typeof c==='function')return c;if(typeof c==='string')return function(){var i=document.getElementById(c);if(i)i.click()};return null}
+  W.startCard=function(cfg){
+    var s=el('section','intro rgm-start');
+    s.appendChild(el('h2','',esc(cfg.title)));
+    if(cfg.lead)s.appendChild(el('p','',esc(cfg.lead)));
+    var dz=el('div','dz');
+    dz.appendChild(el('b','',esc(cfg.drop||'Drop files here')));
+    if(cfg.note)dz.appendChild(el('div','dzn',esc(cfg.note)));
+    var row=el('div','row'),ch=chooseFn(cfg.choose);
+    if(ch){var b=el('button','pri',esc(cfg.chooseLabel||'Choose files…'));b.type='button';b.onclick=ch;row.appendChild(b)}
+    if(cfg.examples&&cfg.examples.length){var e=el('button','',esc(cfg.exLabel||'Try the example'));row.appendChild(e);W.examples(e,cfg.examples)}
+    if(row.childNodes.length)dz.appendChild(row);
+    s.appendChild(dz);
+    if(cfg.blocks&&cfg.blocks.length){var dl=el('dl');cfg.blocks.forEach(function(b){dl.appendChild(el('div','','<dt>'+esc(b[0])+'</dt><dd>'+esc(b[1])+'</dd>'))});s.appendChild(dl)}
+    return s};
+  W.start=function(cfg){
+    var host=typeof cfg.host==='string'?document.querySelector(cfg.host):(cfg.host||document.querySelector('main'));
+    if(!host)return;
+    if(cfg.sideExample!==false&&cfg.examples){var sb=document.getElementById(cfg.sideExample||'bExample');if(sb){sb.textContent='Example';sb.classList.remove('pri');W.examples(sb,cfg.examples)}}
+    var wrap=el('div','rgm-wrap');wrap.appendChild(W.startCard(cfg));host.appendChild(wrap);
+    var last=null;
+    function sync(){var e=!cfg.has();if(e===last)return;last=e;wrap.hidden=!e;host.classList.toggle('rgm-empty',e);host.style.minHeight=e?(wrap.firstChild.offsetHeight+12)+'px':''}
+    var q=0;function later(){if(!q)q=requestAnimationFrame(function(){q=0;sync()})}
+    new MutationObserver(later).observe(document.body,{childList:true,subtree:true,characterData:true});
+    document.addEventListener('change',later,true);document.addEventListener('click',function(){setTimeout(sync,0);later()},true);
+    if(window.ResizeObserver)new ResizeObserver(function(){if(!wrap.hidden)host.style.minHeight=(wrap.firstChild.offsetHeight+12)+'px'}).observe(wrap.firstChild);
+    sync();W.startSync=sync;return wrap};
+  addEventListener('dragover',function(){document.body.classList.add('dragging')});
+  addEventListener('dragleave',function(e){if(!e.relatedTarget)document.body.classList.remove('dragging')});
+  addEventListener('drop',function(){document.body.classList.remove('dragging')});
+})();
+</script><style id="rgm-fit-css">
+/* Window-fit layout: on a desktop window the page itself never scrolls vertically. The header keeps its height, .layout takes the rest of the window, and each column (left, centre, right) scrolls inside itself when its content is taller than the window. Below 901 px wide (phones) the normal stacked layout is kept. */
+@media (min-width:901px) and (min-height:460px){
+html{overflow-y:hidden}
+.layout{height:calc(100vh - var(--fitTop,60px));min-height:0;overflow:hidden;align-items:stretch;grid-template-rows:minmax(0,1fr)}
+.layout>.side,.layout>.rside{position:static;max-height:none;height:100%;align-self:stretch;overflow-y:auto}
+.layout>.rsz{position:static;align-self:stretch}
+.layout>main{height:100%;min-height:0;align-self:stretch;overflow-y:auto}
+}
+</style><script id="rgm-fit">
+/* --fitTop = distance from the top of the window to the top of the visible .layout (header height, which wraps on narrow windows) */
+(function(){var d=document.documentElement;function f(){var l=[].slice.call(document.querySelectorAll('.layout')).filter(function(e){return e.offsetParent!==null})[0];if(l)d.style.setProperty('--fitTop',Math.round(l.getBoundingClientRect().top+(window.pageYOffset||0))+'px')}
+addEventListener('resize',f);addEventListener('load',f);
+document.addEventListener('DOMContentLoaded',function(){f();var t=document.querySelector('.top');if(t&&window.ResizeObserver)new ResizeObserver(f).observe(t)})})();
+</script><script id="rgm-a11y">
+// SPDX-License-Identifier: GPL-3.0-or-later
+/* Accessible names for form controls. Source of truth for the <script id="rgm-a11y"> block copied into the tool pages by scripts/sync_a11y.mjs.
+   Every input / select / textarea that has no accessible name (no <label>, aria-label, aria-labelledby or title) gets an aria-label (data-a11y="auto"), taken from
+   its context: table column header + row label, else the text just before it, else the text of its container, else its placeholder, else its id.
+   Nothing visible changes. Controls created later by the page (tables rebuilt with innerHTML) are handled by a MutationObserver. */
+(function(){
+var SKIP={hidden:1,button:1,submit:1,reset:1,image:1};
+function clean(s){return(s||'').replace(/\s+/g,' ').replace(/[?:*]+\s*$/,'').trim()}
+function own(el){ // visible text of el without its controls, hints ("?"), scripts and styles
+  var c=el.cloneNode(true),k=c.querySelectorAll('select,textarea,input,button,script,style,.tt,svg,canvas,option');
+  for(var i=0;i<k.length;i++)k[i].parentNode.removeChild(k[i]);
+  return clean(c.textContent);
+}
+function named(e){
+  if((e.getAttribute('aria-label')||'').trim()||e.getAttribute('aria-labelledby')||(e.title||'').trim())return true;
+  return !!(e.labels&&e.labels.length&&[].some.call(e.labels,function(l){return clean(l.textContent)}));
+}
+function before(e){ // text of the previous siblings, nearest first, stopping at another control
+  var n=e.previousSibling,t='';
+  while(n){
+    if(n.nodeType===3)t=n.textContent+t;
+    else if(n.nodeType===1){
+      if(/^(INPUT|SELECT|TEXTAREA|BUTTON|BR|TABLE)$/.test(n.tagName)&&clean(t))break;
+      if(/^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(n.tagName)){n=n.previousSibling;continue}
+      t=own(n)+' '+t;
+    }
+    if(clean(t))break;
+    n=n.previousSibling;
+  }
+  return clean(t);
+}
+function cellName(e){
+  var td=e.closest('td,th'),tr=td&&td.parentNode,tb=tr&&tr.closest('table');
+  if(!td||!tb)return '';
+  var idx=0,c=td.previousElementSibling;while(c){idx+=c.colSpan||1;c=c.previousElementSibling}
+  var head='',rows=tb.tHead?tb.tHead.rows:[],hr=rows.length?rows[rows.length-1]:null;
+  if(!hr&&tb.rows.length&&tb.rows[0]!==tr&&tb.rows[0].querySelector('th'))hr=tb.rows[0];
+  if(hr){var p=0;for(var i=0;i<hr.cells.length;i++){var w=hr.cells[i].colSpan||1;if(idx>=p&&idx<p+w){head=own(hr.cells[i]);break}p+=w}}
+  var row='',f=tr.cells[0];
+  if(f&&f!==td){row=own(f);if(!row){var fi=f.querySelector('input[type=text],input:not([type]),select');if(fi)row=clean(fi.value||(fi.selectedOptions&&fi.selectedOptions[0]&&fi.selectedOptions[0].text))}}
+  var own1=td.children.length===1?'':before(e);
+  return clean([head,own1,row?'(row '+row+')':''].filter(Boolean).join(' '));
+}
+function nameOf(e){
+  var s=cellName(e);if(s)return s;
+  s=before(e);if(s)return s;
+  if(e.type==='checkbox'||e.type==='radio'){var a=e.nextSibling;s=a&&a.nodeType===3?clean(a.textContent):'';if(s)return s}
+  for(var p=e.parentElement,d=0;p&&d<3&&p!==document.body;p=p.parentElement,d++){s=own(p);if(s&&s.length<=70)return s}
+  if(e.placeholder)return clean(e.placeholder);
+  if(e.type==='file')return 'Open file';
+  return e.id||e.name||e.type||e.tagName.toLowerCase();
+}
+function run(root){
+  var a=(root||document).querySelectorAll('input,select,textarea');
+  for(var i=0;i<a.length;i++){var e=a[i];
+    if(SKIP[e.type]||named(e))continue;
+    var s=nameOf(e);if(s.length>90)s=s.slice(0,87)+'…';
+    e.setAttribute('aria-label',s);e.setAttribute('data-a11y','auto');
+  }
+}
+var tm=0;function later(){clearTimeout(tm);tm=setTimeout(function(){run()},120)}
+function start(){run();new MutationObserver(later).observe(document.body,{childList:true,subtree:true})}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+window.RGA11Y={run:run};
+})();
+</script></head><body>
+<div class="top"><h1>Thermal maturity</h1>
+ <div class="bar"><span style="opacity:.85;font-size:.8rem">Export</span>
+  <button class="pri" id="bNodes" title="Results at each row of your table: group, time, temperature, %Ro, fraction reacted F, TTI">Results CSV</button>
+  <button id="bCurve" title="Finely sampled curves for every group (and the constant heating-rate curves)">Curves CSV</button>
+  <button id="bPng">PNG</button><span class="msg" id="exportMsg"></span>
+  <span class="tt" tabindex="0" data-tip="Everything runs locally in your browser: your data never leave it. Paste or open a burial/thermal history (age or time, temperature, optionally depth and a group column) and get the vitrinite reflectance calculated with EASY%Ro (Sweeney & Burnham, 1990: 20 parallel first-order reactions, A = 1e13 s⁻¹, mean random reflectance) and the Lopatin time–temperature index.">?</span></div>
+ <a href="https://romaingiboreau.github.io/My_Website/">← Back to site</a></div>
+<div class="layout">
+<aside class="side">
+ <section class="panel"><h2><span class="n">1</span>Thermal history<i class="chev"></i></h2>
+  <div class="body"><textarea id="paste" rows="6" placeholder="Layer&#9;Age (Ma)&#9;Depth (m)&#9;Temperature (°C)&#10;A&#9;150&#9;0&#9;20&#10;A&#9;100&#9;1800&#9;75&#10;…" spellcheck="false"></textarea>
+  <input type="file" id="file" accept=".csv,.txt,.tsv,.dat,text/*" hidden>
+  <div class="row"><button class="pri" id="bOpen">Open file…</button><button id="bExample">Example</button></div>
+  <div class="pg"><span>Time</span><select id="ct"></select><span>Temperature</span><select id="cT"></select><span>Depth</span><select id="cd"></select><span>Group</span><select id="cg"></select>
+  <span>Time is</span><select id="tmode"><option value="auto">auto-detect</option><option value="age">age (Ma, decreasing to 0)</option><option value="fwd">elapsed time (Ma, increasing)</option></select>
+  <span>Temperature unit</span><select id="tu"><option value="C">°C</option><option value="K">K</option></select></div>
+  <div class="msg" id="dataMsg">No data yet.</div></div></section>
+ <section class="panel"><h2><span class="n">2</span>Models<span class="tt" tabindex="0" data-tip="EASY%Ro: parameters of Table 1 of Sweeney & Burnham (1990), %Ro = exp(−1.6 + 3.7 F), F = fraction reacted (maximum 0.85, i.e. %Ro ≤ 4.7), stated valid for 0.3–4.5 %Ro. Easy%RoDL: A = 2×10¹⁴ s⁻¹, %Ro = exp(−1.5 + 3.7 F), fractions summing to 0.95, with the energy distribution read from the bar chart (Fig. 4) of Burnham (2017, unpublished preprint; no table is published there), so treat it as approximate. Basin%Ro (Nielsen et al. 2017): parameters of Table 3 of the paper (A = e^60.9856 Ma⁻¹, Σ factors = 0.9215, %Ro = 0.2104·exp(3.7 F)), checked one by one. Each segment between two rows is treated as a constant heating (or cooling) rate; the Arrhenius integral uses the approximation of the paper's Appendix 1. TTI (Lopatin): Σ 2^n·Δt (Δt in Ma) over temperature classes of 10 °C, n = 0 for 100–110 °C, time in each class computed exactly; formula as commonly attributed to Lopatin / Waples (1980), not checked here against the original paper.">?</span><i class="chev"></i></h2>
+  <div class="body"><label class="inl"><input type="checkbox" id="m_easy" checked>EASY%Ro (Sweeney & Burnham 1990)</label>
+  <label class="inl"><input type="checkbox" id="m_dl">Easy%RoDL (Burnham; Schenk et al. 2017)</label>
+  <label class="inl"><input type="checkbox" id="m_basin">Basin%Ro (Nielsen et al. 2017)</label>
+  <label class="inl"><input type="checkbox" id="mTti" checked>TTI (Lopatin)</label>
+  <div class="msg" id="runMsg"></div></div></section>
+ <section class="panel"><h2><span class="n">3</span>Display<i class="chev"></i></h2>
+  <div class="body"><label class="inl"><input type="checkbox" id="logRo">Log %Ro axis</label>
+  <label class="inl"><input type="checkbox" id="nodes" checked>Show table rows as points</label></div></section>
+ <section class="panel"><h2><span class="n">4</span>Constant heating rates<span class="tt" tabindex="0" data-tip="%Ro against temperature for heating at a constant rate from 20 °C, as in Figure 2 of Sweeney & Burnham (1990). Rates in °C per million years, separated by commas.">?</span><i class="chev"></i></h2>
+  <div class="body"><div class="pg"><span>Rates (°C/Ma)</span><input type="text" id="rates" value="1, 5, 10, 50"><span>Up to (°C)</span><input type="number" id="tmaxh" value="300" min="50" max="600" step="10"></div></div></section>
+</aside>
+<main>
+ <div class="legend" id="legend"></div>
+ <div class="cards"><div class="card wide"><h3>Vitrinite reflectance vs time<span class="sp"></span><button data-png="cv">PNG</button></h3><canvas id="cv" style="position:static;height:420px"></canvas></div>
+  <div class="card"><h3>Temperature history<span class="sp"></span><button data-png="c2">PNG</button></h3><canvas id="c2"></canvas></div>
+  <div class="card" id="cB"><h3>Burial history (depth)<span class="sp"></span><button data-png="c3">PNG</button></h3><canvas id="c3"></canvas></div>
+  <div class="card" id="cTti"><h3>TTI vs time<span class="sp"></span><button data-png="c4">PNG</button></h3><canvas id="c4"></canvas></div>
+  <div class="card"><h3>%Ro vs temperature along the path<span class="sp"></span><button data-png="c5">PNG</button></h3><canvas id="c5"></canvas></div>
+  <div class="card wide"><h3>Constant heating rates<span id="hLeg"></span><span class="sp"></span><button data-png="c6">PNG</button></h3><canvas id="c6"></canvas></div></div>
+ <div class="card" style="margin-top:12px"><h3>Results<span class="tt r" tabindex="0" data-tip="Values at the last row of each group (present day for ages). F = fraction reacted. TTI is dimensionless (Ma × temperature factor).">?</span></h3><div class="tw" id="resT"></div></div>
+ <div class="card" style="margin-top:12px"><h3>Model parameters<span class="tt r" tabindex="0" data-tip="Table 1 of Sweeney, J.J. and Burnham, A.K., 1990, Evaluation of a simple model of vitrinite reflectance based on chemical kinetics, AAPG Bulletin 74(10), 1559–1570. Frequency factor A = 1.0e13 s⁻¹. These values were read from the paper.">?</span></h3><div class="tw" id="parT"></div></div>
+</main></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const toN=s=>{if(typeof s==='number')return s;s=String(s==null?'':s).trim().replace(/\s/g,'');if(s===''||/^(nan|na|n\/a|nd|null|-+)$/i.test(s))return NaN;
+  if(/^[-+]?\d{1,3}(\.\d{3})+,\d+$/.test(s))s=s.replace(/\./g,'').replace(',','.');else if(s.includes(',')&&!s.includes('.'))s=s.replace(',','.');
+  return /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(s)?+s:NaN};
+const fmt=v=>!isFinite(v)?'–':(Math.abs(v)>=1e5||(Math.abs(v)<1e-3&&v!==0))?v.toExponential(2):String(+v.toPrecision(5));
+const f3=v=>isFinite(v)?String(+v.toFixed(3)):'';
+function rng(seed){let s=seed>>>0;return()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+let banT=null;function banner(m,err){let b=$('banner');if(!b){b=document.createElement('div');b.id='banner';document.body.appendChild(b);b.style.cssText='position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:60;pointer-events:none;border-radius:6px;padding:7px 14px;font-size:.84rem;box-shadow:0 4px 14px rgba(0,0,0,.25);color:#f5f3ed;max-width:80%'}
+  b.textContent=m;b.style.background=err?'#a8623a':'#232220';b.style.display='block';clearTimeout(banT);banT=setTimeout(()=>{b.style.display='none'},err?9000:3500)}
+// download-begin
+function download(name,data,mime){const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type:mime||'text/plain;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+// download-end
+function copyText(t,ok){if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(()=>banner(ok||'Copied.'),()=>fallbackCopy(t,ok));else fallbackCopy(t,ok)}
+function fallbackCopy(t,ok){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');banner(ok||'Copied.')}catch(e){banner('Copy failed.',true)}a.remove()}
+const csvCell=(v,sep)=>{v=v==null?'':String(v);return(v.includes(sep)||v.includes('"')||v.includes('\n'))?'"'+v.replace(/"/g,'""')+'"':v};
+document.querySelectorAll('.panel>h2').forEach(h=>h.addEventListener('click',e=>{if(e.target.closest('.tt'))return;h.parentElement.classList.toggle('collapsed')}));
+// ---- table parsing (tab, ;, , or whitespace separated; optional header and units row)
+function parseTable(text,minCols){
+  const lines=text.replace(/\r/g,'').split('\n').map(l=>l.replace(/\s+$/,'')).filter(l=>l.trim()&&!/^(#|\/\/)/.test(l.trim()));if(!lines.length)return{err:'Empty input.'};
+  const has=c=>lines.some(l=>l.includes(c));let sep;
+  if(has('\t'))sep='\t';else if(has(';'))sep=';';else if(lines.every(l=>l.split(',').length>=(minCols||2)))sep=',';else sep=/\s+/;
+  const split=l=>{if(sep===','||sep===';'){const o=[];let c='',q=false;for(const ch of l){if(ch==='"')q=!q;else if(ch===sep&&!q){o.push(c);c=''}else c+=ch}o.push(c);return o.map(s=>s.trim())}return l.split(sep).map(s=>s.trim().replace(/^"|"$/g,''))};
+  let rows=lines.map(split);const nc=Math.max(...rows.map(r=>r.length));if(nc<(minCols||2))return{err:`At least ${minCols||2} columns are needed.`};
+  const numFrac=r=>r.filter(s=>s!==''&&isFinite(toN(s))).length/Math.max(1,r.filter(s=>s!=='').length);
+  let head=null,units=null;if(numFrac(rows[0])<0.5){head=rows.shift();if(rows.length&&numFrac(rows[0])<0.34&&rows.length>1&&rows[0].every(s=>s===''||isNaN(toN(s)))){units=rows.shift()}}
+  if(!head)head=Array.from({length:nc},(_,i)=>'col '+(i+1));while(head.length<nc)head.push('col '+(head.length+1));
+  rows=rows.map(r=>{while(r.length<nc)r.push('');return r});
+  return{head,units,rows,nc,sep:sep===/\s+/?' ':sep}}
+const normName=s=>String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]/g,'');
+// ---- plotting engine ----------------------------------------------------------------
+// ---- colour scales (same method as the burial page; every palette and ramp checked with a palette validator)
+// PAL: categorical palette (identity of groups / series) in a FIXED order, never cycled: beyond 8 entries the others share the grey
+// OTHER and are identified by the legend and the hover. Colour follows the entity (its index in the full list), not its rank on screen.
+const PAL=['#2a78d6','#eb6834','#1baf7a','#eda100','#e87ba4','#008300','#6250d6','#e34948'],OTHER='#9a968a';
+const catCol=i=>i>=0&&i<PAL.length?PAL[i]:OTHER;
+function oklch(L,C,h){const f=c=>{const a=c*Math.cos(h*Math.PI/180),b=c*Math.sin(h*Math.PI/180),l=(L+.3963377774*a+.2158037573*b)**3,m=(L-.1055613458*a-.0638541728*b)**3,q=(L-.0894841775*a-1.291485548*b)**3;
+  return[4.0767416621*l-3.3077115913*m+.2309699292*q,-1.2684380046*l+2.6097574011*m-.3413193965*q,-.0041960863*l-.7034186147*m+1.707614701*q]};
+  let c=C,v=f(c);for(let i=0;i<40&&!v.every(x=>x>=-1e-4&&x<=1+1e-4);i++){c*=.95;v=f(c)}
+  return'#'+v.map(x=>{x=Math.min(1,Math.max(0,x));x=x<=.0031308?12.92*x:1.055*x**(1/2.4)-.055;return Math.round(x*255).toString(16).padStart(2,'0')}).join('')}
+const rgba=(hex,a)=>`rgba(${parseInt(hex.slice(1,3),16)},${parseInt(hex.slice(3,5),16)},${parseInt(hex.slice(5,7),16)},${a})`;
+// ordered categories: one hue, lightness evenly stepped, light = low / shallow, dark = high / deep (2 to 9 steps; above 9 neighbours share a step)
+// maturity windows (vitrinite reflectance, %Ro; a common convention, the limits are not a property of the models) and their ordinal ramp (as on the burial page)
+const MATW=[[0,.5,'Immature'],[.5,.7,'Early oil'],[.7,1,'Main oil'],[1,1.3,'Late oil'],[1.3,2,'Wet gas'],[2,99,'Dry gas']];
+const MATC=['#1b5e20','#4c9a2a','#a6c93a','#f2c80f','#f08a1c','#c62828'];   // classic maturity scale: dark green immature, green to yellow-green oil, yellow late oil / condensate, orange wet gas, red dry gas
+const matBands=alpha=>MATW.map((w,i)=>({a:w[0],b:w[1],c:rgba(MATC[i],alpha)}));
+const matLegend=()=>'<b>Maturity (%Ro)</b><span class="tt" tabindex="0" data-tip="Shaded windows behind the %Ro curves: immature &lt; 0.5, early oil 0.5–0.7, main oil 0.7–1.0, late oil 1.0–1.3, wet gas 1.3–2.0, dry gas &gt; 2.0 %Ro (a common convention; the limits depend on the kerogen and are not a property of the models).">?</span>'+MATW.map((w,i)=>`<span title="%Ro ${w[0]}–${w[1]>50?'':w[1]}"><i class="sq" style="background:${MATC[i]}"></i>${w[2]}</span>`).join('');
+function ordRamp(n,h,C){const m=Math.max(1,Math.min(9,n)),r=Array.from({length:m},(_,i)=>oklch(m>1?.77-.52*i/(m-1):.5,C||.11,h==null?250:h));return i=>r[Math.min(m-1,Math.floor(i*m/Math.max(1,n)))]}
+function niceStep(r,n){const raw=r/n,p=Math.pow(10,Math.floor(Math.log10(raw))),m=raw/p;return(m<1.5?1:m<2.25?2:m<3.5?2.5:m<7.5?5:10)*p}
+function lin(lo,hi,n){const st=niceStep(hi-lo,n),a=Math.ceil(lo/st-1e-9)*st,t=[];for(let v=a;v<=hi+st*1e-9;v+=st)t.push(+v.toPrecision(12));return t}
+function logt(lo,hi){const t=[];for(let e=Math.floor(Math.log10(lo));e<=Math.ceil(Math.log10(hi));e++)for(const m of[1,2,5]){const v=m*Math.pow(10,e);if(v>=lo*0.999&&v<=hi*1.001)t.push(v)}return t}
+const tickTxt=v=>(Math.abs(v)>=1e5||(Math.abs(v)<1e-2&&v!==0))?v.toExponential(0):String(+v.toPrecision(6));
+function tipEl(){let t=$('tip');if(!t){t=document.createElement('div');t.id='tip';document.body.appendChild(t)}return t}
+/* spec: {title, ylab, ylim, yrev, ylog, panels:[{xlab,xlim,xlog,pts:[{x,y,c,g(rey),info}],lines:[{x:[],y:[],c,w,dash,label}],vlines:[{v,c,label}],hlines:[{v,c,label}]}], sq(uare)} */
+function drawChart(cv,spec){
+  const dpr=window.devicePixelRatio||1,W=cv.clientWidth||600,H=cv.clientHeight||340;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.fillStyle='#fff';x.fillRect(0,0,W,H);
+  const P=spec.panels,np=P.length,L=58,R=10,T=spec.title?22:10,B=44,gap=np>1?10:0,pw=(W-L-R-gap*(np-1))/np,ph=H-T-B;
+  const fin=Number.isFinite;
+  // shared y range
+  let ys=[];for(const p of P){for(const q of p.pts)if(fin(q.y))ys.push(q.y);for(const l of p.lines||[])for(const v of l.y)if(fin(v))ys.push(v)}
+  let [y0,y1]=spec.ylim||[Math.min(...ys),Math.max(...ys)];if(!fin(y0)||!fin(y1)){y0=0;y1=1}if(y0===y1){y0-=1;y1+=1}
+  if(!spec.ylim){const pd=(y1-y0)*0.04;if(spec.ylog){y0/=1.15;y1*=1.15}else{y0-=pd;y1+=pd}}
+  const fy=spec.ylog?Math.log10:v=>v,ya=fy(y0),yb=fy(y1),py=v=>spec.yrev?T+(fy(v)-ya)/(yb-ya)*ph:T+ph-(fy(v)-ya)/(yb-ya)*ph;
+  x.font='11px Inter,sans-serif';x.textBaseline='middle';cv._hits=[];
+  if(spec.title){x.fillStyle='#232220';x.font='600 12px "Space Grotesk",Inter,sans-serif';x.textAlign='left';x.fillText(spec.title,L,10)}
+  P.forEach((p,k)=>{
+    const ox=L+k*(pw+gap);let xs=[];for(const q of p.pts)if(fin(q.x))xs.push(q.x);
+    let [x0,x1]=p.xlim||[Math.min(...xs),Math.max(...xs)];if(!fin(x0)||!fin(x1)){x0=0;x1=1}if(x0===x1){x0-=1;x1+=1}
+    if(!p.xlim){if(p.xlog){x0/=1.15;x1*=1.15}else{const pd=(x1-x0)*0.05;x0-=pd;x1+=pd}}
+    const fx=p.xlog?Math.log10:v=>v,xa=fx(x0),xb=fx(x1),px=v=>p.xrev?ox+pw-(fx(v)-xa)/(xb-xa)*pw:ox+(fx(v)-xa)/(xb-xa)*pw;
+    x.save();x.beginPath();x.rect(ox,T,pw,ph);x.clip();
+    // grid
+    const xt=p.xlog?logt(x0,x1):lin(x0,x1,Math.max(3,Math.floor(pw/70))),yt=spec.ylog?logt(y0,y1):lin(y0,y1,Math.max(3,Math.floor(ph/48)));
+    x.strokeStyle='#ece9df';x.lineWidth=1;x.beginPath();for(const t of xt){const u=Math.round(px(t))+.5;x.moveTo(u,T);x.lineTo(u,T+ph)}for(const t of yt){const u=Math.round(py(t))+.5;x.moveTo(ox,u);x.lineTo(ox+pw,u)}x.stroke();
+    for(const v of p.vlines||[]){const u=px(v.v);x.strokeStyle=v.c||'#a8623a';x.setLineDash([5,4]);x.beginPath();x.moveTo(u,T);x.lineTo(u,T+ph);x.stroke();x.setLineDash([]);if(v.label){x.fillStyle='#5c5a52';x.textAlign='left';x.fillText(v.label,u+3,T+9)}}
+    for(const v of p.hlines||[]){const u=py(v.v);x.strokeStyle=v.c||'#a8623a';x.setLineDash([5,4]);x.beginPath();x.moveTo(ox,u);x.lineTo(ox+pw,u);x.stroke();x.setLineDash([]);if(v.label){x.fillStyle='#5c5a52';x.textAlign='left';x.fillText(v.label,ox+3,u-7)}}
+    for(const b of p.hbands||[]){const lo=Math.max(b.a,y0),hi=Math.min(b.b,y1);if(!(hi>lo))continue;const a=py(lo),c=py(hi);x.fillStyle=b.c;x.fillRect(ox,Math.min(a,c),pw,Math.abs(c-a))}
+    for(const b of p.bands||[]){x.fillStyle=b.c||'#9a968a';x.globalAlpha=b.a||0.18;x.beginPath();let n0=0;for(let i=0;i<b.x.length;i++)if(fin(b.x[i])&&fin(b.hi[i])&&fin(b.lo[i])){x.lineTo(px(b.x[i]),py(b.hi[i]));n0++}for(let i=b.x.length-1;i>=0;i--)if(fin(b.x[i])&&fin(b.hi[i])&&fin(b.lo[i]))x.lineTo(px(b.x[i]),py(b.lo[i]));if(n0>1){x.closePath();x.fill()}x.globalAlpha=1}
+    for(const l of p.lines||[]){x.globalAlpha=l.alpha||1;x.strokeStyle=l.c||'#5c5a52';x.lineWidth=l.w||1.2;x.setLineDash(l.dash||[]);x.beginPath();let on=false,last=null,first=null;
+      for(let i=0;i<l.x.length;i++){if(!fin(l.x[i])||!fin(l.y[i])){on=false;continue}const a=px(l.x[i]),b=py(l.y[i]);if(on)x.lineTo(a,b);else x.moveTo(a,b);on=true;last=[a,b];if(!first)first=[a,b]}x.stroke();x.setLineDash([]);x.globalAlpha=1;
+      if(l.label&&l.start&&first){x.fillStyle='#232220';x.textAlign='left';x.fillText(l.label,Math.max(first[0]+4,ox+4),Math.min(T+ph-8,first[1]-8))}else if(l.label&&last){x.fillStyle='#232220';x.textAlign='right';x.fillText(l.label,Math.min(last[0]-3,ox+pw-3),Math.max(T+8,last[1]-8))}}
+    // points: grey crosses first, then coloured
+    for(const q of p.pts){if(!q.g||!fin(q.x)||!fin(q.y))continue;const a=px(q.x),b=py(q.y);x.strokeStyle='#9a968a';x.lineWidth=1.3;x.beginPath();x.moveTo(a-3,b-3);x.lineTo(a+3,b+3);x.moveTo(a+3,b-3);x.lineTo(a-3,b+3);x.stroke();cv._hits.push({x:a,y:b,i:q.info})}
+    for(const q of p.pts){if(q.g||!fin(q.x)||!fin(q.y))continue;const a=px(q.x),b=py(q.y),r=q.r||4;x.beginPath();x.arc(a,b,r,0,7);x.fillStyle=q.c||'#4a5a4e';x.fill();x.lineWidth=q.ring?2:1;x.strokeStyle=q.ring||'#232220';x.stroke();cv._hits.push({x:a,y:b,i:q.info})}
+    x.restore();
+    x.strokeStyle='#8a8678';x.lineWidth=1;x.strokeRect(ox+.5,T+.5,pw,ph);
+    x.fillStyle='#5c5a52';x.textAlign='center';x.textBaseline='top';x.font='11px Inter,sans-serif';for(const t of xt){const u=px(t);if(u>=ox-1&&u<=ox+pw+1)x.fillText(tickTxt(t),u,T+ph+4)}
+    x.fillStyle='#232220';x.font='500 12px Inter,sans-serif';x.fillText(p.xlab||'',ox+pw/2,T+ph+22);
+    if(k===0){x.textAlign='right';x.textBaseline='middle';x.fillStyle='#5c5a52';x.font='11px Inter,sans-serif';for(const t of yt){const u=py(t);if(u>=T-1&&u<=T+ph+1)x.fillText(tickTxt(t),ox-5,u)}
+      x.save();x.translate(12,T+ph/2);x.rotate(-Math.PI/2);x.textAlign='center';x.fillStyle='#232220';x.font='500 12px Inter,sans-serif';x.fillText(spec.ylab||'',0,0);x.restore()}
+    x.textBaseline='middle'});
+  if(!cv._tip){cv._tip=true;cv.addEventListener('mousemove',e=>{const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;let best=null,bd=100;for(const h of cv._hits||[]){const d=(h.x-mx)**2+(h.y-my)**2;if(d<bd){bd=d;best=h}}
+      const t=tipEl();if(best&&best.i){t.innerHTML=best.i;t.style.display='block';t.style.left=Math.min(window.innerWidth-310,e.clientX+14)+'px';t.style.top=(e.clientY+14)+'px'}else t.style.display='none'});
+    cv.addEventListener('mouseleave',()=>{tipEl().style.display='none'})}}
+function pngOf(cv,name){cv.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)})}
+
+</script>
+<script id="mat-core">
+// =====================================================================================
+//  Thermal maturity. EASY%Ro: Sweeney & Burnham (1990, AAPG Bull. 74, 1559-1570), Table 1 and Appendix 1 (every number re-read in the paper, November 2026).
+//  Units: temperature K inside the kinetics, time in s inside the kinetics, Ea in kcal/mol, R = 1.987e-3 kcal/(mol K), A in 1/s.
+// =====================================================================================
+const EASY={id:'easy',name:'EASY%Ro',A:1e13,c:-1.6,dash:[],
+  EA:[34,36,38,40,42,44,46,48,50,52,54,56,58,60,62,64,66,68,70,72],                       // kcal/mol   (Table 1)
+  FR:[.03,.03,.04,.04,.05,.05,.06,.04,.04,.07,.06,.06,.06,.05,.05,.04,.03,.02,.02,.01]};  // stoichiometric factors, sum = 0.85
+// Easy%RoDL (Burnham 2016-17; Schenk, Peters & Burnham 2017): fractions = bar heights of Fig. 4 of Burnham (2017 preprint, 'Advances needed for kinetic
+// models of vitrinite reflectance'), extracted from the vector drawing of the PDF (30 Nov 2026): every bar is an exact multiple of 0.01, first bar at 38 kcal/mol,
+// 2 kcal/mol spacing, sum 0.95 as in the caption; %Ro = 0.223 exp(3.7 F) = exp(-1.5 + 3.7 F) (legend of Fig. 4); A = 2e14 /s (text p. 3). Not a peer-reviewed table.
+const DL={id:'dl',secondary:true,name:'Easy%RoDL',A:2e14,c:-1.5,dash:[7,3],EA:Array.from({length:20},(_,i)=>38+2*i),
+  FR:[.02,.03,.04,.05,.04,.04,.03,.04,.07,.10,.09,.07,.06,.05,.05,.04,.04,.03,.03,.03]};
+// Basin%Ro (Nielsen, Clausen & McGregor 2017, Basin Research 29 suppl. 1; online 2015): parameters of Table 3 of the paper, PDF read 30 Nov 2026 (Log(A) = 60.9856 ln Ma^-1,
+// 20 Ea at 34-72 kcal/mol, factors summing to 0.9215, %Ro = 0.2104 exp(3.7 F)); identical to Table 3 (all 20 factors, A, %Ro0 = 0.2104); they also reproduce the Basin%Ro
+// curves drawn by Burnham (2017 preprint, Fig. 5: 72 h isothermal, within 0.007 %Ro from 240 to 460 C) and Burnham et al. (2017, slide 14: 2.8 C/Myr, within 0.04 %Ro). F = sum f_i (1 - w_i), NOT renormalised by the sum
+// of factors, same convention as EASY%Ro: with it, Easy - Basin peaks at 0.35 %Ro in the 0.5-1.7 %Ro range at 3 C/Ma, matching the abstract ("up to 0.35").
+const BASIN={id:'basin',name:'Basin%Ro',A:Math.exp(60.9856)/3.15576e13,c:Math.log(0.2104),dash:[2,3],EA:EASY.EA.slice(),dig:4,
+  FR:[.0185,.0143,.0569,.0478,.0497,.0344,.0344,.0322,.0282,.0062,.1155,.1041,.1023,.0760,.0593,.0512,.0477,.0086,.0246,.0096]};
+const MODELS=[EASY,DL,BASIN];
+const RG=1.987e-3,SEC_MA=3.15576e13;   // kcal/mol/K; seconds per Ma (Julian year 365.25 d)
+const AA1=2.334733,AA2=0.250621,BB1=3.330657,BB2=1.681534;   // Appendix 1, eq. 10 (Braun & Burnham 1987 approximation of the temperature integral)
+// temperature integral  I(T) = ∫0^T A exp(-E/RT') dT'  (eq. 10); T in K
+function Iint(E,T,A){const x=E/(RG*T);return T*A*Math.exp(-x)*(1-(x*x+AA1*x+AA2)/(x*x+BB1*x+BB2))}
+// advance the unreacted fractions w[i] over a segment T1 -> T2 (K) lasting dt seconds (constant heating rate, eq. 7-9)
+function step(w,M,T1,T2,dt){const iso=Math.abs(T2-T1)<1e-3;
+  for(let i=0;i<M.EA.length;i++){let dI;if(iso)dI=M.A*Math.exp(-M.EA[i]/(RG*0.5*(T1+T2)))*dt;else{const H=(T2-T1)/dt;dI=(Iint(M.EA[i],T2,M.A)-Iint(M.EA[i],T1,M.A))/H}w[i]*=Math.exp(-dI)}}
+const Fof=(w,M)=>{let s=0;for(let i=0;i<w.length;i++)s+=M.FR[i]*(1-w[i]);return s};
+const RoOf=(F,M)=>Math.exp(M.c+3.7*F);   // eq. 1 (EASY%Ro) / Easy%RoDL: mean random reflectance in %
+// TTI (Lopatin; Waples 1980): factor 2^n for the 10 °C class containing T, n = 0 for 100-110 °C (T in °C, dt in Ma)
+const ttiRate=Tc=>Math.pow(2,Math.floor((Tc-100)/10));
+// exact TTI of a segment with a linear temperature change T1 -> T2 (°C) lasting dt (Ma): time in each 10 °C class x its factor
+function ttiSeg(T1,T2,dt){if(!(dt>0))return 0;if(Math.abs(T2-T1)<1e-9)return ttiRate(T1)*dt;const lo=Math.min(T1,T2),hi=Math.max(T1,T2);let s=0;
+  for(let c=Math.floor((lo-100)/10);c*10+100<hi;c++){const a=Math.max(lo,c*10+100),b=Math.min(hi,c*10+110);if(b>a)s+=Math.pow(2,c)*(b-a)}return s*dt/(hi-lo)}
+// integrate one history with the models ms: rows [{t (Ma), T (°C), z}] sorted in time (rows at the same time = instantaneous temperature change)
+// -> fine samples {t,T,tti,node,F:{id},Ro:{id}}; node = index of the table row for the sample at that row, -1 for intermediate samples
+function integrate(rows,age,doTti,ms){ms=ms||[EASY];
+  for(let j=0;j<rows.length;j++){const T=rows[j].T;if(!(typeof T==='number'&&Number.isFinite(T)&&T>=-273.15))throw new RangeError('Invalid temperature in row '+(j+1)+': '+T+' °C (must be a finite number not below -273.15 °C)')}
+const W={};for(const M of ms)W[M.id]=new Float64Array(M.EA.length).fill(1);let tti=0;const out=[];
+  const snap=(t,T,node)=>{const F={},Ro={};for(const M of ms){F[M.id]=Fof(W[M.id],M);Ro[M.id]=RoOf(F[M.id],M)}return{t,T,tti,node,F,Ro}};
+  out.push(snap(rows[0].t,rows[0].T,0));
+  for(let j=1;j<rows.length;j++){const a=rows[j-1],b=rows[j],dtMa=age?a.t-b.t:b.t-a.t;if(!(dtMa>0)){out.push(snap(b.t,b.T,j));continue}
+    const n=Math.max(1,Math.min(1500,Math.ceil(Math.abs(b.T-a.T)/1)));   // sub-steps of at most 1 °C (for the curves; each sub-step is integrated exactly)
+    for(let s=1;s<=n;s++){const T1=a.T+(b.T-a.T)*(s-1)/n,T2=a.T+(b.T-a.T)*s/n,dt=dtMa/n;
+      for(const M of ms)step(W[M.id],M,T1+273.15,T2+273.15,dt*SEC_MA);if(doTti)tti+=ttiSeg(T1,T2,dt);
+      out.push(snap(s===n?b.t:(age?a.t-dt*s:a.t+dt*s),T2,s===n?j:-1))}}
+  return out}
+// ---- table preparation
+// column guess from the header: [time, temperature, depth, group, unit 'C'|'K']
+function guessCols(head){const nn=head.map(h=>String(h).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]/g,'')),f=re=>nn.findIndex(h=>re.test(h));
+  let t=f(/^(age|time|ma|myr)/),z=f(/^(depth|prof|md|tvd|z(m|ft)?$|burial)/),T=f(/^(temp|t$|tc$|tk$|t(deg)?[ck]$|degc|celsius|kelvin)/),g=f(/^(layer|group|unit|well|name|horizon|sample|formation|fm)/);
+  if(t<0)t=0;if(T<0||T===t)T=head.findIndex((_,i)=>i!==t&&i!==z&&i!==g);
+  const unit=T>=0&&/\bK\b|kelvin|°K/i.test(String(head[T]))?'K':'C';return[t,T,z,g,unit]}
+// group the records [{g,t,T,z}] (file order) into histories sorted in time. mode 'age' | 'fwd' | 'auto'; timeHead = header of the time column.
+// auto: an age column (Age, Ma BP, before present) is an age; an elapsed time column (elapsed, since) is elapsed time; otherwise the table is an
+// age table when the oldest time is listed first in most histories. The same convention is used for every history.
+// Rows sharing the same time are kept in file order (instantaneous temperature change); histories with fewer than 2 distinct times are skipped.
+function prepare(recs,mode,timeHead){const m=new Map();for(const r of recs){if(!m.has(r.g))m.set(r.g,[]);m.get(r.g).push(r)}
+  let age=mode==='age';if(mode==='auto'){const h=String(timeHead||'').toLowerCase();
+    if(/\bage\b|^age|\bbp\b|before|ago/.test(h))age=true;else if(/elapsed|since|forward/.test(h))age=false;
+    else{let v=0;for(const rows of m.values())if(rows.length>1)v+=Math.sign(rows[0].t-rows[rows.length-1].t);age=v>=0}}
+  const groups=[];let skipped=0;
+  for(const [g,rs] of m){const rows=rs.map((r,i)=>({...r,_i:i})).sort((a,b)=>(age?b.t-a.t:a.t-b.t)||a._i-b._i).map(({_i,...r})=>r);
+    let dupT=0;for(let i=1;i<rows.length;i++)if(rows[i].t===rows[i-1].t)dupT++;
+    if(rows.length-dupT<2){skipped++;continue}groups.push({g,rows,age,dupT})}
+  return{groups,skipped,age}}
+// spread of the active models at one sample q (output of integrate): the "model uncertainty" band
+function spread(q,ms){let lo=Infinity,hi=-Infinity;for(const M of ms){const v=q.Ro[M.id];if(v<lo)lo=v;if(v>hi)hi=v}return{lo,hi}}
+window.DG={spread,integrate,step,Fof,RoOf,Iint,ttiRate,ttiSeg,guessCols,prepare,EASY,DL,BASIN,MODELS,SEC_MA,RG};
+</script>
+<script>
+const D={table:null,gr:[],hr:[],rates:[]};
+const activeModels=()=>MODELS.filter(m=>$('m_'+m.id).checked);
+// ---- data
+function fillCols(){const h=D.table.head,[t,T,z,g,u]=guessCols(h),o=h.map((x,i)=>`<option value="${i}">${esc(x)}</option>`).join('');
+  $('ct').innerHTML=o;$('cT').innerHTML=o;$('cd').innerHTML='<option value="-1">— (none)</option>'+o;$('cg').innerHTML='<option value="-1">— (single history)</option>'+o;$('ct').value=t;$('cT').value=T;$('cd').value=z;$('cg').value=g;
+  $('tu').value=u;$('tmode').value='auto'}
+function loadText(text){const t=parseTable(text,2);if(t.err){$('dataMsg').textContent=t.err;$('dataMsg').className='msg err';return false}D.table=t;fillCols();build();return true}
+function build(){const t=D.table;if(!t)return;const ct=+$('ct').value,cT=+$('cT').value,cd=+$('cd').value,cg=+$('cg').value,K=$('tu').value==='K',m=new Map();let bad=0;
+  for(const r of t.rows){const tm=toN(r[ct]);let T=toN(r[cT]);if(!isFinite(tm)||!isFinite(T)){bad++;continue}if(K)T-=273.15;if(T<-50||T>700){bad++;continue}const g=cg>=0?(r[cg]||'').trim()||'(blank)':'history';if(!m.has(g))m.set(g,[]);m.get(g).push({t:tm,T,z:cd>=0?toN(r[cd]):NaN})}
+  const recs=[];for(const [g,rows] of m)for(const r of rows)recs.push({g,...r});const P=prepare(recs,$('tmode').value,t.head[ct]);D.gr=P.groups;const skipped=P.skipped;
+  $('dataMsg').className='msg';$('dataMsg').textContent=`${D.gr.length} history(ies) · ${D.gr.reduce((a,o)=>a+o.rows.length,0)} rows · read as ${P.age?'ages (Ma before present)':'elapsed time (Ma)'}`+(bad?` · ${bad} row(s) skipped`:'')+(skipped?` · ${skipped} group(s) with < 2 rows ignored`:'')+(D.gr.some(o=>o.dupT)?' · rows at the same time read as an instantaneous temperature change':'');
+  if(!D.gr.length){$('dataMsg').className='msg err';$('dataMsg').textContent='Need at least 2 rows at different times per history'+(bad?` (${bad} row(s) skipped: not numeric or temperature outside −50…700 °C — check the columns and the temperature unit)`:'')+'.';D.hr=[];draw();table();return}
+  run()}
+function run(){if(!D.gr.length){D.hr=[];heating();draw();table();return}const doT=$('mTti').checked,ms=activeModels();
+  try{D.hr=D.gr.map(o=>({...o,s:integrate(o.rows,o.age,doT,ms)}))}catch(e){D.hr=[];$('runMsg').className='msg err';$('runMsg').textContent=e.message;heating();draw();table();return}
+  const warn=[];if(ms.length)for(const o of D.hr)for(const M of ms){const mx=Math.max(...o.s.map(q=>q.Ro[M.id]));
+    if(M.id==='easy'&&mx>4.5)warn.push(`${o.g}: ${M.name} > 4.5 %Ro, outside the stated validity range (0.3-4.5 %Ro)`);
+    if(M.id==='easy'&&mx<0.3)warn.push(`${o.g}: ${M.name} < 0.3 %Ro, below the stated validity range (0.3-4.5 %Ro)`)}
+  $('runMsg').className='msg'+(warn.length?' err':'');$('runMsg').textContent=warn.join(' · ');
+  heating();draw();table()}
+function heating(){const rs=$('rates').value.split(/[,;\s]+/).map(Number).filter(v=>v>0&&isFinite(v)).slice(0,6),tm=Math.min(600,Math.max(50,+$('tmaxh').value||300));D.rates=[];
+  for(const M of activeModels())for(const r of rs){const w=new Float64Array(M.EA.length).fill(1),T=[20],Ro=[RoOf(0,M)];for(let c=21;c<=tm;c++){step(w,M,c-1+273.15,c+273.15,SEC_MA/r);T.push(c);Ro.push(RoOf(Fof(w,M),M))}D.rates.push({r,M,T,Ro})}}
+// ---- drawing
+// drawChart takes the x range from points only, so panels drawn with lines alone need an explicit range
+const xr=lines=>{let a=Infinity,b=-Infinity;for(const l of lines)for(const v of l.x)if(isFinite(v)){a=Math.min(a,v);b=Math.max(b,v)}const p=(b-a)*0.04||1;return[a-p,b+p]};
+function blank(cv,msg){const x=cv.getContext('2d');cv.width=cv.clientWidth;cv.height=cv.clientHeight;x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.fillStyle='#5c5a52';x.font='13px Inter,sans-serif';x.fillText(msg,20,30)}
+function draw(){drawHeating();parTable();if(!D.hr.length){$('legend').innerHTML='';for(const c of ['cv','c2','c3','c4','c5'])blank($(c),'Paste a thermal history or click Example (panel 1).');return}const log=$('logRo').checked,ms=activeModels(),nd=$('nodes').checked,age=D.hr[0].age,xl=age?'Age (Ma)':'Time (Ma)',
+    thin=s=>{const k=Math.ceil(s.length/500);return s.filter((_,i)=>i%k===0||i===s.length-1)},pc=catCol;
+  $('legend').innerHTML='<b>Histories</b>'+D.hr.map((o,i)=>`<span><i style="background:${pc(i)}"></i>${esc(o.g)}</span>`).join('')+(ms.length>1?'<span class="lgsep"></span><b>Models</b>'+ms.map(M=>`<span>${dashSw(M)}${M.name}${M.secondary?' *':''}</span>`).join(''):'')+modelNote(ms,D.hr)+(ms.length?'<span class="lgsep"></span>'+matLegend():'');
+  const mkL=(o,i,f,M)=>{const s=thin(o.s);return{x:s.map(q=>q.t),y:s.map(q=>f(q)),c:pc(i),w:M&&M.secondary?1.4:1.8,alpha:M&&M.secondary?0.6:1,dash:M?M.dash:[]}};
+  const bandOf=(o,i,xf)=>{const s=thin(o.s),sp=s.map(q=>spread(q,ms));return{x:s.map(xf),lo:sp.map(v=>v.lo),hi:sp.map(v=>v.hi),c:pc(i)}};
+  const multi=ms.length>1;
+  const nodePts=(o,i,f,M)=>nd?o.s.filter(q=>q.node>=0).map(q=>({x:q.t,y:f(q),c:pc(i),r:3.5,info:`<b>${esc(o.g)}</b><br>${age?'age':'time'} ${fmt(q.t)} Ma<br>T ${fmt(q.T)} °C`+ms.map(m=>`<br>${m.name} ${q.Ro[m.id].toFixed(3)} %Ro`).join('')+`<br>TTI ${fmt(q.tti)}`})):[];
+  if(ms.length){const pts=[],lines=[];D.hr.forEach((o,i)=>ms.forEach((M,k)=>{const f=q=>q.Ro[M.id];if(k===0||true)lines.push(mkL(o,i,f,M));if(M===ms[0])pts.push(...nodePts(o,i,f,M))}));
+    drawChart($('cv'),{ylab:'%Ro (mean random)',ylog:log,panels:[{xlab:xl,xrev:age,pts,lines,hbands:matBands(.16),bands:multi?D.hr.map((o,i)=>bandOf(o,i,q=>q.t)):[]}]})}else blank($('cv'),'Select at least one reflectance model.');
+  drawChart($('c2'),{ylab:'Temperature (°C)',panels:[{xlab:xl,xrev:age,pts:D.hr.flatMap((o,i)=>nd?o.s.filter(q=>q.node>=0).map(q=>({x:q.t,y:q.T,c:pc(i),r:3.5,info:`<b>${esc(o.g)}</b><br>${fmt(q.t)} Ma · ${fmt(q.T)} °C`})):[]),lines:D.hr.map((o,i)=>mkL(o,i,q=>q.T))}]});
+  const hasZ=D.hr.some(o=>o.rows.some(r=>isFinite(r.z)));$('cB').style.display=hasZ?'':'none';
+  if(hasZ){const ln=D.hr.map((o,i)=>({x:o.rows.map(r=>r.t),y:o.rows.map(r=>r.z),c:pc(i),w:1.8}));drawChart($('c3'),{ylab:'Depth',yrev:true,panels:[{xlab:xl,xrev:age,xlim:xr(ln),pts:[],lines:ln}]})}
+  const doT=$('mTti').checked;$('cTti').style.display=doT?'':'none';
+  if(doT){const ln=D.hr.map((o,i)=>{const s=thin(o.s.filter(q=>q.tti>=0.01));return{x:s.map(q=>q.t),y:s.map(q=>q.tti),c:pc(i),w:1.8}}).filter(l=>l.x.length);if(ln.length)drawChart($('c4'),{ylab:'TTI (log scale)',ylog:true,panels:[{xlab:xl,xrev:age,xlim:xr(ln),pts:[],lines:ln}]})}
+  if(ms.length){const ln=[];D.hr.forEach((o,i)=>ms.forEach(M=>{const s=thin(o.s);ln.push({x:s.map(q=>q.T),y:s.map(q=>q.Ro[M.id]),c:pc(i),w:M.secondary?1.4:1.8,alpha:M.secondary?0.6:1,dash:M.dash})}));drawChart($('c5'),{ylab:'%Ro',ylog:log,panels:[{xlab:'Temperature (°C)',xlim:xr(ln),pts:[],lines:ln,hbands:matBands(.16),bands:multi?D.hr.map((o,i)=>bandOf(o,i,q=>q.T)):[]}]})}else blank($('c5'),'');
+}
+function drawHeating(){
+  if(D.rates.length){const log=$('logRo').checked,ms=activeModels(),rr=ordRamp(new Set(D.rates.map(q=>q.r)).size,250),pc=i=>rr(i),ln=D.rates.map(q=>({x:q.T,y:q.Ro,c:pc(rateIdx(q.r)),w:q.M.secondary?1.4:1.8,alpha:q.M.secondary?0.6:1,dash:q.M.dash})),pts=D.rates.flatMap(q=>q.T.filter((_,k)=>k%10===0).map(T=>({x:T,y:q.Ro[T-20],c:pc(rateIdx(q.r)),r:0.1,info:`<b>${q.M.name} · ${q.r} °C/Ma</b><br>T ${T} °C<br>%Ro ${q.Ro[T-20].toFixed(3)}`})));
+    const rs=[...new Set(D.rates.map(q=>q.r))].sort((a,b)=>a-b);$('hLeg').innerHTML=rs.map(r=>`<span style="margin-left:10px;font:500 .78rem Inter"><i style="display:inline-block;width:18px;height:3px;background:${pc(rateIdx(r))};vertical-align:middle;margin-right:4px"></i>${r} °C/Ma</span>`).join('')+(ms.length>1?ms.map(M=>`<span style="margin-left:10px;font:500 .78rem Inter">${dashSw(M)}${M.name}</span>`).join(''):'');
+    drawChart($('c6'),{ylab:'%Ro',ylog:log,panels:[{xlab:'Temperature (°C)',xlim:xr(ln),pts,lines:ln,hbands:matBands(.16)}]})}else{$('hLeg').innerHTML='';blank($('c6'),'')}
+}
+// legend line for the models: band = model uncertainty, secondary models not checked against a peer-reviewed table
+function modelNote(ms,hr){if(ms.length<2)return(ms.some(M=>M.secondary)?'<span>* not checked against a peer-reviewed table</span>':'');let mx=0;for(const o of hr)for(const q of o.s){const v=spread(q,ms);if(v.hi-v.lo>mx)mx=v.hi-v.lo}
+  return`<span>band = model spread (max ${mx.toFixed(2)} %Ro)<span class="tt" tabindex="0" style="margin-left:4px;display:inline-grid;vertical-align:middle" data-tip="Shaded band around each history = model uncertainty: the spread among the models shown (largest ${mx.toFixed(2)} %Ro).${ms.some(M=>M.secondary)?' * Lighter dashed lines: not checked against a peer-reviewed table (Easy%RoDL: bar chart of a preprint, read exactly from the PDF; Basin%Ro: user-supplied parameters, checked against published curves only).':''}">?</span></span>`+(ms.some(M=>M.secondary)?'<span>* not checked against a peer-reviewed table</span>':'')}
+const dashSw=M=>`<svg width="28" height="8" style="vertical-align:middle;margin-right:4px"><line x1="1" y1="4" x2="27" y2="4" stroke="#232220" stroke-width="1.8"${M.dash.length?` stroke-dasharray="${M.dash.join(',')}"`:''}/></svg>`;
+const rateIdx=r=>[...new Set(D.rates.map(q=>q.r))].sort((a,b)=>a-b).indexOf(r);
+function table(){const ms=activeModels(),rows=[];D.hr.forEach((o,i)=>{const e=o.s[o.s.length-1],mx=Math.max(...o.s.map(q=>q.T));
+    const base=`<td class="l"><span class="dot" style="background:${catCol(i)}"></span> ${esc(o.g)}</td><td>${o.rows.length}</td><td>${fmt(o.rows[0].t)}</td><td>${fmt(mx)}</td><td>${fmt(e.T)}</td>`,tt=$('mTti').checked?fmt(e.tti):'–';
+    if(!ms.length)rows.push(`<tr>${base}<td>–</td><td>–</td><td>–</td><td>${tt}</td></tr>`);
+    ms.forEach(M=>rows.push(`<tr>${base}<td class="l">${M.name}</td><td>${e.Ro[M.id].toFixed(3)}</td><td>${e.F[M.id].toFixed(3)}</td><td>${tt}</td></tr>`))});
+  $('resT').innerHTML='<table><thead><tr><th class="l">History</th><th>rows</th><th>start (Ma)</th><th>max T (°C)</th><th>final T (°C)</th><th class="l">model</th><th>final %Ro</th><th>F</th><th>TTI</th></tr></thead><tbody>'+rows.join('')+'</tbody></table>'}
+function parTable(){$('parT').innerHTML=MODELS.map(M=>`<div style="margin-top:6px"><b>${M.name}</b></div><table><thead><tr><th>Ea (kcal/mol)</th>`+M.EA.map(e=>`<th>${e}</th>`).join('')+'</tr></thead><tbody><tr><td>factor</td>'+M.FR.map(f=>`<td>${f.toFixed(M.dig||2)}</td>`).join('')+`</tr></tbody></table><div class="note">A = ${M.A.toExponential(M.dig?2:0).replace('e+','×10^')} s⁻¹ · %Ro = ${M.id==='basin'?'0.2104 exp(3.7 F)':'exp('+M.c+' + 3.7 F)'} · Σ factors = ${M.FR.reduce((a,b)=>a+b,0).toFixed(M.dig?4:2)}${M.id==='dl'?' · fractions read from the published bar chart (not a table)':M.id==='basin'?' · Table 3 of Nielsen et al. (2017), checked one by one; F is not renormalised (eq. 1)':''}</div>`).join('')+'<div class="note">R = 1.987×10⁻³ kcal mol⁻¹ K⁻¹</div>'}
+// ---- events and exports
+$('paste').addEventListener('input',()=>{clearTimeout(D.pt);D.pt=setTimeout(()=>{if($('paste').value.trim())loadText($('paste').value)},350)});
+$('bOpen').onclick=()=>$('file').click();
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$('paste').value=r.result.length>3e6?r.result.slice(0,3e6):r.result;loadText(r.result)};r.readAsText(f);e.target.value=''};
+document.addEventListener('dragover',e=>e.preventDefault());document.addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$('paste').value=r.result;loadText(r.result)};r.readAsText(f)});
+['ct','cT','cd','cg','tmode','tu'].forEach(i=>$(i).addEventListener('change',build));['m_easy','m_dl','m_basin','mTti'].forEach(i=>$(i).addEventListener('change',run));['logRo','nodes'].forEach(i=>$(i).addEventListener('change',draw));
+['rates','tmaxh'].forEach(i=>$(i).addEventListener('input',()=>{clearTimeout(D.ht);D.ht=setTimeout(()=>{heating();draw()},300)}));
+window.addEventListener('resize',()=>{clearTimeout(D.rt);D.rt=setTimeout(draw,150)});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-png]');if(b)pngOf($(b.dataset.png),'maturity_'+b.dataset.png+'.png')});$('bPng').onclick=()=>pngOf($('cv'),'maturity.png');
+$('bNodes').onclick=()=>{if(!D.hr.length)return banner('Nothing to export.',true);const ms=activeModels(),L=['group,time_Ma,temperature_C,depth,TTI'+ms.map(M=>`,F_${M.id},Ro_${M.id}_percent`).join('')];
+  for(const o of D.hr)o.rows.forEach((r,j)=>{const q=o.s.find(x=>x.node===j)||o.s[0];L.push([csvCell(o.g,','),r.t,r.T,isFinite(r.z)?r.z:'',q.tti.toFixed(4),...ms.flatMap(M=>[q.F[M.id].toFixed(5),q.Ro[M.id].toFixed(4)])].join(','))});download('maturity_results.csv',L.join('\n'))};
+$('bCurve').onclick=()=>{if(!D.hr.length)return banner('Nothing to export.',true);const ms=activeModels(),L=['group,time_Ma,temperature_C,TTI'+ms.map(M=>`,F_${M.id},Ro_${M.id}_percent`).join('')];
+  for(const o of D.hr)for(const q of o.s)L.push([csvCell(o.g,','),q.t,q.T,q.tti.toFixed(4),...ms.flatMap(M=>[q.F[M.id].toFixed(5),q.Ro[M.id].toFixed(4)])].join(','));
+  L.push('');L.push('model,heating_rate_C_per_Ma,temperature_C,Ro_percent');for(const r of D.rates)r.T.forEach((T,i)=>L.push(`${r.M.id},${r.r},${T},${r.Ro[i].toFixed(4)}`));download('maturity_curves.csv',L.join('\n'))};
+// ---- example (synthetic burial/thermal histories, not a real well)
+function example(){const L=['Layer\tAge (Ma)\tDepth (m)\tTemperature (°C)'],H={'Deep source':[[150,0,20],[120,1500,60],[90,3000,105],[60,4200,140],[30,4800,160],[10,5000,170],[0,5100,175]],
+      'Shallow source':[[150,0,20],[120,800,40],[90,1500,62],[60,2200,85],[30,2600,98],[10,2700,102],[0,2700,102]],
+      'Uplifted':[[150,0,20],[100,2500,85],[70,3500,120],[40,3800,135],[20,2500,95],[0,1800,70]]};
+  for(const g in H)for(const r of H[g])L.push(`${g}\t${r[0]}\t${r[1]}\t${r[2]}`);$('paste').value=L.join('\n');loadText($('paste').value)}
+$('bExample').onclick=example;
+heating();draw();table();
+
+</script><script id="start-cfg">
+RGM.start({
+  title:"How mature does this thermal history make the source rock?",
+  lead:"Drop a burial and temperature history (age, depth and temperature for each layer). The page computes vitrinite reflectance and the Lopatin index along it.",
+  drop:"Drop a thermal history here", note:"layer, age, depth and temperature — nothing is uploaded", choose:'file', chooseLabel:"Choose file…",
+  examples:[{label:"Synthetic histories",desc:"Deep source, uplifted and other layers, not a real well",run:example}],
+  has:()=>D.table,
+  blocks:[["Models", "EASY%Ro, Easy%RoDL, Basin%Ro and Lopatin TTI, each switchable."], ["Output", "Reflectance against time and against temperature, with the temperature and burial histories and TTI against time."], ["Heating rates", "Reflectance curves at constant heating rates for comparison."]]});
+</script>
+<script id="tt-fix">
+// Hints ("?"): placed below (or above, when the window is too short below) their "?", inside the window, never cut by the scrolling sidebar.
+(function(){
+  function place(t){
+    var r=t.getBoundingClientRect(),vw=document.documentElement.clientWidth,vh=window.innerHeight,cs=getComputedStyle(t,'::after');
+    var px=(parseFloat(cs.paddingLeft)||0)+(parseFloat(cs.paddingRight)||0),py=(parseFloat(cs.paddingTop)||0)+(parseFloat(cs.paddingBottom)||0);
+    var w=Math.min(300,vw-16),x=r.right+6-w;if(x<8)x=Math.max(8,r.left-6);if(x+w>vw-8)x=Math.max(8,vw-8-w);
+    var s=t.style;s.setProperty('--ttx',x+'px');s.setProperty('--ttw',(w-px)+'px');s.setProperty('--tty',(r.bottom+6)+'px');t.classList.add('ttfix');
+    var h=parseFloat(getComputedStyle(t,'::after').height)+py;if(!(h>0))h=vh*0.4;
+    if(r.bottom+6+h>vh-8){var y=r.top-6-h;if(y<8)y=Math.max(8,vh-8-h);s.setProperty('--tty',y+'px')}
+  }
+  function on(e){var t=e.target&&e.target.closest?e.target.closest('.tt'):null;if(t)place(t)}
+  document.addEventListener('mouseover',on);document.addEventListener('focusin',on);
+  document.addEventListener('scroll',function(){var a=document.querySelectorAll('.tt.ttfix');for(var i=0;i<a.length;i++)if(a[i].matches(':hover,:focus'))place(a[i])},true);
+})();
+</script>
+<script id="rgm-js">
+/* rgm: shared "Method & sources" panel for the tool pages. Data object D = {what, method:[html], sources:[[item,source,status]], validation:[html], limits:[html]} */
+(function(D){
+  const css=`
+.rgm-btn{font:inherit;font-size:.8rem;border:1px solid rgba(245,243,237,.55);background:transparent;color:#f5f3ed;border-radius:4px;padding:.2rem .6rem;cursor:pointer;margin-left:8px}
+.rgm-btn:hover,.rgm-btn.on{background:#f5f3ed;color:#4a5a4e;border-color:#f5f3ed}
+#rgm{position:fixed;left:0;right:0;bottom:0;top:56px;overflow:auto;background:var(--bg,#eeece6);color:var(--fg,#232220);z-index:40;display:none;font:14px/1.5 Inter,system-ui,sans-serif}
+#rgm.on{display:block}
+#rgm .rgdoc{max-width:1000px;margin:0 auto;padding:18px 18px 70px}
+#rgm h2{font:600 1.15rem "Space Grotesk",Inter,sans-serif;margin:26px 0 8px}
+#rgm h2:first-child{margin-top:4px}
+#rgm p{max-width:82ch;margin:6px 0}
+#rgm ul{max-width:82ch;margin:6px 0 6px 20px;padding:0}
+#rgm li{margin:4px 0}
+#rgm table{width:100%;border-collapse:collapse;background:var(--card,#f5f3ed);border:1px solid var(--line,#c9c4b6);font-size:.84rem;margin:8px 0 14px}
+#rgm th,#rgm td{text-align:left;vertical-align:top;padding:6px 9px;white-space:normal;border-bottom:1px solid var(--line,#c9c4b6)}
+#rgm th{background:var(--alt,#e2ded3);position:static}
+#rgm td.rgst{white-space:normal;width:12em;min-width:9em}
+#rgm .rgchip{display:inline-block;padding:0 7px;border-radius:9px;font-size:.72rem;font-weight:600;background:#e3dfd2;color:#5c5a52}
+#rgm .rgchip.ok{background:rgba(74,90,78,.2);color:#3a4a3e}
+#rgm .rgchip.warn{background:rgba(168,98,58,.2);color:#8a4e2c}
+#rgm .rgleg{color:var(--mut,#5c5a52);font-size:.78rem;max-width:90ch}
+@media(max-width:700px){#rgm table{display:block;overflow-x:auto}}`;
+  const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
+  const chip=s=>{const l=String(s).toLowerCase(),c=l.startsWith('published')?'ok':(/^(supplied|memory)|not retrieved|to add|to complete|to verify/.test(l)?'warn':'');return `<span class="rgchip ${c}">${s}</span>`};
+  let h='<div class="rgdoc">';
+  h+=`<h2>What it does</h2><p>${D.what}</p>`;
+  if(D.method&&D.method.length)h+='<h2>Method</h2><ul>'+D.method.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  if(D.sources&&D.sources.length){h+='<h2>Sources and status</h2><table><thead><tr><th>Item</th><th>Source</th><th>Status</th></tr></thead><tbody>'+D.sources.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td class="rgst">${chip(r[2])}</td></tr>`).join('')+'</tbody></table>';
+    h+='<p class="rgleg">Status tags: <b>published (read)</b> the content for the number or method concerned was read in the publication or standard; <b>published (metadata verified)</b> the reference exists and its citation (authors, year, title, journal, volume, pages) was checked in Crossref or another scholarly metadata service, but its content was not re-read; <b>to verify</b> a citation that could not be verified, with what is missing; <b>published (second hand)</b> as reported by a secondary page; <b>figure</b> values read off a published figure, not from a table; <b>supplied</b> numbers supplied by the site author, not checked against the paper; <b>derived</b> own derivation from a mass balance or first principles; <b>memory</b> written from memory, not checked; <b>existence confirmed</b> the reference exists (title, year), its content was not read; <b>classical</b> standard method, reference still to add; <b>on the page</b> the rule or default is shown and editable in the tool itself. A reference is listed only when its existence was confirmed; when only the record is known, the details are left out rather than guessed.</p>'}
+  if(D.validation&&D.validation.length)h+='<h2>Validation</h2><ul>'+D.validation.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  if(D.limits&&D.limits.length)h+='<h2>Limits and not implemented</h2><ul>'+D.limits.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  h+=`<p class="rgleg">Last updated ${D.date||'12 October 2026'}.</p></div>`;
+  const box=document.createElement('div');box.id='rgm';box.innerHTML=h;document.body.appendChild(box);
+  const top=document.querySelector('.top'),btn=document.createElement('button');btn.type='button';btn.className='rgm-btn';btn.textContent='Method & sources';
+  const bar=top&&top.querySelector('.bar'),back=top&&Array.from(top.children).find(e=>e.tagName==='A');
+  if(bar)bar.appendChild(btn);else if(top)top.insertBefore(btn,back||null);else{btn.style.cssText='position:fixed;right:10px;top:10px;z-index:50;background:#4a5a4e';document.body.appendChild(btn)}
+  function set(on){box.classList.toggle('on',on);btn.classList.toggle('on',on);btn.textContent=on?'← Back to the tool':'Method & sources';
+    if(on){const r=top?top.getBoundingClientRect():{bottom:0};box.style.top=Math.max(0,Math.round(r.bottom))+'px';box.scrollTop=0}}
+  btn.onclick=()=>set(!box.classList.contains('on'));
+  // ---- Tools menu: switch between the tool pages without going back to the site
+  (function(){
+    const CAT=[['Workflow canvas',[['Workflow canvas','workflow']]],['0 · Prepare the data',[['LAS checker','las-checker'],['LAS merge','las-merge'],['Log predictor','logpred'],['ZMAP checker','zmap-checker'],['Plot digitizer','digitizer'],['Continuous map digitizer','mapdigitizer'],['Discrete map digitizer','discretemap'],['Well-log digitizer','logdigitizer']]],['1 · Stratigraphic and depositional framework',[['Log correlation (DTW)','logcorr'],['Lithology from well logs','lithology'],['Multimineral solver','multimineral'],['TR cycles','tr-cycles'],['GDE map generator','gdemap3']]],['2 · Map the play',[['Map interpolation','gridding'],['Facies mapping','facies'],['Variogram','variogram'],['Grid attributes','gridattr']]],['3 · Source rock and charge',[['Rock-Eval QC','rockeval'],['Source rock potential','source'],['TOC from well logs','toclog'],['Biomarkers','biomarkers'],['Chromatogram','chromatogram'],['Ternary diagram','ternary'],['PVT fluid behaviour','pvt']]],['4 · Burial, heat and timing',[['BHT correction','bht'],['Compaction fit','compaction'],['Burial history (1D)','burial'],['Source rock kinetics','kinetics'],['Thermal maturity','maturity'],['Petroleum system events','psec']]],['5 · Prospect: volumes and risk',[['Distribution fitting','distfit'],['Contact and well POS','wellpos'],['Gas volumetrics','gasvol'],['CO2 storage capacity','co2'],['Prospect risking','risking'],['POS map','posmap'],['Traps and drainage areas','drainage']]],['6 · Portfolio and decision',[['Portfolio consolidation','portfolio'],['Decision tree & VOI','voi'],['Fiscal regimes','fiscal'],['MCDA AHP','mcda-ahp'],['MCDA PROMETHEE','mcda-promethee'],['Field development screening','fdp'],['Decline curve analysis','dca']]],['7 · Utilities',[['Colour-blind check','cvd'],['Convex & concave hulls','hull'],['Clustering','clustering']]]];
+    const top=document.querySelector('.top');if(!top)return;
+    const cur=(location.pathname.replace(/\/index\.html$/,'/').split('/').filter(Boolean).pop()||'');
+    const st=document.createElement('style');st.textContent=`
+.rgnav{position:relative;display:inline-block}
+.rgnav>button{font:inherit;font-size:.8rem;border:1px solid rgba(245,243,237,.55);background:transparent;color:#f5f3ed;border-radius:4px;padding:.2rem .6rem;cursor:pointer}
+.rgnav>button:hover,.rgnav>button[aria-expanded=true]{background:#f5f3ed;color:#4a5a4e;border-color:#f5f3ed}
+.rgnav .rgmenu{display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:80;background:#f5f3ed;color:#232220;border:1px solid #c9c4b6;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.22);padding:12px 14px;width:max-content;max-width:min(92vw,760px);font:13px/1.4 Inter,system-ui,sans-serif;columns:2 230px;column-gap:22px}
+.rgnav.on .rgmenu{display:block}
+.rgnav .rgmenu h3{font:600 .72rem Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:#5c5a52;margin:0 0 4px;break-after:avoid}
+.rgnav .rgmenu div{break-inside:avoid;margin-bottom:12px}
+.rgnav .rgmenu a{display:block;color:#232220;text-decoration:none;border:0;opacity:1;font-size:.84rem;padding:3px 6px;border-radius:4px}
+.rgnav .rgmenu a:hover{background:#e2ded3}
+.rgnav .rgmenu a.cur{background:rgba(74,90,78,.18);font-weight:600}
+.rgnav .rgmenu a.home{margin-bottom:10px;border-bottom:1px solid #c9c4b6;border-radius:0;column-span:all}
+@media(max-width:700px){.rgnav{position:static}.rgnav .rgmenu{position:fixed;left:8px;right:8px;top:56px;width:auto;max-width:none;columns:1;max-height:calc(100vh - 70px);overflow:auto}}`;
+    document.head.appendChild(st);
+    const w=document.createElement('span');w.className='rgnav';
+    const b=document.createElement('button');b.type='button';b.textContent='Tools ▾';b.setAttribute('aria-haspopup','true');b.setAttribute('aria-expanded','false');
+    const m=document.createElement('nav');m.className='rgmenu';m.setAttribute('aria-label','Tools');
+    m.innerHTML='<a class="home" href="../">← Back to the site</a>'+CAT.map(([c,l])=>'<div><h3>'+c+'</h3>'+l.map(([n,s])=>'<a href="../'+s+'/"'+(s===cur?' class="cur" aria-current="page"':'')+'>'+n+'</a>').join('')+'</div>').join('');
+    w.appendChild(b);w.appendChild(m);
+    const h1=top.querySelector('h1');if(h1&&h1.nextSibling)top.insertBefore(w,h1.nextSibling);else top.appendChild(w);
+    const set=on=>{w.classList.toggle('on',on);b.setAttribute('aria-expanded',on?'true':'false')};
+    b.onclick=e=>{e.stopPropagation();set(!w.classList.contains('on'))};
+    document.addEventListener('click',e=>{if(!w.contains(e.target))set(false)});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&w.classList.contains('on')){set(false);b.focus()}});
+  })();
+
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&box.classList.contains('on'))set(false)});
+  window.addEventListener('resize',()=>{if(box.classList.contains('on'))set(true)});
+})
+({"what":"Runs entirely in your browser: nothing you load leaves your machine. EASY%Ro, Easy%RoDL and Basin%Ro vitrinite reflectance and Lopatin TTI from a burial and temperature history.","method":["Twenty parallel first-order reactions with Arrhenius kinetics, integrated along the temperature history with the temperature-integral approximation of Braun &amp; Burnham as used by Sweeney &amp; Burnham (1990). Each segment between two rows is a constant heating (or cooling) rate, cut into sub-steps of at most 1 °C for the curves. The transformed fraction F is converted to %Ro by an exponential law.","EASY%Ro: A = 10<sup>13</sup> s<sup>−1</sup>, Ea 34–72 kcal/mol, reaction factors summing to 0.85, %Ro = exp(−1.6 + 3.7 F).","Easy%RoDL: A = 2×10<sup>14</sup> s<sup>−1</sup>, Ea 38–76 kcal/mol, factors summing to 0.95, %Ro = exp(−1.5 + 3.7 F).","Basin%Ro: A = exp(60.9856) Ma<sup>−1</sup>, Ea 34–72 kcal/mol, factors summing to 0.9215, %Ro = 0.2104 exp(3.7 F). F is not renormalised by the sum of the factors, as in EASY%Ro.","TTI (Lopatin): Σ Δt · 2<sup>n</sup>, Δt in Ma, n = 0 for 100–110 °C, n = 1 for 110–120 °C, n = −1 for 90–100 °C, etc. The time spent in each 10 °C class is computed exactly for a linear temperature change along each segment.","Model uncertainty: when more than one model is shown, the shaded band on the %Ro charts spans the lowest to the highest %Ro among the models shown, at every point of each history, and the legend gives the largest spread. It is the disagreement among the three models, not a statistical confidence interval. Easy%RoDL is drawn lighter and dashed and marked * (not checked against a peer-reviewed table: it comes from a preprint figure); Basin%Ro is dashed only to tell it apart.","Time: ages (Ma before present) or elapsed time. In auto-detect mode a time column named Age, Ma BP or before present is read as ages, one named elapsed or since as elapsed time; otherwise the table is read as ages when the oldest time comes first in most histories. The convention is the same for every history and is shown under the table. Rows are sorted in time; two rows at the same time are an instantaneous temperature change (kept in file order).","Temperatures are taken from the table (°C or K); depth is only plotted, it is not converted to temperature."],"sources":[["EASY%Ro: 20 parallel reactions, factors and Ea, A","Sweeney J.J., Burnham A.K. (1990) Evaluation of a simple model of vitrinite reflectance based on chemical kinetics. AAPG Bulletin 74(10), 1559–1570, doi 10.1306/0C9B251F-1710-11D7-8645000102C1865D. Citation verified in Crossref; PDF read. Table 1: all 20 pairs (Ea 34–72 kcal/mol, factors 0.03 … 0.01, sum 0.85) and A = 1.0×10<sup>13</sup> s<sup>−1</sup> compared one by one with the page","published (read)"],["F and %Ro","Same paper, eq. 1 (%Ro = exp(−1.6 + 3.7 F)), eq. 2–6 and 8 (F = Σ f<sub>i</sub> (1 − w<sub>i</sub>/w<sub>0i</sub>), not renormalised; maximum F 0.85, maximum %Ro 4.7). Kaneki &amp; Noda (2020) restate F as corrected in 1991 and %Ro in 0.20–4.7 %","published (read)"],["Validity range","Same paper: abstract and conclusions give 0.3–4.5 %Ro and heating rates from 1 °C/week (laboratory) to 1 °C per 10 Myr (slowly subsiding basins); the page warns outside 0.3–4.5 %Ro","published (read)"],["Temperature integral","Same paper, Appendix 1, eq. 7–10 (constants 2.334733, 0.250621, 3.330657, 1.681534 and the form of eq. 10 checked; same constants as the Hastings (1955) approximation in Kaneki &amp; Noda 2020, eq. 10). Origin of the integral approximation: Braun R.L., Burnham A.K. (1987) Analysis of chemical reaction kinetics using a distribution of activation energies and simpler models, Energy &amp; Fuels 1(2), 153–161, doi 10.1021/ef00002a003 (citation verified in Crossref, not read); Hastings C. (1955) Approximations for Digital Computers, Princeton University Press, doi 10.1515/9781400875597 (record verified, not read). The paper states a step of less than 2 °C is needed for the isothermal form; the page cuts segments into sub-steps of at most 1 °C and uses the exact first-order solution for each","published (read)"],["Origin of the model (Vitrimat) and of the parallel-reaction idea","Burnham A.K., Sweeney J.J. (1989) A chemical kinetic model of vitrinite maturation and reflectance. Geochimica et Cosmochimica Acta 53(10), 2649–2657, doi 10.1016/0016-7037(89)90136-1. Citation verified in Crossref (and in the reference list of Burnham 2017); not read here","published (metadata verified)"],["Easy%RoDL parameters","Burnham A.K. (2017) Advances needed for kinetic models of vitrinite reflectance, preprint dated 31 December 2017, 7 pages (PDF supplied by the site author and read in full on 30 November 2026; not peer-reviewed, no journal found in Crossref or OpenAlex). Fig. 4: the 20 bar heights were extracted from the vector drawing of the PDF (no reading by eye): every bar is an exact multiple of 0.01 (0.02, 0.03, 0.04, 0.05, 0.04, 0.04, 0.03, 0.04, 0.07, 0.10, 0.09, 0.07, 0.06, 0.05, 0.05, 0.04, 0.04, 0.03, 0.03, 0.03 from 38 to 76 kcal/mol, sum 0.95 as in the caption), identical to the page; legend %Ro = 0.223 exp(3.7 F) and A = 2×10<sup>14</sup> s<sup>−1</sup> (text p. 3: E distribution shifted by 2.5 kcal/mol relative to Easy%Ro for a similar result at 3 °C/Ma), identical to the page. Fig. 5 (72 h isothermal, curves also extracted from the vector drawing): the page reproduces the Easy%Ro, Easy%RoDL and Basin%Ro curves within 0.012 %Ro from 240 to 460 °C (at 200 °C the figure starts Easy%RoDL and Basin%Ro at 0.38 and 0.41 %Ro, the page at 0.32 and 0.33 %Ro: not explained; the Easy%Ro curve agrees there). Related published works: Schenk O., Peters K.E., Burnham A.K. (2017) Evaluation of alternatives to Easy%Ro for calibration of basin and petroleum system models, 79th EAGE Conference and Exhibition, doi 10.3997/2214-4609.201700614 (record verified, not read); Burnham A.K. (2017) <i>Global Chemical Kinetics of Fossil Fuels</i>, Springer, doi 10.1007/978-3-319-49634-4 (record verified, not read); Burnham A.K. (2019) Kinetic models of vitrinite, kerogen, and bitumen reflectance, Organic Geochemistry 131, 50–59, doi 10.1016/j.orggeochem.2019.03.007 (record verified; its tables are not re-read here, so the Easy%RoDL energies and factors rest on the preprint figure only)","preprint (read: bar heights, equation, A and Fig. 5 compared; not peer-reviewed)"],["Basin%Ro parameters","Nielsen S.B., Clausen O.R., McGregor E. (2017) Basin%Ro: a vitrinite reflectance model derived from basin and laboratory data. Basin Research 29 (suppl. 1), 515–536 (online 2015), doi 10.1111/bre.12160. Citation verified in Crossref. PDF read on 30 November 2026 (supplied by the site author): Table 3 gives Log(A) = 60.9856 (ln Ma<sup>−1</sup>), %Ro<sub>0</sub> = 0.2104 and the 20 stoichiometric factors at Ea 34–72 kcal/mol (0.0185 … 0.0096): all identical to the page; eq. 1 defines F = X(0) − X(t) with X = Σ x<sub>i</sub>, i.e. not renormalised, and %Ro = %Ro<sub>0</sub> exp(3.7 F), as on the page; abstract: Easy%Ro overestimates by up to 0.35 %Ro between 0.5 and 1.7 %Ro. Additional check (30 November 2026): with these parameters the page reproduces the Basin%Ro curves drawn by Burnham (2017 preprint, Fig. 5, 72 h isothermal: within 0.007 %Ro from 240 to 460 °C) and by Burnham, Peters &amp; Schenk (2017, Search and Discovery #41982, slide 14, 2.8 °C/Myr from 20 °C: within 0.04 %Ro), both curves extracted from the vector drawings of the PDFs","published (read)"],["F not renormalised","With this convention the largest Easy − Basin difference between 0.5 and 1.7 %Ro at 3 °C/Ma is 0.35 %Ro, the value stated in the abstract of Nielsen et al.","derived check"],["TTI (Lopatin)","Waples D.W. (1980) Time and temperature in petroleum formation: application of Lopatin's method to petroleum exploration. AAPG Bulletin 64(6), 916–926, doi 10.1306/2F9193D2-16CE-11D7-8645000102C1865D. Citation verified in Crossref; the class index n = 0 for 100–110 °C, doubling per 10 °C, is the usual form of the method but was not re-read in the paper; the TTI ↔ %Ro correlation is not used (the page does not convert TTI to %Ro). The original of Lopatin (1971, in Russian) could not be verified in Crossref","published (metadata verified; formula not re-read)"],["Reference numbers in the tests","Sweeney &amp; Burnham (1990): spreadsheet of Fig. 8 (printed F and %Ro for a 13-row history), isothermal nomogram of Fig. 5 and its text (10 Myr: 0.7 %Ro at 110 °C, 1.3 at 162 °C, 2.0 at 189 °C), TTI of the oil window of Fig. 4 text","published (read)"],["Tmax from %Ro","Kaneki S., Noda H. (2020) On approximations of EASY%Ro solutions to estimate maximum temperature from vitrinite reflectance. Journal of the Geological Society of Japan 126(11), 655–661, doi 10.5575/geosoc.2020.0035. Citation verified in Crossref; PDF read (re-read 30 November 2026): eq. 5 (%Ro = exp(−1.6 + 3.7 F), 0.20–4.7 %), eq. 10 (A<sub>0</sub> = 0.250621, A<sub>1</sub> = 2.334733, B<sub>0</sub> = 1.681534, B<sub>1</sub> = 3.330657, the constants of the page) and the 28 coefficients of Table 2 (eq. 14, boxcar and triangular histories of 1 and 10 Myr, T<sub>0</sub> = 0 °C, t<sub>d</sub> = time above T<sub>max</sub> − 14.4 °C), used in the tests exactly as printed; computed with an independent code; used only as a cross-check, not implemented","published (read; cross-check only)"],["Model limits","Burnham (2017 preprint, see above) and Burnham A.K., Peters K.E., Schenk O. (2017) Evolution of vitrinite reflectance models, AAPG Search and Discovery Article #41982 (posted 13 February 2017; adapted from an oral presentation at the AAPG 2016 Annual Convention; an online AAPG article, not peer-reviewed; PDF supplied by the site author as ndx_burnham.pdf and read in full on 30 November 2026: abstract, references and slides 1–21). Slide 8: pressure effects small and inconsistent below 2 kbar; slide 19: a frequency factor of about 10<sup>14</sup> s<sup>−1</sup> would match laboratory and geological data better, and each vitrinite type shows at least ±0.1 %Ro among workers; slide 14: Basin%Ro and Easy%Ro at 2.8 °C/Myr (curves reproduced by the page, see Validation). See Limits","published (read; not peer-reviewed)"],["Critiques of EASY%Ro quoted in Limits (bend of %Ro versus depth, humic versus oil-prone vitrinite)","As cited by Burnham (2017 preprint, reference list read): Ritter U., Duddy I., Mørk A., Johansen H., Arne D. (1996) Temperature and uplift history of Bjørnøya (Bear Island), Barents Sea, Petroleum Geoscience 2(2), 133–144, doi 10.1144/petgeo.2.2.133; Suggate R.P. (1998) Relations between depth of burial, vitrinite reflectance and geothermal gradient, Journal of Petroleum Geology 21(1), 5–32, doi 10.1111/j.1747-5457.1998.tb00644.x; Hackley P.C., Lewan M.D. (2018) Understanding and distinguishing reflectance measurements of solid bitumen and vitrinite using hydrous pyrolysis: implications to petroleum assessment, AAPG Bulletin 102(6), 1119–1140, doi 10.1306/08291717097. Citations verified in Crossref; the papers themselves were not read","published (metadata verified)"],["Comparison of Easy%Ro, Easy%RoDL and Basin%Ro at 2 °C/Myr","Figure of Burnham (2019, Organic Geochemistry 131, 50–59, doi 10.1016/j.orggeochem.2019.03.007; citation verified in Crossref) as seen in a talk copy; the paper itself was not re-read, so the values compared in the tests are read off a reproduction, not off the original figure","published (metadata verified; figure seen in a talk copy)"],["Time conventions (ages or elapsed time), sorting of rows, 1 °C sub-steps, group column, colours and layout","Choices of the site author; no publication","on the page (no publication)"]],"validation":["Automated checks (<code>node scripts/maturity_test.mjs</code>, 30 checks), November 2026:","Reference PDFs re-read on 30 November 2026 (curves and bars extracted from the vector drawings of the PDFs, not read by eye): Easy%RoDL factors equal the 20 bar heights of Fig. 4 of Burnham (2017 preprint) exactly; 72 h isothermal (Fig. 5 of the preprint) reproduced within 0.012 %Ro for the three models from 240 to 460 °C; Burnham, Peters &amp; Schenk (2017) slide 14 at 2.8 °C/Myr reproduced within 0.01 %Ro (EASY%Ro) and 0.04 %Ro (Basin%Ro); Kaneki &amp; Noda (2020) Table 2 rows for triangular histories (constant |dT/dt|) also recover T<sub>max</sub> within 2.5 °C.","Input check (26 November 2026): the calculation core now returns an explicit error (\"Invalid temperature in row n\") for a temperature that is NaN, infinite or below −273.15 °C; before, T = −300 °C or NaN gave NaN or 0.2019 %Ro without any message (the interface already limited temperatures to −50…700 °C). The %Ro values themselves are unchanged.","EASY%Ro against an independent brute-force integration written from the Sweeney &amp; Burnham parameters (exact first-order decay over 0.01 °C sub-steps, no temperature-integral approximation): largest difference 0.003 %Ro at 0.1, 1, 2, 10 and 1000 °C/Myr up to 250 °C.","Published reference values reproduced (Sweeney &amp; Burnham 1990): the Fig. 8 spreadsheet history (F = 0.150, 0.225, 0.298, 0.415, 0.427, 0.461, 0.565 and %Ro 0.35, 0.46, 0.61, 0.94, 0.98, 1.11, 1.64 at the printed rows; the page gives the same to the printed digits, including cooling and a 0.1 °C step); isothermal 10 Myr at 110, 162 and 189 °C gives 0.69, 1.38 and 1.99 %Ro (text: 0.7, 1.3, 2.0); the Fig. 5 lines at 1 and 100 Myr (0.7 to 3.0 %Ro) are reproduced within 2 °C when read on the figure; the oil window of Fig. 4 corresponds to TTI 17–770 at 1 °C/Ma and 1.3–72 at 100 °C/Ma (text: 20–1000 and 1.5–100).","Independent implementation: Kaneki &amp; Noda (2020) eq. 14 applied to the page %Ro of a boxcar history (1 and 10 Myr, 60–300 °C) returns Tmax within 2.5 °C (they report errors below 3 °C), which checks the conversion, the integral and the units end to end.","EASY%Ro at 1 °C/Myr reaches 0.5 %Ro at 86 °C, 1.0 %Ro at 144 °C and 2.0 %Ro at 192 °C (checked only against plausibility ranges, not against numbers stated in the paper).","Isothermal step (100 Myr at 100 °C) equal to the exact first-order solution within 0.001 %Ro; subdividing the rows of a history changes %Ro by less than 0.002; %Ro never decreases during cooling; age and elapsed-time tables give identical results.","At 2 °C/Myr EASY%Ro is above Easy%RoDL and Basin%Ro at 125 °C (0.75 vs 0.60 and 0.63 %Ro) and below them at 225 °C (2.80 vs 3.39 and 3.46 %Ro), as in the comparison figure of Burnham (2019), seen in a talk copy (paper not re-read); an exp(−1.5 + 5 F) law for Easy%RoDL would give about 9 %Ro at 225 °C, far off that figure.","Basin%Ro: largest EASY − Basin difference between 0.5 and 1.7 %Ro at 3 °C/Myr is 0.35 ± 0.05 %Ro, the value of the Nielsen et al. abstract.","TTI: linear 20 → 220 °C in 100 Myr gives 5 × (2<sup>12</sup> − 2<sup>−8</sup>) = 20 479.98; 100 Myr at 100 °C gives 100; 99.5 → 100.5 °C in 10 Myr gives 7.5.","Interface checked in headless Edge at 1400 px and 500 px width (exports, model and TTI switches, Kelvin then °C tables, same-age rows, age tables listed youngest first)."],"limits":["The three models are not equally verified: EASY%Ro and Basin%Ro were checked against their peer-reviewed papers (parameter tables read). Easy%RoDL was checked only against a preprint figure (bar heights read exactly from the PDF); it is therefore drawn lighter and dashed, with the legend line \"not checked against a peer-reviewed table\"; the model-uncertainty band includes it, so it can be wider than the true uncertainty of EASY%Ro.","Known weaknesses of EASY%Ro (Burnham 2017; Burnham, Peters &amp; Schenk 2017): the %Ro versus depth curve bends more sharply during catagenesis than the model (Ritter et al. 1996; Suggate 1998; Nielsen et al.); vitrinite of oil-prone source rocks and of humic coals behave differently, so one calibration cannot fit both (±0.1 %Ro among workers for similar material); with A = 10<sup>13</sup> s<sup>−1</sup> the match with laboratory pyrolysis is poorer, Burnham suggests about 10<sup>14</sup> to 2×10<sup>14</sup> s<sup>−1</sup>; pressure dependence is not included (small and inconsistent below 2 kbar in the experiments reviewed); the author describes EASY%Ro as a fast approximation, not the best model possible.","EASY%Ro is stated valid for 0.3 to 4.5 %Ro (the formula cannot exceed 4.7 %Ro, and starts at 0.20 %Ro for unreacted material); its calibration is on mean random reflectance, and for heating rates from 1 °C/week (laboratory) to 1 °C per 10 Myr (slowly subsiding basins). TTI is shown for comparison only: the paper shows that a given TTI does not fix a %Ro, because the relation depends on the heating rate.","EasyRoB and EasyRoV are not included. The Easy%RoDL fractions are the bar heights of a chart (Burnham 2017 preprint), extracted from the PDF vector drawing; they agree with the site author's own code.","The Easy%RoDL conversion 0.223 exp(3.7 F) is printed in the legend of Fig. 4 of Burnham (2017, preprint); the same equation is reported for Easy%RoV in Burnham (2019, Table 4; not re-read here). The Easy%RoDL fractions come from a bar chart, not a table: the bars are exact multiples of 0.01 in the PDF, so the published model may have been rounded to 0.01 for the figure.","Basin%Ro is calibrated on borehole data from a few basins and on laboratory pyrolysis (Nielsen et al. 2017); the authors prioritised the well data, so it reproduces fast laboratory heating less well than EASY%Ro."],"date":"30 November 2026"});
+</script>
+<p id="build-stamp" style="margin:0;padding:14px 12px 18px;text-align:center;font:11px/1.4 system-ui,sans-serif;color:#8a867b;letter-spacing:.02em">Last updated <time datetime="2026-12-17T18:47:41Z">2026-12-17 18:47 UTC</time><span id="build-size"></span> · <a href="../privacy/" style="color:inherit">Privacy</a></p><style>@media print{#build-stamp{display:none}}</style><script>(function(){var t=document.querySelector('#build-stamp time');if(!t)return;var d=new Date(t.getAttribute('datetime'));if(isNaN(d))return;try{t.textContent=d.toLocaleString(undefined,{year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}catch(e){}})();(function(){var s=document.getElementById('build-size');if(!s||!window.fetch)return;fetch('../' + 'site-size.json').then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.bytes>0)s.textContent=' \u00b7 '+(j.bytes/1e6).toFixed(1)+' MB'}).catch(function(){})})()</script></body></html>

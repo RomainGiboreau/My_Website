@@ -1,0 +1,942 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MCDA AHP: weights and preference maps</title>
+<link rel="canonical" href="https://RomainGiboreau.github.io/My_Website/mcda-ahp/">
+<meta name="description" content="Analytic Hierarchy Process: Saaty pairwise comparison, eigenvector weights, consistency ratio, a weights file for MCDA PROMETHEE, and a 0 to 1 preference map from one grid per criterion (weighted linear combination). Runs in your browser.">
+<link rel="stylesheet" href="../stylesheets/fonts.css">
+<style>
+:root{--bg:#eeece6;--card:#f5f3ed;--alt:#e2ded3;--fg:#232220;--mut:#5c5a52;--line:#c9c4b6;--acc:#4a5a4e;--acc2:#a8623a}
+html{color-scheme:light only}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,sans-serif}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;margin:0}
+.top{background:var(--acc);color:#f5f3ed;display:flex;gap:6px 24px;flex-wrap:wrap;align-items:baseline;justify-content:space-between;padding:12px 18px}
+.top h1{font-size:1.15rem;font-weight:700}
+.top a{color:#f5f3ed;opacity:.88;font-size:.85rem;text-decoration:none;border-bottom:1px solid rgba(245,243,237,.45)}
+.layout{display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px;padding:14px 16px 32px}
+.side{display:flex;flex-direction:column;gap:12px;min-width:0}
+.hint{color:var(--mut);font-size:.78rem;margin:2px 0 8px}
+.hint .tt::after{right:auto;left:-6px}.hint .tt{display:inline-grid;vertical-align:middle;margin-left:4px}
+/* in the scrolling side panel the tip is anchored to the whole hint line, so it never leaves the panel */
+.side .hint,.side .row{position:relative}.side .hint .tt,.side .row>.tt{position:static}.side .hint .tt::after,.side .row>.tt::after{left:0;right:0;width:auto;top:calc(100% + 4px)}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
+button,select,input[type=text],input[type=number]{font:inherit;font-size:.85rem;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:4px;padding:.3rem .55rem}
+button{cursor:pointer;background:var(--card)}
+button:hover{border-color:var(--acc)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#f5f3ed}
+button.on{background:var(--alt);border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+button:disabled{opacity:.5;cursor:default}
+.msg{font-size:.8rem;color:var(--mut);min-height:1.2em}
+.msg.err{color:var(--acc2)}
+.dpanel{margin-top:12px}
+.tw{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:6px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:.8rem;font-variant-numeric:tabular-nums}
+th,td{padding:3px 8px;text-align:right;border-bottom:1px solid var(--line)}
+th{position:sticky;top:0;background:#d6d1c2;font-family:"Space Grotesk",Inter,sans-serif;font-weight:600}
+.tt{position:relative;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--mut);font:600 .68rem Inter,sans-serif;cursor:help;flex:none}
+.tt:hover,.tt:focus{border-color:var(--acc);color:var(--acc);outline:none}
+.tt::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);right:-6px;width:260px;padding:8px 10px;background:var(--fg);color:#f5f3ed;border-radius:6px;font:400 .76rem/1.4 Inter,sans-serif;text-align:left;white-space:normal;box-shadow:0 4px 14px rgba(0,0,0,.22);z-index:20;opacity:0;visibility:hidden;transition:opacity .12s;pointer-events:none}
+.tt:hover::after,.tt:focus::after{opacity:1;visibility:visible}
+.top .tt{background:transparent;border-color:rgba(245,243,237,.55);color:#f5f3ed}
+.top .tt:hover,.top .tt:focus{border-color:#fff;color:#fff}
+.top .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.top .bar button.pri{background:#f5f3ed;color:var(--acc);border-color:#f5f3ed}
+.top .bar label{display:flex;gap:4px;align-items:center;font-size:.8rem}
+.top .bar .msg{color:#f5f3ed;opacity:.9;min-height:0;font-size:.78rem}
+.top{align-items:center}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+
+.tt{position:relative;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--mut);font:600 .68rem Inter,sans-serif;cursor:help;flex:none}
+.tt:hover,.tt:focus{border-color:var(--acc);color:var(--acc);outline:none}
+.tt::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);right:-6px;width:280px;padding:8px 10px;background:var(--fg);color:#f5f3ed;border-radius:6px;font:400 .76rem/1.4 Inter,sans-serif;text-align:left;white-space:normal;box-shadow:0 4px 14px rgba(0,0,0,.22);z-index:20;opacity:0;visibility:hidden;transition:opacity .12s;pointer-events:none}
+.tt:hover::after,.tt:focus::after{opacity:1;visibility:visible}
+/* tooltip near the left edge (two-column layout): open to the right instead */
+@media (min-width:901px){.tt.tt-r::after{right:auto;left:-6px}}
+.top .tt{background:transparent;border-color:rgba(245,243,237,.55);color:#f5f3ed}
+.top .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.top .bar button{padding:.2rem .5rem;font-size:.8rem}
+.top .bar button.pri{background:#f5f3ed;color:var(--acc);border-color:#f5f3ed}
+.top .bar label{display:flex;gap:4px;align-items:center;font-size:.8rem}
+.top .bar .msg{color:#f5f3ed;opacity:.9;min-height:0;font-size:.78rem}
+.top{align-items:center}
+.side{position:sticky;top:8px;align-self:start;max-height:calc(100vh - 16px);overflow-y:auto;padding-right:2px}
+textarea{width:100%;font:12px/1.35 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:4px;padding:6px;resize:vertical;white-space:pre}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}.side{position:static;max-height:none}}
+
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px 8px 8px;position:relative;min-width:0}
+.card h3{font:600 .86rem "Space Grotesk",Inter,sans-serif;margin:2px 4px 2px;display:flex;align-items:center;gap:6px}
+.card h3 .sp{margin-left:auto}
+.card h3 button{padding:.05rem .4rem;font-size:.72rem}
+.chip{display:inline-block;padding:0 7px;border-radius:9px;font-size:.72rem;font-weight:600}
+.chip.ok{background:rgba(74,90,78,.2);color:#3a4a3e}.chip.warn{background:rgba(168,98,58,.2);color:#8a4e2c}.chip.masked{background:#e3dfd2;color:#5c5a52}.chip.excluded{background:#d8c9c2;color:#7a3a2a}
+.tw.tall{max-height:62vh}
+td.l,th.l{text-align:left}
+.empty{padding:40px 16px;text-align:center;color:var(--mut)}
+
+@media (min-width:901px){.tt.tt-r::after{right:auto;left:-6px}}
+/* Hints: the sticky sidebar scrolls (overflow-y:auto also clips x) and some "?" sit near the window edges, so the tt-fix script places every hint in fixed position inside the window */
+.tt.ttfix::after{position:fixed!important;left:var(--ttx)!important;right:auto!important;top:var(--tty)!important;bottom:auto!important;width:var(--ttw)!important;margin:0!important;z-index:60}
+</style><script data-goatcounter="https://romaingiboreau.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+<style id="rgm-start-css">
+/* Shared start screen and example menu (scripts/shared/start.css, synced into every tool page by scripts/sync_start.mjs). Do not edit inside a page. */
+.rgm-wrap{position:absolute;inset:0;z-index:20;background:var(--bg);overflow:auto;padding:0 0 12px}
+.rgm-empty{position:relative}
+.intro{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:28px 30px;max-width:900px}
+.intro h2{font:700 1.7rem/1.2 "Space Grotesk",Inter,sans-serif;margin:0 0 8px}
+.intro p{color:var(--mut);max-width:62ch;margin:0 0 18px}
+.intro .dz{border:2px dashed var(--line);border-radius:10px;padding:26px 18px;text-align:center;margin-bottom:22px}
+.intro .dz b{font:600 .95rem "Space Grotesk",Inter,sans-serif;color:var(--fg)}
+.intro .dz .dzn{color:var(--mut);font-size:.84rem}
+.intro .dz .row{justify-content:center;margin-top:10px}
+.intro .dz button{padding:.45rem 1rem;font-size:.9rem}
+.intro dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px 26px;margin:0}
+.intro dt{font:600 .9rem "Space Grotesk",Inter,sans-serif;margin-bottom:2px}
+.intro dd{margin:0;color:var(--mut);font-size:.82rem}
+body.dragging .intro .dz{border-color:var(--acc);background:rgba(74,90,78,.08)}
+.exsplit{display:inline-flex;vertical-align:middle}
+.exsplit>button:first-child{border-top-right-radius:0;border-bottom-right-radius:0}
+.exsplit>.excar{border-top-left-radius:0;border-bottom-left-radius:0;border-left-width:0;padding-left:.45rem;padding-right:.45rem;font-size:.7rem;line-height:1}
+.exmenu{position:fixed;z-index:1000;min-width:240px;max-width:340px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 22px rgba(0,0,0,.18);padding:4px;display:flex;flex-direction:column;text-align:left}
+.exmenu[hidden]{display:none}
+.exmenu button.exitem{display:block;width:100%;text-align:left;background:transparent;border:0;border-radius:6px;padding:6px 9px;font:inherit;color:var(--fg);cursor:pointer}
+.exmenu button.exitem:hover,.exmenu button.exitem:focus{background:var(--alt);outline:0}
+.exmenu .exitem b{display:block;font-weight:600;font-size:.84rem}
+.exmenu .exitem small{display:block;color:var(--mut);font-size:.74rem;line-height:1.3;margin-top:1px}
+.exmenu .extag{display:inline-block;margin-left:6px;padding:0 .4rem;border:1px solid var(--line);border-radius:999px;font-size:.66rem;font-weight:500;color:var(--mut);vertical-align:1px}
+.exmenu .exsep{font-size:.68rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);padding:6px 9px 2px}
+</style><script id="rgm-start">
+// Shared start screen and example menu (scripts/shared/start.js, synced into every tool page by scripts/sync_start.mjs). Do not edit inside a page.
+// RGM.examples(button, list): one example -> the button runs it; several -> the same button runs list[0] (the default) and a caret opens the menu of all.
+//   list item: {label, desc, tag, run}.   RGM.startCard(cfg): the card as a DOM node.   RGM.start(cfg): card laid over the page's main area while cfg.has() is false.
+//   cfg: {title, lead, drop, note, choose (function, or id of an <input type=file>, or null), chooseLabel, examples, exLabel, blocks:[[title,text]], has, host, sideExample (button id)}
+(function(){
+  var W=window.RGM=window.RGM||{};
+  function el(t,c,h){var e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e}
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  var menu=null,menuFor=null;
+  function closeMenu(){if(menu){menu.hidden=true;menuFor=null}}
+  function openMenu(anchor,list){
+    if(!menu){menu=el('div','exmenu');menu.hidden=true;menu.setAttribute('role','menu');document.body.appendChild(menu)}
+    if(menuFor===anchor&&!menu.hidden){closeMenu();return}
+    menu.innerHTML='';var group=null;
+    list.forEach(function(it){
+      if(it.group&&it.group!==group){group=it.group;menu.appendChild(el('div','exsep',esc(group)))}
+      var b=el('button','exitem','<b>'+esc(it.label)+(it.tag?'<span class="extag">'+esc(it.tag)+'</span>':'')+'</b>'+(it.desc?'<small>'+esc(it.desc)+'</small>':''));
+      b.type='button';b.setAttribute('role','menuitem');b.onclick=function(){closeMenu();it.run()};menu.appendChild(b)});
+    menu.hidden=false;menuFor=anchor;
+    var r=anchor.getBoundingClientRect(),vw=document.documentElement.clientWidth,vh=window.innerHeight;
+    var w=menu.offsetWidth,h=menu.offsetHeight,x=Math.min(Math.max(8,r.left),vw-w-8),y=r.bottom+4;
+    if(y+h>vh-8)y=Math.max(8,r.top-4-h);
+    menu.style.left=x+'px';menu.style.top=y+'px';
+    var f=menu.querySelector('button');if(f)f.focus()}
+  document.addEventListener('click',function(e){if(menu&&!menu.hidden&&!menu.contains(e.target)&&!(e.target.closest&&e.target.closest('.exsplit')))closeMenu()});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')closeMenu()});
+  addEventListener('resize',closeMenu);
+  W.examples=function(btn,list){
+    if(typeof btn==='string')btn=document.getElementById(btn);
+    if(!btn||!list||!list.length)return btn;
+    btn.type='button';
+    btn.onclick=function(){closeMenu();list[0].run()};
+    if(list.length<2)return btn;
+    var wrap=el('span','exsplit');btn.parentNode.insertBefore(wrap,btn);wrap.appendChild(btn);
+    var car=el('button','excar','▾');car.type='button';car.title='Choose an example';car.setAttribute('aria-label','Choose an example');car.setAttribute('aria-haspopup','true');
+    car.onclick=function(e){e.stopPropagation();openMenu(wrap,list)};wrap.appendChild(car);
+    btn.title=(btn.title?btn.title+' — ':'')+'default example: '+list[0].label;
+    return wrap};
+  // Replaces a <select> of named examples (first option = placeholder) by the same button + menu; picking runs the page's own change handler.
+  W.examplesFromSelect=function(sel){
+    if(typeof sel==='string')sel=document.getElementById(sel);
+    if(!sel)return;
+    var list=[].slice.call(sel.options).filter(function(o){return o.value!==''}).map(function(o){return{label:o.textContent,run:function(){sel.value=o.value;sel.dispatchEvent(new Event('change'))}}});
+    var b=el('button','','Example');b.id=sel.id+'Btn';b.title='Load an example';sel.parentNode.insertBefore(b,sel);sel.hidden=true;sel.style.display='none';
+    return W.examples(b,list)};
+  function chooseFn(c){if(typeof c==='function')return c;if(typeof c==='string')return function(){var i=document.getElementById(c);if(i)i.click()};return null}
+  W.startCard=function(cfg){
+    var s=el('section','intro rgm-start');
+    s.appendChild(el('h2','',esc(cfg.title)));
+    if(cfg.lead)s.appendChild(el('p','',esc(cfg.lead)));
+    var dz=el('div','dz');
+    dz.appendChild(el('b','',esc(cfg.drop||'Drop files here')));
+    if(cfg.note)dz.appendChild(el('div','dzn',esc(cfg.note)));
+    var row=el('div','row'),ch=chooseFn(cfg.choose);
+    if(ch){var b=el('button','pri',esc(cfg.chooseLabel||'Choose files…'));b.type='button';b.onclick=ch;row.appendChild(b)}
+    if(cfg.examples&&cfg.examples.length){var e=el('button','',esc(cfg.exLabel||'Try the example'));row.appendChild(e);W.examples(e,cfg.examples)}
+    if(row.childNodes.length)dz.appendChild(row);
+    s.appendChild(dz);
+    if(cfg.blocks&&cfg.blocks.length){var dl=el('dl');cfg.blocks.forEach(function(b){dl.appendChild(el('div','','<dt>'+esc(b[0])+'</dt><dd>'+esc(b[1])+'</dd>'))});s.appendChild(dl)}
+    return s};
+  W.start=function(cfg){
+    var host=typeof cfg.host==='string'?document.querySelector(cfg.host):(cfg.host||document.querySelector('main'));
+    if(!host)return;
+    if(cfg.sideExample!==false&&cfg.examples){var sb=document.getElementById(cfg.sideExample||'bExample');if(sb){sb.textContent='Example';sb.classList.remove('pri');W.examples(sb,cfg.examples)}}
+    var wrap=el('div','rgm-wrap');wrap.appendChild(W.startCard(cfg));host.appendChild(wrap);
+    var last=null;
+    function sync(){var e=!cfg.has();if(e===last)return;last=e;wrap.hidden=!e;host.classList.toggle('rgm-empty',e);host.style.minHeight=e?(wrap.firstChild.offsetHeight+12)+'px':''}
+    var q=0;function later(){if(!q)q=requestAnimationFrame(function(){q=0;sync()})}
+    new MutationObserver(later).observe(document.body,{childList:true,subtree:true,characterData:true});
+    document.addEventListener('change',later,true);document.addEventListener('click',function(){setTimeout(sync,0);later()},true);
+    if(window.ResizeObserver)new ResizeObserver(function(){if(!wrap.hidden)host.style.minHeight=(wrap.firstChild.offsetHeight+12)+'px'}).observe(wrap.firstChild);
+    sync();W.startSync=sync;return wrap};
+  addEventListener('dragover',function(){document.body.classList.add('dragging')});
+  addEventListener('dragleave',function(e){if(!e.relatedTarget)document.body.classList.remove('dragging')});
+  addEventListener('drop',function(){document.body.classList.remove('dragging')});
+})();
+</script><script id="rgm-a11y">
+// SPDX-License-Identifier: GPL-3.0-or-later
+/* Accessible names for form controls. Source of truth for the <script id="rgm-a11y"> block copied into the tool pages by scripts/sync_a11y.mjs.
+   Every input / select / textarea that has no accessible name (no <label>, aria-label, aria-labelledby or title) gets an aria-label (data-a11y="auto"), taken from
+   its context: table column header + row label, else the text just before it, else the text of its container, else its placeholder, else its id.
+   Nothing visible changes. Controls created later by the page (tables rebuilt with innerHTML) are handled by a MutationObserver. */
+(function(){
+var SKIP={hidden:1,button:1,submit:1,reset:1,image:1};
+function clean(s){return(s||'').replace(/\s+/g,' ').replace(/[?:*]+\s*$/,'').trim()}
+function own(el){ // visible text of el without its controls, hints ("?"), scripts and styles
+  var c=el.cloneNode(true),k=c.querySelectorAll('select,textarea,input,button,script,style,.tt,svg,canvas,option');
+  for(var i=0;i<k.length;i++)k[i].parentNode.removeChild(k[i]);
+  return clean(c.textContent);
+}
+function named(e){
+  if((e.getAttribute('aria-label')||'').trim()||e.getAttribute('aria-labelledby')||(e.title||'').trim())return true;
+  return !!(e.labels&&e.labels.length&&[].some.call(e.labels,function(l){return clean(l.textContent)}));
+}
+function before(e){ // text of the previous siblings, nearest first, stopping at another control
+  var n=e.previousSibling,t='';
+  while(n){
+    if(n.nodeType===3)t=n.textContent+t;
+    else if(n.nodeType===1){
+      if(/^(INPUT|SELECT|TEXTAREA|BUTTON|BR|TABLE)$/.test(n.tagName)&&clean(t))break;
+      if(/^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(n.tagName)){n=n.previousSibling;continue}
+      t=own(n)+' '+t;
+    }
+    if(clean(t))break;
+    n=n.previousSibling;
+  }
+  return clean(t);
+}
+function cellName(e){
+  var td=e.closest('td,th'),tr=td&&td.parentNode,tb=tr&&tr.closest('table');
+  if(!td||!tb)return '';
+  var idx=0,c=td.previousElementSibling;while(c){idx+=c.colSpan||1;c=c.previousElementSibling}
+  var head='',rows=tb.tHead?tb.tHead.rows:[],hr=rows.length?rows[rows.length-1]:null;
+  if(!hr&&tb.rows.length&&tb.rows[0]!==tr&&tb.rows[0].querySelector('th'))hr=tb.rows[0];
+  if(hr){var p=0;for(var i=0;i<hr.cells.length;i++){var w=hr.cells[i].colSpan||1;if(idx>=p&&idx<p+w){head=own(hr.cells[i]);break}p+=w}}
+  var row='',f=tr.cells[0];
+  if(f&&f!==td){row=own(f);if(!row){var fi=f.querySelector('input[type=text],input:not([type]),select');if(fi)row=clean(fi.value||(fi.selectedOptions&&fi.selectedOptions[0]&&fi.selectedOptions[0].text))}}
+  var own1=td.children.length===1?'':before(e);
+  return clean([head,own1,row?'(row '+row+')':''].filter(Boolean).join(' '));
+}
+function nameOf(e){
+  var s=cellName(e);if(s)return s;
+  s=before(e);if(s)return s;
+  if(e.type==='checkbox'||e.type==='radio'){var a=e.nextSibling;s=a&&a.nodeType===3?clean(a.textContent):'';if(s)return s}
+  for(var p=e.parentElement,d=0;p&&d<3&&p!==document.body;p=p.parentElement,d++){s=own(p);if(s&&s.length<=70)return s}
+  if(e.placeholder)return clean(e.placeholder);
+  if(e.type==='file')return 'Open file';
+  return e.id||e.name||e.type||e.tagName.toLowerCase();
+}
+function run(root){
+  var a=(root||document).querySelectorAll('input,select,textarea');
+  for(var i=0;i<a.length;i++){var e=a[i];
+    if(SKIP[e.type]||named(e))continue;
+    var s=nameOf(e);if(s.length>90)s=s.slice(0,87)+'…';
+    e.setAttribute('aria-label',s);e.setAttribute('data-a11y','auto');
+  }
+}
+var tm=0;function later(){clearTimeout(tm);tm=setTimeout(function(){run()},120)}
+function start(){run();new MutationObserver(later).observe(document.body,{childList:true,subtree:true})}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+window.RGA11Y={run:run};
+})();
+</script></head><body>
+<style>
+.ahpblk{margin:0 0 14px}
+.ahpblk h4{font:600 .86rem "Space Grotesk",Inter,sans-serif;margin:8px 0 4px}
+table.mx td,table.mx th{padding:2px 4px;text-align:center}
+table.mx th:first-child,table.mx td:first-child{text-align:left}
+table.mx select{padding:.1rem .2rem;font-size:.78rem}
+table.mx td.rec{color:var(--mut);background:var(--alt)}
+.wbar{display:inline-block;height:9px;background:var(--acc);border-radius:2px;vertical-align:middle}
+.mini{width:110px;height:auto;max-height:90px;image-rendering:pixelated;background:#e9e6dc;border:1px solid var(--line);display:block}
+#cvP,#cvD{width:100%;height:auto;image-rendering:pixelated;background:#e9e6dc;border:1px solid var(--line);cursor:crosshair;display:block}
+#cvD{cursor:default}
+#cvH{width:100%;height:90px;display:block}
+.leg{display:flex;align-items:center;gap:6px;font-size:.78rem;color:var(--mut);margin:6px 0}
+.leg .grad{flex:0 1 220px;height:10px;border:1px solid var(--line);border-radius:2px}
+.leg .nsw{display:inline-block;width:12px;height:10px;background:#e2ded3;border:1px solid var(--line)}
+#sensT{overflow:visible}
+.mapgrid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:14px;padding:4px 6px}
+@media (max-width:1100px){.mapgrid{grid-template-columns:minmax(0,1fr)}}
+.card h3 .exp{margin-left:auto;display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+main{min-width:0}
+main .card{margin-bottom:12px}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div class="top"><h1>MCDA AHP</h1>
+ <div class="bar"><span style="opacity:.85;font-size:.8rem">Export</span>
+  <button class="pri" id="bW" title="Interchange file read by the MCDA PROMETHEE page: criteria weights, consistency and the judgments">Weights JSON</button>
+  <button id="bCsv" title="Criteria weights and consistency figures in a CSV file">CSV</button>
+  <button id="bLoad" title="Reload the criteria and judgments of a weights file saved here">Load JSON</button><input type="file" id="jfile" accept=".json,application/json" hidden>
+  <span class="msg" id="exportMsg"></span>
+  <span class="tt" tabindex="0" data-tip="Everything runs locally in your browser. List the criteria, compare them two by two on the Saaty scale (1 equal to 9 extreme), and read the weights (principal eigenvector), the consistency ratio and the judgment that departs most from the others. Export the weights as a JSON file that the MCDA PROMETHEE page can import. Alternatives are not ranked here; instead, give one grid per criterion (Map layers) to get a 0 to 1 preference map, its sensitivity to the weights, and ZMAP+, ESRI ASCII, CSV XYZ and audit exports.">?</span></div>
+ <a href="https://romaingiboreau.github.io/My_Website/">← Back to site</a></div>
+<div class="layout">
+<aside class="side">
+ <section class="panel"><h2><span class="n">1</span>Criteria<i class="chev"></i></h2>
+  <div class="body"><textarea id="paste" rows="8" placeholder="One criterion per line&#10;Oil volume (MMbbl)&#10;GOR (scf/bbl)&#10;Drilling depth (m)" spellcheck="false"></textarea>
+  <div class="row"><button class="pri" id="bEx">Example</button><button id="bClr" title="Set every judgment back to 1 (equal importance)">Reset judgments</button><span class="tt tt-r" tabindex="0" style="align-self:center" data-tip="One criterion per line. To build a two-level hierarchy, add a group after a tab or a semicolon: ‘Oil volume;Economics’. Groups are compared first, then the criteria inside each group; the global weight is group weight × local weight. Names are what the PROMETHEE page uses to match the weights, so keep them identical to the column headers of the decision matrix.">?</span></div>
+  <div class="msg" id="dataMsg">No criteria yet.</div></div></section>
+ <section class="panel"><h2><span class="n">2</span>Reading the result<i class="chev"></i></h2>
+  <div class="body"><div class="hint">Cell = row vs column (1 equal … 9 extreme)<span class="tt" tabindex="0" data-tip="Each cell states how much more important the ROW criterion is than the COLUMN criterion: 1 equal, 3 moderate, 5 strong, 7 very strong, 9 extreme, 2, 4, 6, 8 in between, 1/3 means the column is moderately more important. The lower triangle is the reciprocal.">?</span></div>
+  <div class="hint">Consistency: accept CR below 0.10<span class="tt" tabindex="0" data-tip="CR = CI / RI with CI = (λmax − n)/(n − 1). Below 0.10 is the usual acceptance limit. Above 10 criteria no verified random-index table is used: CR is shown as n/a.">?</span></div>
+  <div class="msg" id="runMsg"></div></div></section>
+<section class="panel"><h2><span class="n">3</span>Map layers<i class="chev"></i></h2>
+  <div class="body"><div class="hint">One grid per criterion (same names as above)<span class="tt" tabindex="0" data-tip="Formats: ZMAP+, Surfer ASCII (DSAA), ESRI ASCII grid, x y z text on a regular lattice. Use the File… button in the Layers table, or paste a grid here. The first criterion’s grid is the reference geometry; other grids are resampled bilinearly onto it.">?</span></div>
+  <div class="row"><span>Null values</span><input type="text" id="nullv" style="flex:1;min-width:0" title="Values equal to one of these are excluded (null). Native null values of the formats are always excluded."></div>
+  <div class="row"><select id="layerSel" style="max-width:100%"></select><button id="bPasteLoad">Load pasted grid</button></div>
+  <textarea id="gpaste" rows="5" placeholder="Paste a ZMAP+, DSAA, ESRI ASCII or x y z grid here" spellcheck="false"></textarea>
+  <div class="row"><button id="bWf" title="Use the weights of an MCDA AHP weights file instead of the AHP computed on this page (criteria matched by name)">Weights from file…</button><button id="bWa">Use AHP above</button><input type="file" id="wfile" accept=".json,application/json" hidden></div>
+  <div class="msg" id="wMsg"></div><input type="file" id="gfile" hidden></div></section>
+</aside>
+<main>
+ <div class="card"><h3>Pairwise judgments</h3>
+  <div id="ahpBox" style="padding:4px 6px"></div></div>
+ <div class="card"><h3>Global weights<span class="sp"></span></h3><div class="tw" id="gwT"></div></div>
+<div class="card"><h3>Layers<span class="tt" tabindex="0" data-tip="Each layer is standardised to 0–1 between its low and high bounds (linear, values outside are clamped). Higher is better: low gives 0, high gives 1. Lower is better: the scale is reversed. Bounds default to the minimum and maximum, or to the 2nd and 98th percentiles; editing a bound switches to custom.">?</span></h3>
+  <div class="tw tall" id="layBox" style="max-height:none"></div></div>
+ <div class="card"><h3>Preference map<span class="tt" tabindex="0" data-tip="Preference = sum of weight × standardised layer in each cell, between 0 (least preferred) and 1 (most preferred); weights add up to 1. A cell that is null in any layer is null in the result: it is never counted as 0. This is a compensatory weighted linear combination: a high score on one criterion can offset a low score on another.">?</span>
+   <span class="exp"><button id="bZ" disabled>ZMAP+</button><button id="bA" disabled>ESRI ASCII</button><button id="bX" disabled>CSV XYZ</button><button id="bAud" disabled>Audit JSON</button></span></h3>
+  <div class="msg" id="mapMsg" style="padding:2px 8px"></div><div class="msg" id="mapExpMsg" style="padding:0 8px"></div>
+  <div id="mapWrap" class="mapgrid" style="display:none"><div><canvas id="cvP"></canvas><div class="leg"><span>0</span><span class="grad" id="mLeg"></span><span>1</span><span class="nsw"></span><span>null</span></div><div class="hint" id="mapStat"></div></div>
+   <div><h4 style="font:600 .82rem 'Space Grotesk',Inter,sans-serif;margin:0 0 4px">Distribution of the preference</h4><canvas id="cvH"></canvas><div id="pickBox" class="tw" style="max-height:none;margin-top:8px"></div></div></div></div>
+ <div class="card" id="sensBox" style="display:none"><h3>Sensitivity to the weights</h3>
+  <div class="row" style="padding:0 8px">± <input type="number" id="sDel" value="20" min="1" max="99" style="width:64px"> % on one weight · top <input type="number" id="sTop" value="20" min="1" max="99" style="width:64px"> % class <button class="pri" id="bSens">Run</button><span class="msg" id="sensMsg"></span></div>
+  <div class="tw" id="sensT" style="max-height:none;margin:4px 8px"></div>
+  <div id="sensDWrap" style="display:none;padding:4px 8px"><canvas id="cvD" style="max-width:640px"></canvas><div class="hint" id="sensDLeg"></div></div></div>
+</main></div>
+
+<script id="mcda-ahp-core">
+/* mcda-ahp-core: pure AHP engine (no DOM). Exposes window.MCDA_AHP. Tested by scripts/mcda_ahp_test.mjs */
+(function(W){
+const RI={1:0,2:0,3:.58,4:.90,5:1.12,6:1.24,7:1.32,8:1.41,9:1.45,10:1.49}; // Saaty random indices, n <= 10 (no verified table beyond)
+const SAATY=[9,8,7,6,5,4,3,2,1,1/2,1/3,1/4,1/5,1/6,1/7,1/8,1/9];
+const sL=v=>v>=1?String(v):'1/'+Math.round(1/v);
+const FORMAT='mcda-ahp-weights';
+const dot=(row,w)=>{let s=0;for(let k=0;k<w.length;k++)s+=row[k]*w[k];return s};
+// ---------------- AHP ----------------------------------------------------------------------------------------------------
+function ahpSolve(A){
+  const n=A.length;if(n===1)return{w:[1],lam:1,CI:0,CR:0,g:[1]};
+  let w=new Array(n).fill(1/n);
+  for(let it=0;it<10000;it++){const v=A.map(r=>dot(r,w)),s=v.reduce((p,q)=>p+q,0),nw=v.map(x=>x/s);let dm=0;for(let i=0;i<n;i++)dm=Math.max(dm,Math.abs(nw[i]-w[i]));w=nw;if(dm<1e-15)break}
+  const Aw=A.map(r=>dot(r,w));let lam=0;for(let i=0;i<n;i++)lam+=Aw[i]/w[i];lam/=n;
+  const CI=(lam-n)/(n-1),ri=RI[n],CR=ri===undefined?NaN:(ri===0?0:CI/ri);
+  const gm=A.map(r=>Math.pow(r.reduce((p,q)=>p*q,1),1/n)),gs=gm.reduce((p,q)=>p+q,0);
+  return{w,lam,CI,CR,g:gm.map(x=>x/gs)}}
+// criteria are {name, grp}; J holds the judgments of every block: J[key]['i,j'] = a_ij for i < j (key 'all', 'top' or 'g:<group>')
+function groupsInfo(crit){
+  const nm=crit.map(c=>(c.grp||'').trim()||'(none)'),gs=[...new Set(nm)];if(gs.length<2)return null;
+  return gs.map(g=>({g,idx:nm.map((x,k)=>x===g?k:-1).filter(k=>k>=0)}))}
+function ahpBlocks(crit){
+  const gi=groupsInfo(crit);
+  if(!gi)return[{key:'all',title:'Criteria',labels:crit.map(c=>c.name)}];
+  const b=[{key:'top',title:'Groups',labels:gi.map(x=>x.g)}];
+  gi.forEach(x=>{if(x.idx.length>1)b.push({key:'g:'+x.g,title:'Group: '+x.g,labels:x.idx.map(k=>crit[k].name),members:x.idx})});return b}
+function ahpMat(J,key,n){
+  const A=Array.from({length:n},()=>new Array(n).fill(1)),Jk=J[key]||{};
+  for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){const v=Jk[i+','+j]||1;A[i][j]=v;A[j][i]=1/v}return A}
+function ahpAll(crit,J){
+  const bl=ahpBlocks(crit),res=bl.map(b=>({b,r:ahpSolve(ahpMat(J,b.key,b.labels.length))})),m=crit.length;let gw;
+  if(bl.length===1||!groupsInfo(crit))gw=res[0].r.w.slice();
+  else{const gi=groupsInfo(crit),top=res[0].r.w;gw=new Array(m).fill(0);
+    gi.forEach((x,gi_)=>{const rb=res.find(q=>q.b.key==='g:'+x.g);x.idx.forEach((k,pos)=>{gw[k]=top[gi_]*(rb?rb.r.w[pos]:1)})})}
+  return{res,gw}}
+// ---------------- criteria list and weights file ------------------------------------------------------------------------------
+function parseCriteria(text){ // one criterion per line, optional group after a tab or a semicolon; duplicate names are numbered
+  const out=[],seen={};
+  String(text==null?'':text).replace(/\r/g,'').split('\n').forEach(l=>{l=l.trim();if(!l||/^(#|\/\/)/.test(l))return;
+    const p=l.split(/\t|;/).map(s=>s.trim()),nm=p[0];if(!nm)return;
+    seen[nm]=(seen[nm]||0)+1;out.push({name:seen[nm]>1?nm+' ('+seen[nm]+')':nm,grp:p[1]||''})});
+  return out}
+const nz=v=>isFinite(v)?v:null;
+function weightsFile(crit,J,computedBy){ // interchange file read by the MCDA PROMETHEE page; weights are global and add up to 1, NaN becomes null
+  const A=ahpAll(crit,J),blocks=A.res.filter(q=>q.b.labels.length>1).map(q=>({title:q.b.title,n:q.b.labels.length,lambdaMax:nz(q.r.lam),CI:nz(q.r.CI),CR:nz(q.r.CR)}));
+  const crs=blocks.map(b=>b.CR),one=!groupsInfo(crit)&&blocks.length===1?blocks[0]:null;
+  return{format:FORMAT,version:1,name:'AHP criteria weights',n:crit.length,
+    criteria:crit.map((c,k)=>({name:c.name,group:(c.grp||'').trim(),weight:A.gw[k]})),
+    lambdaMax:one?one.lambdaMax:null,CI:one?one.CI:null,CR:blocks.length&&crs.every(v=>v!=null)?Math.max(...crs):null,
+    blocks,method:'principal right eigenvector of the reciprocal judgment matrix, Saaty 1-9 scale; global weight = group weight x local weight',
+    judgments:J,computedBy:computedBy||''}}
+function readSession(o){ // criteria and judgments of a weights file saved by this page
+  if(!o||o.format!==FORMAT)throw new Error('not an MCDA AHP weights file');
+  if(!Array.isArray(o.criteria)||!o.criteria.length)throw new Error('the file holds no criteria');
+  const crit=o.criteria.map(c=>({name:String(c&&c.name!=null?c.name:''),grp:String(c&&c.group!=null?c.group:'')}));
+  if(crit.some(c=>!c.name))throw new Error('a criterion has no name');
+  const ahp={},J=o.judgments&&typeof o.judgments==='object'?o.judgments:{};
+  for(const k in J){if(!J[k]||typeof J[k]!=='object')continue;ahp[k]={};for(const q in J[k]){const v=J[k][q];if(/^\d+,\d+$/.test(q)&&typeof v==='number'&&v>0&&isFinite(v))ahp[k][q]=v}}
+  return{crit,ahp}}
+const DEFAULT_NULLS='-999, -999.25, -9999, 9999, 1e30, 1.70141e38';
+// ---------------- number decoding (shared contract A) ----------------------------------------------------------------
+const MISSING=/^(|-+|n\.?d\.?|na|n\/a|nan|null|none)$/i;
+// num-mcda-begin
+function parseNumber(text,o){
+  o=o||{};if(typeof text==='number')return isFinite(text)?{value:text,kind:'ok'}:{value:null,kind:'missing'};
+  let s=String(text==null?'':text).replace(/[−–‒]/g,'-').replace(/[   ]/g,' ').trim();
+  if(MISSING.test(s))return{value:null,kind:'missing'};
+  const bm=s.match(/^<\s*(.+)$/);
+  if(bm){const p=parseNumber(bm[1],o);return{value:null,kind:'below',limit:p.kind==='ok'?p.value:null}}
+  let sign=1;if(/^[-+]/.test(s)){if(s[0]==='-')sign=-1;s=s.slice(1).trim()}
+  let m,v=null,amb=false;const EX='([eE][-+]?\\d+)?';
+  const re=x=>new RegExp('^'+x+'$');
+  if(re('\\d+\\.?\\d*'+EX).test(s)||re('\\.\\d+'+EX).test(s))v=+s;
+  else if((m=s.match(re('(\\d{1,3}(?:\\.\\d{3})+),(\\d+)'+EX))))v=+(m[1].replace(/\./g,'')+'.'+m[2]+(m[3]||'')); // 1.234,5
+  else if((m=s.match(re('(\\d{1,3}(?:,\\d{3})+)(\\.\\d+)?'+EX)))){ // 1,234.5 / 1,234,567 / 1,234
+    const single=/^\d{1,3},\d{3}$/.test(s);
+    if(single&&o.decimalComma)v=+(s.replace(',','.'));else v=+(m[1].replace(/,/g,'')+(m[2]||'')+(m[3]||''));
+    if(single)amb=true}
+  else if((m=s.match(re('(\\d{1,3}(?: \\d{3})+)(?:([.,])(\\d+))?'+EX))))v=+(m[1].replace(/ /g,'')+(m[2]?'.'+m[3]:'')+(m[4]||'')); // 1 234,5
+  else if((m=s.match(re('(\\d*),(\\d+)'+EX))))v=+((m[1]||'0')+'.'+m[2]+(m[3]||'')); // 0,55
+  if(v==null||!isFinite(v))return{value:null,kind:'text'};
+  const r={value:sign*v,kind:'ok'};if(amb)r.ambiguous=true;return r}
+// num-mcda-end
+const toN=(s,dc)=>{const r=parseNumber(s,{decimalComma:!!dc});return r.kind==='ok'?r.value:NaN};
+function parseNulls(text){const out=[];String(text==null?'':text).split(/[;,\s]+/).forEach(t=>{if(!t)return;const r=parseNumber(t);if(r.kind==='ok')out.push(r.value)});return out}
+const isNull=(v,list)=>list.some(n=>Math.abs(v-n)<=1e-9*Math.max(1,Math.abs(n)));
+const CAND=[-99999,99999,-999999,999999,-9999.99,9999.99,-99.99,-0.999];
+// ---------------- table parsing ---------------------------------------------------------------------------------------------
+const DECPAT=/\d,\d{1,2}(?!\d)/;
+function detectDelimiter(lines,minCols){
+  minCols=minCols||2;const major=sep=>{const cnt=lines.map(l=>(sep==='ws'?l.trim().split(/\s+/):splitQ(l,sep)).length),f={};cnt.forEach(c=>f[c]=(f[c]||0)+1);
+    let bc=0,bn=0;for(const k in f)if(f[k]>bn){bn=f[k];bc=+k}return{n:bc,frac:bn/lines.length}};
+  const ok={};for(const s of['\t',';',',','ws']){if(s!=='ws'&&!lines.some(l=>l.includes(s))){ok[s]=false;continue}const q=major(s);ok[s]=q.n>=minCols&&q.frac>=.8}
+  if(ok['\t'])return'\t';if(ok[';'])return';';
+  const decUse=lines.some(l=>DECPAT.test(l));
+  if(ok[',']&&!(decUse&&ok.ws))return',';
+  if(ok.ws)return'ws';
+  if(ok[','])return',';
+  // nothing consistent: fall back to the most frequent plausible one
+  for(const s of['\t',';',',']){if(lines.some(l=>l.includes(s)))return s}return'ws'}
+function splitQ(l,sep){const o=[];let c='',q=false;for(const ch of l){if(ch==='"')q=!q;else if(ch===sep&&!q){o.push(c);c=''}else c+=ch}o.push(c);return o}
+// ---------------- grids: readers (same logic as the Grid attributes page), geometry, resampling ---------------------------------------
+const toNum=x=>+String(x).replace(/[dD]/,'e');
+const NUM=/^[-+]?(\d+\.?\d*|\.\d+)([eEdD][-+]?\d+)?$/;
+const NULL_ZMAP_TXT='1.0000000E+30',NULL_ESRI=-9999;
+const isBig=v=>!(Math.abs(v)<1e29);
+// grid: {nx,ny,dx,dy,x0,y1,z,name}; z Float64Array row-major, row 0 = top (y = y1), null = NaN; node (r,c) at x0+c*dx, y1-r*dy
+function makeGrid(nx,ny,dx,dy,x0,y1,z,name){return{nx,ny,dx,dy,x0,y1,z,name:name||'grid'}}
+const xmaxOf=g=>g.x0+(g.nx-1)*g.dx, yminOf=g=>g.y1-(g.ny-1)*g.dy;
+function splitLines(text){text=String(text);if(text.charCodeAt(0)===0xFEFF)text=text.slice(1);return text.split(/\r\n|\n|\r/)}
+function parseZmap(text,name){
+  const L=splitLines(text),at=[];L.forEach((l,i)=>{if(l.trim()[0]==='@')at.push(i)});
+  if(at.length<2)throw new Error('ZMAP+: the two "@" header markers were not found');
+  const csv=s=>s.split(',').map(x=>x.trim());
+  const t1=csv(L[at[0]].trim().slice(1));
+  if(t1[1]&&t1[1].toUpperCase()!=='GRID')throw new Error('ZMAP+ file of type '+t1[1]+': only GRID is supported');
+  const hdr=[];for(let i=at[0]+1;i<at[1];i++){const t=L[i].trim();if(t&&t[0]!=='!')hdr.push(t)}
+  if(hdr.length<2)throw new Error('ZMAP+: header lines missing');
+  const t2=csv(hdr[0]),t3=csv(hdr[1]).map(Number);
+  const width=+t2[0],nullTxt=t2[1]||t2[2]||'1.0E+30',nullVal=NUM.test(nullTxt)?toNum(nullTxt):1e30;
+  if(t3.length<6||!t3.slice(0,6).every(isFinite))throw new Error('ZMAP+: third header line must hold rows, columns, xmin, xmax, ymin, ymax');
+  const [nr,nc,xmin,xmax,ymin,ymax]=t3;
+  if(!(nr>=2&&nc>=2&&Number.isInteger(nr)&&Number.isInteger(nc)))throw new Error('ZMAP+: invalid number of rows or columns');
+  const vals=new Float64Array(nr*nc);let k=0;
+  for(let i=at[1]+1;i<L.length;i++){const l=L[i],t=l.trim();if(!t||t[0]==='!'||(t[0]==='+'&&!NUM.test(t.split(/\s+/)[0])))continue;
+    let tk=t.split(/\s+/);
+    if(width>0&&l.length%width===0&&tk.some(x=>!NUM.test(x))){const c=[];for(let a=0;a<l.length;a+=width)c.push(l.slice(a,a+width).trim());if(c.every(x=>NUM.test(x)||!x))tk=c.filter(Boolean)}
+    for(const x of tk){if(k>=vals.length){k++;continue}vals[k++]=NUM.test(x)?toNum(x):NaN}}
+  if(k!==nr*nc)throw new Error(`ZMAP+: ${k} values for ${nr} x ${nc} = ${nr*nc} nodes`);
+  const z=new Float64Array(nr*nc);
+  for(let c=0;c<nc;c++)for(let r=0;r<nr;r++){const v=vals[c*nr+r];z[r*nc+c]=(v===nullVal||isBig(v))?NaN:v}
+  return makeGrid(nc,nr,(xmax-xmin)/(nc-1),(ymax-ymin)/(nr-1),xmin,ymax,z,name||t1[0]);
+}
+function parseSurfer(text,name){
+  const tk=String(text).replace(/^﻿/,'').trim().split(/\s+/);
+  if(tk[0]!=='DSAA')throw new Error('Surfer ASCII: DSAA keyword not found');
+  const h=tk.slice(1,9).map(Number);if(h.length<8||!h.every(isFinite))throw new Error('Surfer ASCII: header incomplete');
+  const [nx,ny,xlo,xhi,ylo,yhi]=h;if(!(nx>=2&&ny>=2))throw new Error('Surfer ASCII: invalid size');
+  if(tk.length-9!==nx*ny)throw new Error(`Surfer ASCII: ${tk.length-9} values for ${nx} x ${ny} = ${nx*ny} nodes`);
+  const z=new Float64Array(nx*ny);
+  for(let r=0;r<ny;r++)for(let c=0;c<nx;c++){const v=toNum(tk[9+r*nx+c]);z[(ny-1-r)*nx+c]=isBig(v)?NaN:v}
+  return makeGrid(nx,ny,(xhi-xlo)/(nx-1),(yhi-ylo)/(ny-1),xlo,yhi,z,name);
+}
+function parseEsri(text,name){
+  const L=splitLines(text),hd={};let i=0;
+  for(;i<L.length;i++){const t=L[i].trim();if(!t)continue;const m=t.match(/^([A-Za-z_]+)\s+(\S+)$/);if(!m||NUM.test(t.split(/\s+/)[0]))break;hd[m[1].toLowerCase()]=m[2]}
+  const nx=+hd.ncols,ny=+hd.nrows;if(!(nx>=2&&ny>=2))throw new Error('Esri ASCII: ncols / nrows not found');
+  let dx=+hd.cellsize,dy=dx;if(!isFinite(dx)){dx=+hd.dx;dy=+hd.dy}
+  if(!(dx>0&&dy>0))throw new Error('Esri ASCII: cellsize not found');
+  const x0=hd.xllcenter!=null?+hd.xllcenter:+hd.xllcorner+dx/2,yb=hd.yllcenter!=null?+hd.yllcenter:+hd.yllcorner+dy/2;
+  if(!isFinite(x0)||!isFinite(yb))throw new Error('Esri ASCII: xllcorner / yllcorner not found');
+  const nd=hd.nodata_value!=null?+hd.nodata_value:NULL_ESRI;
+  const z=new Float64Array(nx*ny);let k=0;
+  for(;i<L.length;i++){const t=L[i].trim();if(!t)continue;for(const x of t.split(/\s+/)){if(k<z.length){const v=toNum(x);z[k]=(v===nd||isBig(v))?NaN:v}k++}}
+  if(k!==nx*ny)throw new Error(`Esri ASCII: ${k} values for ${nx} x ${ny} = ${nx*ny} nodes`);
+  return makeGrid(nx,ny,dx,dy,x0,yb+(ny-1)*dy,z,name);
+}
+const addWhy=(info,why,ln)=>{info.skipped++;info.reasons[why]=(info.reasons[why]||0)+1;const a=info.first[why]=info.first[why]||[];if(a.length<5)a.push(ln)};
+// x y z text on a regular lattice, contract A decoding (delimiter, decimal comma, header, missing / below detection); missing lattice nodes become null
+function parseXYZ(text,name){
+  const info={read:0,skipped:0,reasons:{},first:{},ambiguous:false};
+  const body=[];splitLines(text).forEach((l,i)=>{const t=l.trim();if(t&&!/^[#!\/]/.test(t))body.push({t,ln:i+1})});
+  if(body.length<4)throw new Error('x y z text: fewer than 4 data lines');
+  const sep=detectDelimiter(body.slice(0,2000).map(b=>b.t),3);
+  const split=t=>sep==='ws'?t.split(/\s+/):splitQ(t,sep).map(s=>s.trim());
+  const dc=sep!==','&&(sep===';'||body.slice(0,2000).some(b=>split(b.t).some(f=>/^[-+−]?\d*,(\d{1,2}|\d{4,})$/.test(f))));
+  const num=s=>parseNumber(s,{decimalComma:dc});
+  let ix=0,iy=1,iz=2,start=0;
+  const f0=split(body[0].t);
+  if(f0.some(f=>num(f).kind==='text')){start=1;
+    const nm=f0.map(f=>f.toLowerCase().replace(/\[.*?\]|\(.*?\)/g,'').trim());
+    const fx=nm.findIndex(s=>/^(x|easting|east|lon|long|longitude|xcoord)$/.test(s)),fy=nm.findIndex(s=>/^(y|northing|north|lat|latitude|ycoord)$/.test(s));
+    if(fx>=0&&fy>=0){ix=fx;iy=fy;const fz=nm.findIndex((s,i)=>i!==fx&&i!==fy&&/^(z|value|val|v|depth|time|attr|attribute|prop|preference)$/.test(s));iz=fz>=0?fz:nm.findIndex((s,i)=>i!==fx&&i!==fy);if(iz<0)iz=2}}
+  const P=[];
+  for(let i=start;i<body.length;i++){info.read++;const f=split(body[i].t),ln=body[i].ln;
+    if(f.length<=Math.max(ix,iy,iz)){addWhy(info,'too few fields',ln);continue}
+    const px=num(f[ix]),py=num(f[iy]);if(px.kind!=='ok'||py.kind!=='ok'){addWhy(info,'non-numeric x or y',ln);continue}
+    if(px.ambiguous||py.ambiguous)info.ambiguous=true;
+    const pz=num(f[iz]);if(pz.ambiguous)info.ambiguous=true;
+    if(pz.kind==='ok')P.push([px.value,py.value,pz.value]);
+    else{addWhy(info,pz.kind==='missing'?'missing value':pz.kind==='below'?'below detection limit':'non-numeric value',ln);if(pz.kind!=='text')P.push([px.value,py.value,NaN])}}
+  if(P.length<4)throw new Error('x y z text: fewer than 4 usable rows');
+  const uniq=a=>[...new Set(a)].sort((p,q)=>p-q);
+  const ux=uniq(P.map(p=>p[0])),uy=uniq(P.map(p=>p[1]));
+  const step=u=>{if(u.length<2)return NaN;const d=[];for(let i=1;i<u.length;i++)d.push(u[i]-u[i-1]);d.sort((a,b)=>a-b);return d[0]>0&&d[Math.floor(d.length/2)]>0?d[0]:NaN};
+  const clean=(u,tol)=>{const o=[u[0]];for(let i=1;i<u.length;i++)if(u[i]-o[o.length-1]>tol)o.push(u[i]);return o};
+  const gx=clean(ux,1e-9*Math.max(1,ux[ux.length-1]-ux[0])),gy=clean(uy,1e-9*Math.max(1,uy[uy.length-1]-uy[0]));
+  const dx=step(gx),dy=step(gy);
+  if(!(dx>0&&dy>0))throw new Error('x y z text: cannot find the cell size (need at least 2 distinct x and y)');
+  const nx=Math.round((gx[gx.length-1]-gx[0])/dx)+1,ny=Math.round((gy[gy.length-1]-gy[0])/dy)+1;
+  if(nx*ny>2.5e7)throw new Error('x y z text: lattice too large ('+nx+' x '+ny+')');
+  const z=new Float64Array(nx*ny).fill(NaN),seen=new Uint8Array(nx*ny);let bad=0;
+  for(const [x,y,v] of P){const fc=(x-gx[0])/dx,fr=(gy[gy.length-1]-y)/dy,c=Math.round(fc),r=Math.round(fr);
+    if(Math.abs(fc-c)>1e-3||Math.abs(fr-r)>1e-3){bad++;continue}
+    if(seen[r*nx+c]){info.reasons.duplicate=(info.reasons.duplicate||0)+1}seen[r*nx+c]=1;z[r*nx+c]=v}
+  if(bad){info.reasons['off the lattice']=bad;info.skipped+=bad}
+  if(bad>0.01*P.length)throw new Error(`x y z text: ${bad} of ${P.length} points are off a regular lattice (spacing ${dx} x ${dy}); resample the data on a grid first`);
+  const g=makeGrid(nx,ny,dx,dy,gx[0],gy[gy.length-1],z,name);g.xyzInfo=info;return g;
+}
+// reads any of the four formats; o.nulls = list of null values (contract C); returns a grid with g.fmt and g.info (counts and warnings)
+function parseGrid(text,name,o){
+  o=o||{};const nulls=o.nulls||[];text=String(text);
+  const head=text.slice(0,400).replace(/^﻿/,'').trimStart();let g,fmt;
+  if(/^DSAA/.test(head)){g=parseSurfer(text,name);fmt='Surfer ASCII (DSAA)'}
+  else if(/^ncols\b/i.test(head)){g=parseEsri(text,name);fmt='ESRI ASCII grid'}
+  else if(/^(!|@)/m.test(text.slice(0,4000))&&/^\s*@/m.test(text.slice(0,20000))){g=parseZmap(text,name);fmt='ZMAP+'}
+  else{g=parseXYZ(text,name);fmt='XYZ text'}
+  const info=g.xyzInfo||{read:g.nx*g.ny,skipped:0,reasons:{},first:{},ambiguous:false};delete g.xyzInfo;
+  info.fmt=fmt;info.sentinel={};info.candidates={};let sent=0;const z=g.z;
+  for(let i=0;i<z.length;i++){const v=z[i];if(v!==v)continue;
+    if(isBig(v)||isNull(v,nulls)){const k=String(v);info.sentinel[k]=(info.sentinel[k]||0)+1;sent++;z[i]=NaN}
+    else if(CAND.includes(v))info.candidates[v]=(info.candidates[v]||0)+1}
+  for(const k in info.candidates)if(info.candidates[k]<5)delete info.candidates[k];
+  let nn=0;for(let i=0;i<z.length;i++)if(z[i]!==z[i])nn++;
+  info.nullNodes=nn;info.sentinelCount=sent;g.fmt=fmt;g.info=info;return g;
+}
+function loadMessage(g){
+  const i=g.info,p=[`${i.fmt}, ${g.nx} x ${g.ny} nodes, cell ${+g.dx.toPrecision(6)} x ${+g.dy.toPrecision(6)}, ${i.nullNodes} null node(s).`];
+  if(i.fmt==='XYZ text'){const r=Object.keys(i.reasons).map(k=>`${k} ${i.reasons[k]}`+(i.first[k]?` (line ${i.first[k].join(', ')})`:''));p.push(`${i.read} rows read, ${i.skipped} skipped`+(r.length?': '+r.join('; '):'')+'.')}
+  for(const k in i.sentinel)p.push(`${i.sentinel[k]} value(s) equal to the null value ${k} excluded.`);
+  for(const k in i.candidates)p.push(`Warning: ${k} appears ${i.candidates[k]} times (possible null value, not excluded: add it to the null values to exclude it).`);
+  if(i.ambiguous)p.push('Ambiguous numbers such as 1,234 were read with the decimal-comma rule of the file.');
+  return p.join(' ')}
+function sameGeom(a,b){const t=1e-6;return a.nx===b.nx&&a.ny===b.ny&&Math.abs(a.dx-b.dx)<=t*b.dx&&Math.abs(a.dy-b.dy)<=t*b.dy&&Math.abs(a.x0-b.x0)<=t*b.dx&&Math.abs(a.y1-b.y1)<=t*b.dy}
+// bilinear resampling of src onto the geometry of ref; a node outside src, or whose 4 neighbours are not all valid, is null
+function resample(src,ref,o){
+  const minOv=o&&o.minOverlap!=null?o.minOverlap:.5,z=new Float64Array(ref.nx*ref.ny).fill(NaN),eps=1e-9;let inside=0,lost=0;
+  for(let r=0;r<ref.ny;r++){const y=ref.y1-r*ref.dy,fr0=(src.y1-y)/src.dy;
+    for(let c=0;c<ref.nx;c++){const fc0=(ref.x0+c*ref.dx-src.x0)/src.dx;
+      if(fc0<-eps||fr0<-eps||fc0>src.nx-1+eps||fr0>src.ny-1+eps)continue;inside++;
+      const fc=Math.min(src.nx-1,Math.max(0,fc0)),fr=Math.min(src.ny-1,Math.max(0,fr0)),c0=Math.min(src.nx-2,Math.floor(fc)),r0=Math.min(src.ny-2,Math.floor(fr)),u=fc-c0,v=fr-r0;
+      let acc=0,bad=false;
+      for(const [dr,dc,w] of [[0,0,(1-u)*(1-v)],[0,1,u*(1-v)],[1,0,(1-u)*v],[1,1,u*v]]){if(w<=1e-12)continue;const q=src.z[(r0+dr)*src.nx+c0+dc];if(q!==q){bad=true;break}acc+=w*q}
+      if(bad)lost++;else z[r*ref.nx+c]=acc}}
+  const overlap=inside/(ref.nx*ref.ny);
+  if(overlap<minOv)throw new Error(`the grid covers only ${(100*overlap).toFixed(0)} % of the first grid (at least ${(100*minOv).toFixed(0)} % needed)`);
+  const g=makeGrid(ref.nx,ref.ny,ref.dx,ref.dy,ref.x0,ref.y1,z,src.name);g.info={overlap,lost};return g}
+// ---------------- standardisation, weighted linear combination, sensitivity ------------------------------------------------------------
+function validSorted(z){let n=0;for(let i=0;i<z.length;i++)if(z[i]===z[i])n++;const a=new Float64Array(n);let k=0;for(let i=0;i<z.length;i++)if(z[i]===z[i])a[k++]=z[i];return a.sort()}
+function quantile(s,p){const n=s.length;if(!n)return NaN;const x=(n-1)*p,i=Math.floor(x),f=x-i;return i+1<n?s[i]*(1-f)+s[i+1]*f:s[n-1]}
+function boundsOf(z,mode){const s=validSorted(z);if(!s.length)throw new Error('no valid cell');return mode==='pct'?[quantile(s,.02),quantile(s,.98)]:[s[0],s[s.length-1]]}
+function standardise(z,lo,hi,higher){ // linear between lo and hi, clamped to 0..1; lower is better: 1 - s; null stays null
+  if(!(hi>lo))throw new Error('the upper bound must be greater than the lower bound');
+  const o=new Float64Array(z.length);for(let i=0;i<z.length;i++){const v=z[i];if(v!==v){o[i]=NaN;continue}let s=(v-lo)/(hi-lo);s=s<0?0:s>1?1:s;o[i]=higher?s:1-s}return o}
+function clampCount(z,lo,hi){let a=0,b=0;for(let i=0;i<z.length;i++){const v=z[i];if(v<lo)a++;else if(v>hi)b++}return{below:a,above:b}}
+function normaliseWeights(w){if(!w.length||w.some(x=>!(x>=0)||!isFinite(x)))throw new Error('weights must be finite and not negative');const s=w.reduce((p,q)=>p+q,0);if(!(s>0))throw new Error('weights add up to 0');return w.map(x=>x/s)}
+function combine(stds,w){const n=stds[0].length,k=stds.length,o=new Float64Array(n);
+  for(let i=0;i<n;i++){let s=0,bad=false;for(let j=0;j<k;j++){const v=stds[j][i];if(v!==v){bad=true;break}s+=w[j]*v}o[i]=bad?NaN:s}return o}
+const normName=s=>String(s).trim().toLowerCase().replace(/\s+/g,' ');
+function weightsFromFile(o,names){
+  if(!o||o.format!==FORMAT||!Array.isArray(o.criteria))throw new Error('not an MCDA AHP weights file');
+  const m={};o.criteria.forEach(c=>{m[normName(c.name)]=+c.weight});
+  const miss=names.filter(n=>!(normName(n) in m));if(miss.length)throw new Error('no weight in the file for: '+miss.join(', '));
+  return normaliseWeights(names.map(n=>m[normName(n)]))}
+function perturbWeights(w,i,f){const p=w.slice();p[i]*=f;return normaliseWeights(p)}
+function topMask(p,frac){const s=validSorted(p),thr=quantile(s,1-frac),m=new Uint8Array(p.length);for(let i=0;i<p.length;i++)m[i]=p[i]>=thr?1:0;return{thr,m}}
+function deltaMap(stds,w,i,f){const a=combine(stds,w),b=combine(stds,perturbWeights(w,i,f)),o=new Float64Array(a.length);for(let k=0;k<o.length;k++)o[k]=b[k]-a[k];return o}
+// one-at-a-time: weight i multiplied by (1-d) and (1+d), all weights renormalised; class = top `top` share of the valid cells
+function sensitivity(stds,w,o){o=o||{};const d=o.delta==null?.2:o.delta,top=o.top==null?.2:o.top,base=combine(stds,w),t0=topMask(base,top),rows=[];
+  let nv=0;for(let i=0;i<base.length;i++)if(base[i]===base[i])nv++;
+  for(let i=0;i<w.length;i++)for(const f of[1-d,1+d]){const wp=perturbWeights(w,i,f),p=combine(stds,wp),t1=topMask(p,top);let sa=0,mx=0,ch=0;
+    for(let k=0;k<p.length;k++)if(p[k]===p[k]){const e=Math.abs(p[k]-base[k]);sa+=e;if(e>mx)mx=e;if(t0.m[k]!==t1.m[k])ch++}
+    rows.push({i,factor:f,weight:wp[i],meanAbs:nv?sa/nv:NaN,maxAbs:mx,changedPct:nv?100*ch/nv:NaN})}
+  return{rows,thr:t0.thr,valid:nv,delta:d,top}}
+function contributions(stds,w,idx){return w.map((x,j)=>{const s=stds[j][idx];return{w:x,s,c:s===s?x*s:NaN}})}
+function statsOf(a){let n=0,s=0,mn=Infinity,mx=-Infinity;for(const v of a)if(v===v){n++;s+=v;if(v<mn)mn=v;if(v>mx)mx=v}return{n,nulls:a.length-n,min:n?mn:NaN,max:n?mx:NaN,mean:n?s/n:NaN}}
+function histogram(a,nb){const h=new Array(nb).fill(0);for(const v of a)if(v===v)h[Math.min(nb-1,Math.floor(v*nb))]++;return h}
+// ---------------- writers ------------------------------------------------------------------------------------------------------------
+const fnum=v=>String(+(+v).toPrecision(12));
+function validRange(g){let mn=Infinity,mx=-Infinity;for(const v of g.z)if(v===v){if(v<mn)mn=v;if(v>mx)mx=v}return[mn,mx]}
+function writeZmap(g,o){o=o||{};const npl=o.npl||5,width=o.width||20,nr=g.ny,nc=g.nx,[mn,mx]=validRange(g),sc=Math.max(Math.abs(mn),Math.abs(mx))||1;
+  const dec=o.dec!=null?o.dec:Math.max(0,Math.min(15,Math.ceil(10-Math.log10(sc))));
+  const label=String(o.label||g.name||'GRID').replace(/[,@\r\n]/g,'_').slice(0,40)||'GRID';
+  const out=['!','! '+label+' - written by MCDA AHP','!',`@${label}, GRID, ${npl}`,`${width}, ${NULL_ZMAP_TXT}, , ${dec}, 1`,`${nr}, ${nc}, ${fnum(g.x0)}, ${fnum(xmaxOf(g))}, ${fnum(yminOf(g))}, ${fnum(g.y1)}`,'0.0, 0.0, 0.0','@'];
+  for(let c=0;c<nc;c++){let s='',k=0;for(let r=0;r<nr;r++){const v=g.z[r*nc+c];s+=(v===v?v.toFixed(dec):NULL_ZMAP_TXT).padStart(width);if(++k===npl||r===nr-1){out.push(s);s='';k=0}}}
+  return out.join('\r\n')+'\r\n'}
+function writeEsri(g){const nx=g.nx,ny=g.ny,sq=Math.abs(g.dx-g.dy)<=1e-9*Math.abs(g.dx);
+  const L=[`ncols ${nx}`,`nrows ${ny}`,`xllcorner ${fnum(g.x0-g.dx/2)}`,`yllcorner ${fnum(yminOf(g)-g.dy/2)}`,sq?`cellsize ${fnum(g.dx)}`:`dx ${fnum(g.dx)}\r\ndy ${fnum(g.dy)}`,`NODATA_value ${NULL_ESRI}`];
+  for(let r=0;r<ny;r++){const a=new Array(nx);for(let c=0;c<nx;c++){const v=g.z[r*nx+c];a[c]=v===v?String(+v.toPrecision(10)):String(NULL_ESRI)}L.push(a.join(' '))}
+  return L.join('\r\n')+'\r\n'}
+function writeXYZ(g,col){const L=['x,y,'+(col||'preference')];for(let r=0;r<g.ny;r++)for(let c=0;c<g.nx;c++){const v=g.z[r*g.nx+c];if(v===v)L.push(fnum(g.x0+c*g.dx)+','+fnum(g.y1-r*g.dy)+','+String(+v.toPrecision(10)))}return L.join('\r\n')+'\r\n'}
+// ---------------- audit file ------------------------------------------------------------------------------------------------------------
+const geomOf=g=>({nx:g.nx,ny:g.ny,dx:g.dx,dy:g.dy,x0:g.x0,y1:g.y1,xmax:xmaxOf(g),ymin:yminOf(g)});
+function auditFile(a){ // a: {ref, layers:[...], weightsSource, CR, sens, stats, computedBy, nullValues}
+  return{format:'mcda-ahp-preference-map',version:1,computedBy:a.computedBy||'',
+    method:'weighted linear combination: P = sum_i w_i * s_i, s_i = linear standardisation of layer i between its bounds, clamped to 0..1 (reversed when lower is better), weights add up to 1',
+    nullPolicy:'a cell that is null in any layer is null in the result (never replaced by 0)',nullValues:a.nullValues||[],
+    referenceGeometry:geomOf(a.ref),resampling:'bilinear onto the geometry of the first grid; a node outside the source grid or with a null neighbour becomes null',
+    weightsSource:a.weightsSource,CR:a.CR==null||!isFinite(a.CR)?null:a.CR,layers:a.layers,preference:a.stats||null,sensitivity:a.sens||null}}
+W.MCDA_AHP={RI,SAATY,sL,FORMAT,dot,ahpSolve,groupsInfo,ahpBlocks,ahpMat,ahpAll,parseCriteria,weightsFile,readSession,
+  DEFAULT_NULLS,parseNumber,parseNulls,isNull,CAND,detectDelimiter,makeGrid,parseGrid,loadMessage,sameGeom,resample,boundsOf,standardise,clampCount,normaliseWeights,combine,weightsFromFile,perturbWeights,deltaMap,sensitivity,contributions,statsOf,histogram,quantile,writeZmap,writeEsri,writeXYZ,auditFile,xmaxOf,yminOf};
+})(window);
+</script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const {SAATY,sL,ahpBlocks,ahpMat,ahpAll,parseCriteria,weightsFile,readSession}=window.MCDA_AHP;
+const f4=v=>isFinite(v)?v.toFixed(4):'';
+const STAMP='MCDA AHP, 27 November 2026';
+let banT=null;function banner(m,err){let b=$('banner');if(!b){b=document.createElement('div');b.id='banner';document.body.appendChild(b);b.style.cssText='position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:60;pointer-events:none;border-radius:6px;padding:7px 14px;font-size:.84rem;box-shadow:0 4px 14px rgba(0,0,0,.25);color:#f5f3ed;max-width:80%'}
+  b.textContent=m;b.style.background=err?'#a8623a':'#232220';b.style.display='block';clearTimeout(banT);banT=setTimeout(()=>{b.style.display='none'},err?9000:3500)}
+// download-begin
+function download(name,data,mime){const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type:mime||'text/plain;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+// download-end
+const csvCell=(v,sep)=>{v=v==null?'':String(v);return(v.includes(sep)||v.includes('"')||v.includes('\n'))?'"'+v.replace(/"/g,'""')+'"':v};
+document.querySelectorAll('.panel>h2').forEach(h=>h.addEventListener('click',e=>{if(e.target.closest('.tt'))return;h.parentElement.classList.toggle('collapsed')}));
+
+const S={crit:[],ahp:{}};let R=null;
+const EXAMPLE='Oil volume (MMbbl)\nGOR (scf/bbl)\nDrilling depth (m)\nOwnership (%)\nTax (USD/bbl)\n';
+const EXJ={all:{'0,1':2,'0,2':2,'0,3':3,'0,4':2,'1,3':2,'2,3':2,'3,4':.5}}; // five criteria of the PROMETHEE example, judgments close to weights .35/.15/.2/.1/.2
+function msg(t,err){const e=$('dataMsg');e.textContent=t;e.className='msg'+(err?' err':'')}
+function chip(cr){return!isFinite(cr)?'<span class="chip masked">CR n/a (n &gt; 10: no verified random-index table)</span>':`<span class="chip ${cr<.1?'ok':'warn'}">CR = ${cr.toFixed(3)} ${cr<.1?'(acceptable)':'(≥ 0.10: revisit the judgments)'}</span>`}
+
+function recalc(){R=S.crit.length?ahpAll(S.crit,S.ahp):null}
+function buildAhp(){
+  if(!S.crit.length){$('ahpBox').innerHTML='<div class="empty">List the criteria on the left, or load the example.</div>';return}
+  const bl=ahpBlocks(S.crit);let h='';
+  bl.forEach((b,bi)=>{const n=b.labels.length;
+    h+=`<div class="ahpblk"><h4>${esc(b.title)}</h4>`;
+    if(n<2)h+='<div class="hint">A single criterion — weight 1.</div>';
+    else{h+='<div class="tw"><table class="mx"><thead><tr><th></th>'+b.labels.map(l=>`<th>${esc(l)}</th>`).join('')+'</tr></thead><tbody>';
+      for(let i=0;i<n;i++){h+=`<tr><td>${esc(b.labels[i])}</td>`;
+        for(let j=0;j<n;j++){
+          if(i===j)h+='<td class="rec">1</td>';
+          else if(j>i){const cur=(S.ahp[b.key]||{})[i+','+j]||1,ix=SAATY.findIndex(v=>Math.abs(v-cur)<1e-9);
+            h+=`<td><select data-b="${b.key}" data-i="${i}" data-j="${j}">${SAATY.map((v,q)=>`<option value="${q}"${q===ix?' selected':''}>${sL(v)}</option>`).join('')}</select></td>`}
+          else h+=`<td class="rec" id="rc_${bi}_${i}_${j}"></td>`}
+        h+='</tr>'}
+      h+='</tbody></table></div>'}
+    h+=`<div id="ahpO${bi}"></div></div>`});
+  $('ahpBox').innerHTML=h}
+function onAhp(e){
+  const el=e.target;if(el.dataset.b==null)return;
+  const key=el.dataset.b,i=el.dataset.i,j=el.dataset.j;(S.ahp[key]=S.ahp[key]||{})[i+','+j]=SAATY[+el.value];refresh()}
+function updAhp(){
+  if(!R){$('gwT').innerHTML='<div class="empty">No criteria.</div>';return}
+  R.res.forEach((q,bi)=>{const{b,r}=q,n=b.labels.length,o=$('ahpO'+bi);if(!o)return;
+    // reciprocal cells (lower triangle): cell (row i, col j), j<i holds 1 / a[j][i]
+    for(let i=0;i<n;i++)for(let j=0;j<i;j++){const c=$(`rc_${bi}_${i}_${j}`);if(c)c.textContent=sL(1/((S.ahp[b.key]||{})[j+','+i]||1))}
+    if(n<2){o.innerHTML='';return}
+    let h=`<div class="msg" style="margin:6px 0">n = ${n} · λmax = ${r.lam.toFixed(4)} · CI = ${r.CI.toFixed(4)} · ${chip(r.CR)}</div>`;
+    const A=ahpMat(S.ahp,b.key,n);let wi=0,wj=1,wr=1;
+    for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){const imp=r.w[i]/r.w[j],q=Math.max(A[i][j]/imp,imp/A[i][j]);if(q>wr+1e-9){wr=q;wi=i;wj=j}}
+    h+='<div class="tw" style="max-height:none"><table><thead><tr><th class="l">'+esc(b.title)+'</th><th>Weight (eigenvector)</th><th>Weight (geometric mean)</th></tr></thead><tbody>'
+      +b.labels.map((l,i)=>`<tr><td class="l">${esc(l)}</td><td>${f4(r.w[i])}</td><td>${f4(r.g[i])}</td></tr>`).join('')+'</tbody></table></div>';
+    if(r.CR>=.1&&n>2)h+=`<div class="hint">Largest deviation: <b>${esc(b.labels[wi])}</b> vs <b>${esc(b.labels[wj])}</b> — judged ${sL(A[wi][wj])}, the other judgments imply ${(r.w[wi]/r.w[wj]).toFixed(2)}.</div>`;
+    o.innerHTML=h});
+  const mx=Math.max(...R.gw,1e-12);let h='<table><thead><tr><th class="l">Criterion</th><th class="l">Group</th><th>Global weight</th><th class="l"></th></tr></thead><tbody>';
+  S.crit.forEach((c,k)=>{h+=`<tr><td class="l">${esc(c.name)}</td><td class="l">${esc((c.grp||'').trim()||'–')}</td><td><b>${f4(R.gw[k])}</b></td><td class="l"><span class="wbar" style="width:${Math.round(120*R.gw[k]/mx)}px"></span></td></tr>`});
+  $('gwT').innerHTML=h+'</tbody></table>'}
+function refresh(){
+  try{recalc()}catch(e){R=null;$('runMsg').textContent='Error: '+e.message;$('runMsg').className='msg err';return}
+  const warn=[];
+  if(R)R.res.forEach(q=>{if(q.b.labels.length>2&&q.r.CR>=.1)warn.push('“'+q.b.title+'”: CR '+q.r.CR.toFixed(2)+' ≥ 0.10');if(q.b.labels.length>10)warn.push('“'+q.b.title+'”: CR n/a (n > 10)')});
+  const rm=$('runMsg');rm.textContent=warn.join(' · ');rm.className='msg'+(warn.length?' err':'');
+  updAhp();mapRefresh()}
+function structure(){buildAhp();refresh()}
+function setCriteria(text,keepJ){
+  S.crit=parseCriteria(text);if(!keepJ)S.ahp={};
+  msg(S.crit.length?`${S.crit.length} criteri${S.crit.length>1?'a':'on'}.`+(S.crit.length<2?' Add at least one more to compare.':''):'No criteria yet.',false);structure()}
+
+// ---------------- export / load -------------------------------------------------------------------------------------------------
+function exportJson(){
+  if(!S.crit.length){banner('Nothing to export.',true);return}
+  download('mcda_ahp_weights.json',JSON.stringify(weightsFile(S.crit,S.ahp,STAMP),null,1),'application/json');$('exportMsg').textContent='Weights file saved.'}
+function exportCsv(){
+  if(!R){banner('Nothing to export.',true);return}
+  const f=weightsFile(S.crit,S.ahp,STAMP),row=a=>a.map(v=>csvCell(typeof v==='number'?+v.toPrecision(10):v,',')).join(',');
+  const rows=[row(['Criterion','Group','Global weight'])];
+  f.criteria.forEach(c=>rows.push(row([c.name,c.group,c.weight])));
+  rows.push('',row(['Block','n','lambda max','CI','CR (blank: not available)']));
+  f.blocks.forEach(b=>rows.push(row([b.title,b.n,b.lambdaMax,b.CI,b.CR])));
+  download('mcda_ahp_weights.csv',rows.join('\n')+'\n');$('exportMsg').textContent='CSV saved.'}
+function loadJson(txt){
+  try{const o=readSession(JSON.parse(txt));S.crit=o.crit;S.ahp=o.ahp;
+    $('paste').value=S.crit.map(c=>c.grp?c.name+'\t'+c.grp:c.name).join('\n');
+    msg(`Loaded ${S.crit.length} criteria and their judgments.`,false);structure()}
+  catch(e){banner('Cannot load: '+e.message+'.',true)}}
+
+// ---------------- maps: one grid per criterion -> preference map (weighted linear combination) ---------------------------------------
+const {DEFAULT_NULLS,parseNulls,parseNumber,parseGrid,loadMessage,sameGeom,resample,boundsOf,standardise,clampCount,combine,normaliseWeights,weightsFromFile,deltaMap,sensitivity,contributions,statsOf,histogram,writeZmap,writeEsri,writeXYZ,auditFile,makeGrid,xmaxOf,yminOf}=window.MCDA_AHP;
+const MP={layers:{},wfile:null,wname:'',M:null,pick:null,sens:null,sel:null,fileFor:null};
+// colour scales (checked with a palette validator). Preference 0-1 is a magnitude: sequential, ONE hue (green-teal, h 165), light = low, dark = high,
+// built in OKLCH (9 stops, lightness 0.77 -> 0.25, monotone, light end >= 2:1 on white). Change in preference is signed around 0: diverging
+// blue - neutral grey (#f0efec) - red, both arms lightness 0.70 -> 0.44. Null cells: pale neutral on the preference map (below the light end of
+// the ramp), mid grey on the change map (the neutral midpoint is pale there).
+function oklch(L,C,h){const f=c=>{const a=c*Math.cos(h*Math.PI/180),b=c*Math.sin(h*Math.PI/180),l=(L+.3963377774*a+.2158037573*b)**3,m=(L-.1055613458*a-.0638541728*b)**3,q=(L-.0894841775*a-1.291485548*b)**3;
+  return[4.0767416621*l-3.3077115913*m+.2309699292*q,-1.2684380046*l+2.6097574011*m-.3413193965*q,-.0041960863*l-.7034186147*m+1.707614701*q]};
+  let c=C,v=f(c);for(let i=0;i<40&&!v.every(x=>x>=-1e-4&&x<=1+1e-4);i++){c*=.95;v=f(c)}
+  return'#'+v.map(x=>{x=Math.min(1,Math.max(0,x));x=x<=.0031308?12.92*x:1.055*x**(1/2.4)-.055;return Math.round(x*255).toString(16).padStart(2,'0')}).join('')}
+const hexRgb=h=>[1,3,5].map(k=>parseInt(h.slice(k,k+2),16));
+const RAMP=Array.from({length:9},(_,i)=>{const u=i/8;return[u,hexRgb(oklch(.77-.52*u,.06+.08*u,165))]}),
+  DIV=[[0,hexRgb(oklch(.44,.13,255))],[.25,hexRgb(oklch(.70,.09,255))],[.5,[240,239,236]],[.75,hexRgb(oklch(.70,.1,28))],[1,hexRgb(oklch(.44,.15,28))]],NULLC=[226,222,211],NULLD=[154,150,138];
+const rampCss=r=>'linear-gradient(90deg,'+r.map(([t,c])=>`rgb(${c}) ${t*100}%`).join(',')+')';
+function rampAt(r,t){t=Math.max(0,Math.min(1,t));for(let i=1;i<r.length;i++)if(t<=r[i][0]){const a=r[i-1],b=r[i],f=(t-a[0])/(b[0]-a[0]||1);return a[1].map((v,k)=>Math.round(v+(b[1][k]-v)*f))}return r[r.length-1][1]}
+const LUT=(r)=>{const o=[];for(let i=0;i<256;i++)o.push(rampAt(r,i/255));return o};const LUT_S=LUT(RAMP),LUT_D=LUT(DIV);
+const fv=v=>isFinite(v)?String(+v.toPrecision(5)):'–';
+function lay(n){return MP.layers[n]||(MP.layers[n]={grid:null,file:'',text:'',dir:true,mode:'minmax',lo:NaN,hi:NaN,msg:'',err:'',_rk:null,_rz:null,_ri:null})}
+function mapMsg(t,err){const e=$('mapMsg');if(e){e.textContent=t;e.className='msg'+(err?' err':'')}}
+function drawField(cv,arr,nx,ny,lo,hi,lut,g){cv.width=nx;cv.height=ny;if(g)cv.style.aspectRatio=((nx*g.dx)/(ny*g.dy)).toFixed(5);
+  const ctx=cv.getContext('2d'),im=ctx.createImageData(nx,ny),d=im.data,k=255/((hi-lo)||1),nc=lut===LUT_D?NULLD:NULLC;
+  for(let i=0;i<nx*ny;i++){const v=arr[i],c=v!==v?nc:lut[Math.max(0,Math.min(255,Math.round((v-lo)*k)))];d[4*i]=c[0];d[4*i+1]=c[1];d[4*i+2]=c[2];d[4*i+3]=255}
+  ctx.putImageData(im,0,0)}
+function curWeights(names){ // weights used by the map: the AHP of this page, or a weights file
+  if(MP.wfile)return{w:weightsFromFile(MP.wfile,names),src:'weights file '+MP.wname};
+  if(!R||R.gw.length!==names.length)throw new Error('no AHP weights');return{w:normaliseWeights(R.gw.slice()),src:'AHP on this page'}}
+function loadLayer(name,text,fname){
+  const L=lay(name),prev=L.grid;L.text=text;L.file=fname||'pasted text';L._rk=null;
+  try{const g=parseGrid(text,fname||name,{nulls:parseNulls($('nullv').value)});L.grid=g;L.msg=loadMessage(g);L.err='';banner(`${name}: ${g.nx} × ${g.ny} grid loaded.`)}
+  catch(e){L.grid=null;L.text='';L.msg='';L.err='Cannot load: '+e.message+'.';banner(name+': '+L.err,true)} // contract B: a failed load clears the layer
+  L.lo=L.hi=NaN;mapCompute()}
+function mapRefresh(){clearTimeout(mapRefresh.t);mapRefresh.t=setTimeout(mapCompute,40)}
+function mapCompute(){
+  MP.M=null;MP.sens=null;MP.sel=null;
+  const names=S.crit.map(c=>c.name);
+  if(!names.length||!R){mapMsg('List the criteria on the left (or load the example), then give one grid per criterion.');drawLayers();drawMap();return}
+  const miss=names.filter(n=>!lay(n).grid);
+  if(miss.length){mapMsg(`${names.length-miss.length} of ${names.length} layers loaded. Missing: ${miss.join(', ')}. The map needs one grid per criterion; a missing layer is never replaced by 0.`);drawLayers();drawMap();return}
+  try{
+    const cw=curWeights(names),ref=lay(names[0]).grid,rk=[ref.nx,ref.ny,ref.dx,ref.dy,ref.x0,ref.y1].join('|');
+    const M={names,w:cw.w,wsrc:cw.src,ref,rz:[],std:[],info:[]};
+    names.forEach((n,i)=>{const L=lay(n);L.err='';let z=L.grid.z,info={resampled:false,overlap:1,lost:0};
+      if(i>0&&!sameGeom(L.grid,ref)){try{if(L._rk!==rk){const r=resample(L.grid,ref);L._rk=rk;L._rz=r.z;L._ri=r.info}}catch(e){throw new Error(n+': '+e.message)}z=L._rz;info={resampled:true,overlap:L._ri.overlap,lost:L._ri.lost}}
+      if(L.mode!=='custom'){const b=boundsOf(z,L.mode);L.lo=b[0];L.hi=b[1]}
+      if(!(L.hi>L.lo))throw new Error(`${n}: the upper bound must be greater than the lower bound`);
+      M.rz.push(z);M.std.push(standardise(z,L.lo,L.hi,L.dir));info.clamp=clampCount(z,L.lo,L.hi);M.info.push(info)});
+    M.pref=combine(M.std,M.w);M.stats=statsOf(M.pref);MP.M=M;
+    const rs=M.info.map((q,i)=>q.resampled?`${names[i]} (${(100*q.overlap).toFixed(0)} % overlap)`:'').filter(Boolean);
+    mapMsg(`Preference map on the grid of “${names[0]}” (${ref.nx} × ${ref.ny}): ${M.stats.n} valid cells, ${M.stats.nulls} null (a cell null in any layer stays null).`+(rs.length?` Resampled bilinearly onto this grid: ${rs.join(', ')}.`:' All layers share this geometry.')+` Weights: ${cw.src}.`)
+  }catch(e){mapMsg('Cannot compute the map: '+e.message+'.',true)}
+  drawLayers();drawMap()}
+function drawLayers(){
+  const names=S.crit.map(c=>c.name),box=$('layBox');
+  const sel=$('layerSel'),pv=sel.value;sel.innerHTML=names.map(n=>`<option>${esc(n)}</option>`).join('');if(names.includes(pv))sel.value=pv;
+  if(!names.length){box.innerHTML='<div class="empty">No criteria.</div>';return}
+  let w=null;try{w=curWeights(names).w}catch(e){}
+  let h='<table><thead><tr><th class="l">Criterion</th><th class="l">Grid</th><th>Direction</th><th>Bounds</th><th>Low</th><th>High</th><th>Standardised</th></tr></thead><tbody>';
+  names.forEach((n,i)=>{const L=lay(n),g=L.grid,M=MP.M,rs=M&&M.info[i].resampled;
+    const dis=L.mode==='custom'?'':'';
+    h+=`<tr><td class="l"><b>${esc(n)}</b><br><span class="hint">weight ${w?f4(w[i]):'–'}</span></td><td class="l"><button data-act="file" data-i="${i}">File…</button> <button data-act="clr" data-i="${i}" title="Remove this grid"${g?'':' disabled'}>×</button><div class="hint">${g?esc(L.file)+' · '+esc(g.fmt)+' · '+g.nx+' × '+g.ny+(rs?' · resampled':''):(L.err?'<span style="color:var(--acc2)">'+esc(L.err)+'</span>':'no grid')}</div>${g&&L.msg?'<div class="hint">'+esc(L.msg)+'</div>':''}</td>`
+      +`<td><select data-f="dir" data-i="${i}"><option value="1"${L.dir?' selected':''}>higher is better</option><option value="0"${L.dir?'':' selected'}>lower is better</option></select></td>`
+      +`<td><select data-f="mode" data-i="${i}"><option value="minmax"${L.mode==='minmax'?' selected':''}>min – max</option><option value="pct"${L.mode==='pct'?' selected':''}>2 – 98 percentile</option><option value="custom"${L.mode==='custom'?' selected':''}>custom</option></select></td>`
+      +`<td><input type="number" step="any" data-f="lo" data-i="${i}" style="width:84px" value="${isFinite(L.lo)?+L.lo.toPrecision(7):''}"></td><td><input type="number" step="any" data-f="hi" data-i="${i}" style="width:84px" value="${isFinite(L.hi)?+L.hi.toPrecision(7):''}"></td>`
+      +`<td>${g?`<canvas class="mini" id="mm${i}"></canvas>`:''}</td></tr>`});
+  box.innerHTML=h+'</tbody></table>';
+  names.forEach((n,i)=>{const L=lay(n),g=L.grid,cv=$('mm'+i);if(!g||!cv)return;
+    if(MP.M)drawField(cv,MP.M.std[i],MP.M.ref.nx,MP.M.ref.ny,0,1,LUT_S,MP.M.ref);
+    else{const b=boundsOf(g.z,'minmax');drawField(cv,g.z,g.nx,g.ny,b[0],b[1],LUT_S,g)}})}
+function drawMap(){
+  const M=MP.M,wr=$('mapWrap');['bZ','bA','bX','bAud'].forEach(id=>$(id).disabled=!M);
+  wr.style.display=M?'':'none';$('sensBox').style.display=M?'':'none';if(!M)return;
+  drawField($('cvP'),M.pref,M.ref.nx,M.ref.ny,0,1,LUT_S,M.ref);
+  if(MP.pick){const cv=$('cvP'),c=cv.getContext('2d'),{r,c:cc}=MP.pick;const lw=Math.max(.2,Math.max(M.ref.nx,M.ref.ny)/700);c.strokeStyle='#ffffff';c.lineWidth=lw*2.4;c.strokeRect(cc,r,1,1);c.strokeStyle='#d03b3b';c.lineWidth=lw;c.strokeRect(cc,r,1,1)}
+  const s=M.stats;$('mapStat').textContent=`min ${fv(s.min)} · mean ${fv(s.mean)} · max ${fv(s.max)} · ${s.nulls} null cell(s)`;
+  const hg=histogram(M.pref,20),cv=$('cvH'),W_=cv.clientWidth||400,H_=90;cv.width=W_;cv.height=H_;const x=cv.getContext('2d'),mx=Math.max(...hg,1),bw=W_/20;
+  x.clearRect(0,0,W_,H_);hg.forEach((v,i)=>{const bh=(H_-16)*v/mx;x.fillStyle=`rgb(${rampAt(RAMP,(i+.5)/20)})`;x.fillRect(i*bw+1,H_-14-bh,bw-2,bh)});x.fillStyle='#5c5a52';x.font='10px Inter,sans-serif';x.fillText('0',1,H_-2);x.fillText('0.5',W_/2-8,H_-2);x.fillText('1',W_-8,H_-2);
+  drawPick();drawSens()}
+function drawPick(){const M=MP.M,e=$('pickBox');if(!M||!MP.pick){e.innerHTML='<div class="hint">Click the map to read each layer’s contribution at a cell.</div>';return}
+  const {r,c}=MP.pick,i=r*M.ref.nx+c,cs=contributions(M.std,M.w,i),x=M.ref.x0+c*M.ref.dx,y=M.ref.y1-r*M.ref.dy,p=M.pref[i];
+  let h=`<div class="hint">Cell row ${r+1}, column ${c+1} · x ${fv(x)}, y ${fv(y)} · preference <b>${p===p?p.toFixed(4):'null (a layer is null here)'}</b></div><table><thead><tr><th class="l">Criterion</th><th>Value</th><th>Standardised</th><th>Weight</th><th>Contribution</th><th class="l"></th></tr></thead><tbody>`;
+  M.names.forEach((n,k)=>{const q=cs[k];h+=`<tr><td class="l">${esc(n)}</td><td>${fv(M.rz[k][i])}</td><td>${fv(q.s)}</td><td>${f4(q.w)}</td><td><b>${q.c===q.c?q.c.toFixed(4):'null'}</b></td><td class="l"><span class="wbar" style="width:${q.c===q.c?Math.round(120*q.c/Math.max(p,1e-9)):0}px"></span></td></tr>`});
+  e.innerHTML=h+'</tbody></table>'}
+function drawSens(){const e=$('sensT'),M=MP.M,S_=MP.sens;
+  if(!S_){e.innerHTML='';$('sensDWrap').style.display='none';return}
+  let h=`<div class="hint">One weight at a time × ${(1-S_.delta).toFixed(2)} and × ${(1+S_.delta).toFixed(2)}; click a row to map the change<span class="tt" tabindex="0" data-tip="One-at-a-time: each weight × ${(1-S_.delta).toFixed(2)} and × ${(1+S_.delta).toFixed(2)}, all weights renormalised. “Class change” is the share of valid cells that enter or leave the top ${(100*S_.top).toFixed(0)} % (threshold ${fv(S_.thr)} on the base map). Click a row to map the change in preference.">?</span></div><table><thead><tr><th class="l">Criterion</th><th>Weight</th><th>New weight</th><th>Mean |Δ|</th><th>Max |Δ|</th><th>Class change</th></tr></thead><tbody>`;
+  S_.rows.forEach((r,k)=>{h+=`<tr data-k="${k}" style="cursor:pointer${MP.sel===k?';background:var(--alt)':''}"><td class="l">${esc(M.names[r.i])} ${r.factor<1?'−':'+'}${Math.round(Math.abs(1-r.factor)*100)} %</td><td>${f4(M.w[r.i])}</td><td>${f4(r.weight)}</td><td>${r.meanAbs.toFixed(4)}</td><td>${r.maxAbs.toFixed(4)}</td><td>${r.changedPct.toFixed(1)} %</td></tr>`});
+  e.innerHTML=h+'</tbody></table>';
+  if(MP.sel==null){$('sensDWrap').style.display='none';return}
+  const r=S_.rows[MP.sel],d=deltaMap(M.std,M.w,r.i,r.factor);let m=0;for(const v of d)if(v===v&&Math.abs(v)>m)m=Math.abs(v);m=m||1e-9;
+  $('sensDWrap').style.display='';drawField($('cvD'),d.map(v=>v),M.ref.nx,M.ref.ny,-m,m,LUT_D,M.ref);
+  $('sensDLeg').textContent=`Change in preference: ${M.names[r.i]} ${r.factor<1?'−':'+'}${Math.round(Math.abs(1-r.factor)*100)} %: blue ${(-m).toFixed(4)}, light grey 0, red +${m.toFixed(4)}; dark grey = null.`}
+function runSens(){const M=MP.M;if(!M)return;const d=+$('sDel').value/100,t=+$('sTop').value/100;
+  if(!(d>0&&d<1)||!(t>0&&t<1)){banner('Perturbation and top share must be between 0 and 100 %.',true);return}
+  $('sensMsg').textContent='Computing…';setTimeout(()=>{MP.sens=sensitivity(M.std,M.w,{delta:d,top:t});MP.sel=null;$('sensMsg').textContent='';drawSens()},20)}
+function auditNow(){const M=MP.M;let CR=null;if(R){const c=R.res.filter(q=>q.b.labels.length>1).map(q=>q.r.CR);if(c.length&&c.every(isFinite))CR=Math.max(...c)}
+  return auditFile({ref:M.ref,computedBy:STAMP,weightsSource:M.wsrc,CR,nullValues:parseNulls($('nullv').value),stats:Object.assign({},M.stats),
+    sens:MP.sens?{delta:MP.sens.delta,top:MP.sens.top,threshold:MP.sens.thr,rows:MP.sens.rows.map(r=>({criterion:M.names[r.i],factor:r.factor,newWeight:r.weight,meanAbsChange:r.meanAbs,maxAbsChange:r.maxAbs,classChangePct:r.changedPct}))}:null,
+    layers:M.names.map((n,i)=>{const L=lay(n),g=L.grid,q=M.info[i];return{criterion:n,weight:M.w[i],file:L.file,format:g.fmt,geometry:{nx:g.nx,ny:g.ny,dx:g.dx,dy:g.dy,x0:g.x0,y1:g.y1},load:{nullNodes:g.info.nullNodes,nullValuesExcluded:g.info.sentinel,rowsRead:g.info.read,rowsSkipped:g.info.skipped,skipReasons:g.info.reasons},
+      resampled:q.resampled,overlap:q.overlap,nodesNullAfterResampling:q.lost,direction:L.dir?'higher is better':'lower is better',boundsMode:L.mode,lo:L.lo,hi:L.hi,cellsClampedLow:q.clamp.below,cellsClampedHigh:q.clamp.above}})})}
+function saveMap(kind){const M=MP.M;if(!M)return;const g=makeGrid(M.ref.nx,M.ref.ny,M.ref.dx,M.ref.dy,M.ref.x0,M.ref.y1,M.pref,'PREFERENCE');let t,n,mime='text/plain';
+  if(kind==='z'){t=writeZmap(g,{label:'PREFERENCE'});n='preference_map.zmap'}else if(kind==='a'){t=writeEsri(g);n='preference_map.asc'}else if(kind==='x'){t=writeXYZ(g,'preference');n='preference_map_xyz.csv';mime='text/csv'}else{t=JSON.stringify(auditNow(),null,1);n='preference_map_audit.json';mime='application/json'}
+  download(n,t,mime);$('mapExpMsg').textContent='Saved '+n+(kind==='x'?' (null cells are omitted)':'')}
+function exampleLayer(k,nx,ny,dx,x0,y1,hole){const z=new Float64Array(nx*ny);
+  for(let r=0;r<ny;r++)for(let c=0;c<nx;c++){const x=(x0+c*dx-450000)/10000,y=(y1-r*dx-6780000)/10000;let v=Math.sin(x*1.3+k)*Math.cos(y*1.1-k*.7)+.4*Math.sin((x+y)*.8*(k+1));
+    if(hole&&Math.hypot(x-.9*nx*dx/10000,y-.4*ny*dx/10000)<.35*Math.min(nx,ny)*dx/10000)v=NaN;z[r*nx+c]=isNaN(v)?NaN:v*(10+5*k)+50*(k+1)}
+  const g=makeGrid(nx,ny,dx,dx,x0,y1,z,'example'+k);g.fmt='synthetic';return g}
+function loadExampleLayers(){const names=S.crit.map(c=>c.name),geo=[[40,30,500,450000,6795000],[40,30,500,450000,6795000],[32,24,600,450500,6794500],[80,60,250,450000,6795000],[40,30,500,450000,6795000]];
+  names.forEach((n,i)=>{const L=lay(n),q=geo[i%geo.length],g=exampleLayer(i,q[0],q[1],q[2],q[3],q[4],i===1);L.grid=g;L.file='synthetic example';L.text='';L._rk=null;L.mode='minmax';L.lo=L.hi=NaN;L.err='';L.dir=![2,4].includes(i);
+    L.msg=`synthetic grid, ${q[0]} × ${q[1]}, cell ${q[2]} m`+(i===1?', with a null hole':'')+(i===2?' (different geometry: resampled)':'')});mapCompute()}
+function initMap(){
+  $('nullv').value=DEFAULT_NULLS;$('mLeg').style.background=rampCss(RAMP);
+  $('layBox').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const n=S.crit[+b.dataset.i].name;
+    if(b.dataset.act==='file'){MP.fileFor=n;$('gfile').click()}else if(b.dataset.act==='clr'){const L=lay(n);L.grid=null;L.text='';L.msg='';L.err='';L._rk=null;mapCompute()}});
+  $('layBox').addEventListener('change',e=>{const t=e.target,f=t.dataset.f;if(!f)return;const L=lay(S.crit[+t.dataset.i].name);
+    if(f==='dir')L.dir=t.value==='1';else if(f==='mode'){L.mode=t.value}
+    else{const p=parseNumber(t.value);if(p.kind!=='ok'){banner('Not a number.',true);drawLayers();return}L[f]=p.value;L.mode='custom'}
+    mapCompute()});
+  $('gfile').onchange=e=>{const f=e.target.files[0];if(!f||!MP.fileFor)return;const n=MP.fileFor,r=new FileReader();r.onload=()=>loadLayer(n,String(r.result),f.name);r.readAsText(f);e.target.value=''};
+  $('bPasteLoad').onclick=()=>{const n=$('layerSel').value,t=$('gpaste').value;if(!n||!t.trim()){banner('Choose a criterion and paste a grid.',true);return}loadLayer(n,t,'')};
+  $('nullv').addEventListener('change',()=>{Object.keys(MP.layers).forEach(n=>{const L=MP.layers[n];if(L.grid&&L.text)loadLayer(n,L.text,L.file==='pasted text'?'':L.file)});mapCompute()});
+  $('bWf').onclick=()=>$('wfile').click();
+  $('wfile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(r.result);weightsFromFile(o,S.crit.map(c=>c.name));MP.wfile=o;MP.wname=f.name;$('wMsg').textContent='Weights from '+f.name+'.';mapCompute()}catch(x){banner('Cannot use this weights file: '+x.message+'.',true)}};r.readAsText(f);e.target.value=''};
+  $('bWa').onclick=()=>{MP.wfile=null;MP.wname='';$('wMsg').textContent='';mapCompute()};
+  $('cvP').addEventListener('click',e=>{const M=MP.M;if(!M)return;const q=e.currentTarget.getBoundingClientRect();
+    MP.pick={c:Math.max(0,Math.min(M.ref.nx-1,Math.floor((e.clientX-q.left)/q.width*M.ref.nx))),r:Math.max(0,Math.min(M.ref.ny-1,Math.floor((e.clientY-q.top)/q.height*M.ref.ny)))};drawMap()});
+  $('bSens').onclick=runSens;
+  $('sensT').addEventListener('click',e=>{const tr=e.target.closest('tr[data-k]');if(!tr)return;MP.sel=+tr.dataset.k;drawSens()});
+  $('bZ').onclick=()=>saveMap('z');$('bA').onclick=()=>saveMap('a');$('bX').onclick=()=>saveMap('x');$('bAud').onclick=()=>saveMap('j');
+  window.addEventListener('resize',()=>{if(MP.M)drawMap()});
+  mapCompute()}
+
+function init(){
+  let pt;$('paste').addEventListener('input',()=>{clearTimeout(pt);pt=setTimeout(()=>setCriteria($('paste').value,true),300)});
+  $('bEx').onclick=()=>{$('paste').value=EXAMPLE;setCriteria(EXAMPLE,false);S.ahp=JSON.parse(JSON.stringify(EXJ));structure();loadExampleLayers()};
+  $('bClr').onclick=()=>{S.ahp={};structure()};
+  $('ahpBox').addEventListener('change',onAhp);
+  $('bW').onclick=exportJson;$('bCsv').onclick=exportCsv;$('bLoad').onclick=()=>$('jfile').click();
+  $('jfile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>loadJson(r.result);r.readAsText(f);e.target.value=''};
+  document.addEventListener('dragover',e=>e.preventDefault());
+  document.addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{if(/\.json$/i.test(f.name))loadJson(r.result);else{$('paste').value=String(r.result).slice(0,1e5);setCriteria($('paste').value,false)}};r.readAsText(f)});
+  structure();initMap()}
+init();
+
+</script><script id="start-cfg">
+RGM.start({title:'Which criteria matter most?',
+  lead:'List your criteria, then compare them two at a time. The AHP gives their weights with a consistency check, and the weights can be applied to maps (one grid per criterion).',
+  drop:'Type or paste your criteria on the left',note:'one criterion per line — nothing is uploaded',choose:null,sideExample:'bEx',
+  examples:[{label:'Prospect criteria',desc:'Fictitious criteria and judgments, with one grid per criterion',run:document.getElementById('bEx').onclick}],
+  has:()=>document.getElementById('paste').value.trim()!=='',
+  blocks:[['Judgments','A pairwise comparison table on the 1 to 9 scale.'],['Weights','Priority weights and the consistency ratio.'],['Maps','Weighted combination of one grid per criterion into a preference map.']]});
+</script>
+<script id="tt-fix">
+// Hints ("?"): placed below (or above, when the window is too short below) their "?", inside the window, never cut by the scrolling sidebar.
+(function(){
+  function place(t){
+    var r=t.getBoundingClientRect(),vw=document.documentElement.clientWidth,vh=window.innerHeight,cs=getComputedStyle(t,'::after');
+    var px=(parseFloat(cs.paddingLeft)||0)+(parseFloat(cs.paddingRight)||0),py=(parseFloat(cs.paddingTop)||0)+(parseFloat(cs.paddingBottom)||0);
+    var w=Math.min(300,vw-16),x=r.right+6-w;if(x<8)x=Math.max(8,r.left-6);if(x+w>vw-8)x=Math.max(8,vw-8-w);
+    var s=t.style;s.setProperty('--ttx',x+'px');s.setProperty('--ttw',(w-px)+'px');s.setProperty('--tty',(r.bottom+6)+'px');t.classList.add('ttfix');
+    var h=parseFloat(getComputedStyle(t,'::after').height)+py;if(!(h>0))h=vh*0.4;
+    if(r.bottom+6+h>vh-8){var y=r.top-6-h;if(y<8)y=Math.max(8,vh-8-h);s.setProperty('--tty',y+'px')}
+  }
+  function on(e){var t=e.target&&e.target.closest?e.target.closest('.tt'):null;if(t)place(t)}
+  document.addEventListener('mouseover',on);document.addEventListener('focusin',on);
+  document.addEventListener('scroll',function(){var a=document.querySelectorAll('.tt.ttfix');for(var i=0;i<a.length;i++)if(a[i].matches(':hover,:focus'))place(a[i])},true);
+})();
+</script>
+<script id="rgm-js">
+/* rgm: shared "Method & sources" panel for the tool pages. Data object D = {what, method:[html], sources:[[item,source,status]], validation:[html], limits:[html]} */
+(function(D){
+  const css=`
+.rgm-btn{font:inherit;font-size:.8rem;border:1px solid rgba(245,243,237,.55);background:transparent;color:#f5f3ed;border-radius:4px;padding:.2rem .6rem;cursor:pointer;margin-left:8px}
+.rgm-btn:hover,.rgm-btn.on{background:#f5f3ed;color:#4a5a4e;border-color:#f5f3ed}
+#rgm{position:fixed;left:0;right:0;bottom:0;top:56px;overflow:auto;background:var(--bg,#eeece6);color:var(--fg,#232220);z-index:40;display:none;font:14px/1.5 Inter,system-ui,sans-serif}
+#rgm.on{display:block}
+#rgm .rgdoc{max-width:1000px;margin:0 auto;padding:18px 18px 70px}
+#rgm h2{font:600 1.15rem "Space Grotesk",Inter,sans-serif;margin:26px 0 8px}
+#rgm h2:first-child{margin-top:4px}
+#rgm p{max-width:82ch;margin:6px 0}
+#rgm ul{max-width:82ch;margin:6px 0 6px 20px;padding:0}
+#rgm li{margin:4px 0}
+#rgm table{width:100%;border-collapse:collapse;background:var(--card,#f5f3ed);border:1px solid var(--line,#c9c4b6);font-size:.84rem;margin:8px 0 14px}
+#rgm th,#rgm td{text-align:left;vertical-align:top;padding:6px 9px;white-space:normal;border-bottom:1px solid var(--line,#c9c4b6)}
+#rgm th{background:var(--alt,#e2ded3);position:static}
+#rgm td.rgst{white-space:normal;width:12em;min-width:9em}
+#rgm .rgchip{display:inline-block;padding:0 7px;border-radius:9px;font-size:.72rem;font-weight:600;background:#e3dfd2;color:#5c5a52}
+#rgm .rgchip.ok{background:rgba(74,90,78,.2);color:#3a4a3e}
+#rgm .rgchip.warn{background:rgba(168,98,58,.2);color:#8a4e2c}
+#rgm .rgleg{color:var(--mut,#5c5a52);font-size:.78rem;max-width:90ch}
+@media(max-width:700px){#rgm table{display:block;overflow-x:auto}}`;
+  const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
+  const chip=s=>{const l=String(s).toLowerCase(),c=l.startsWith('published')?'ok':(/^(supplied|memory)|not retrieved|to add|to complete|to verify/.test(l)?'warn':'');return `<span class="rgchip ${c}">${s}</span>`};
+  let h='<div class="rgdoc">';
+  h+=`<h2>What it does</h2><p>${D.what}</p>`;
+  if(D.method&&D.method.length)h+='<h2>Method</h2><ul>'+D.method.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  if(D.sources&&D.sources.length){h+='<h2>Sources and status</h2><table><thead><tr><th>Item</th><th>Source</th><th>Status</th></tr></thead><tbody>'+D.sources.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td class="rgst">${chip(r[2])}</td></tr>`).join('')+'</tbody></table>';
+    h+='<p class="rgleg">Status tags: <b>published (read)</b> the content for the number or method concerned was read in the publication or standard; <b>published (metadata verified)</b> the reference exists and its citation (authors, year, title, journal, volume, pages) was checked in Crossref or another scholarly metadata service, but its content was not re-read; <b>to verify</b> a citation that could not be verified, with what is missing; <b>published (second hand)</b> as reported by a secondary page; <b>figure</b> values read off a published figure, not from a table; <b>supplied</b> numbers supplied by the site author, not checked against the paper; <b>derived</b> own derivation from a mass balance or first principles; <b>memory</b> written from memory, not checked; <b>existence confirmed</b> the reference exists (title, year), its content was not read; <b>classical</b> standard method, reference still to add; <b>on the page</b> the rule or default is shown and editable in the tool itself. A reference is listed only when its existence was confirmed; when only the record is known, the details are left out rather than guessed.</p>'}
+  if(D.validation&&D.validation.length)h+='<h2>Validation</h2><ul>'+D.validation.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  if(D.limits&&D.limits.length)h+='<h2>Limits and not implemented</h2><ul>'+D.limits.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  h+=`<p class="rgleg">Last updated ${D.date||'12 October 2026'}.</p></div>`;
+  const box=document.createElement('div');box.id='rgm';box.innerHTML=h;document.body.appendChild(box);
+  const top=document.querySelector('.top'),btn=document.createElement('button');btn.type='button';btn.className='rgm-btn';btn.textContent='Method & sources';
+  const bar=top&&top.querySelector('.bar'),back=top&&Array.from(top.children).find(e=>e.tagName==='A');
+  if(bar)bar.appendChild(btn);else if(top)top.insertBefore(btn,back||null);else{btn.style.cssText='position:fixed;right:10px;top:10px;z-index:50;background:#4a5a4e';document.body.appendChild(btn)}
+  function set(on){box.classList.toggle('on',on);btn.classList.toggle('on',on);btn.textContent=on?'← Back to the tool':'Method & sources';
+    if(on){const r=top?top.getBoundingClientRect():{bottom:0};box.style.top=Math.max(0,Math.round(r.bottom))+'px';box.scrollTop=0}}
+  btn.onclick=()=>set(!box.classList.contains('on'));
+  // ---- Tools menu: switch between the tool pages without going back to the site
+  (function(){
+    const CAT=[['Workflow canvas',[['Workflow canvas','workflow']]],['0 · Prepare the data',[['LAS checker','las-checker'],['LAS merge','las-merge'],['Log predictor','logpred'],['ZMAP checker','zmap-checker'],['Plot digitizer','digitizer'],['Continuous map digitizer','mapdigitizer'],['Discrete map digitizer','discretemap'],['Well-log digitizer','logdigitizer']]],['1 · Stratigraphic and depositional framework',[['Log correlation (DTW)','logcorr'],['Lithology from well logs','lithology'],['Multimineral solver','multimineral'],['TR cycles','tr-cycles'],['GDE map generator','gdemap3']]],['2 · Map the play',[['Map interpolation','gridding'],['Facies mapping','facies'],['Variogram','variogram'],['Grid attributes','gridattr']]],['3 · Source rock and charge',[['Rock-Eval QC','rockeval'],['Source rock potential','source'],['TOC from well logs','toclog'],['Biomarkers','biomarkers'],['Chromatogram','chromatogram'],['Ternary diagram','ternary'],['PVT fluid behaviour','pvt']]],['4 · Burial, heat and timing',[['BHT correction','bht'],['Compaction fit','compaction'],['Burial history (1D)','burial'],['Source rock kinetics','kinetics'],['Thermal maturity','maturity'],['Petroleum system events','psec']]],['5 · Prospect: volumes and risk',[['Distribution fitting','distfit'],['Contact and well POS','wellpos'],['Gas volumetrics','gasvol'],['CO2 storage capacity','co2'],['Prospect risking','risking'],['POS map','posmap'],['Traps and drainage areas','drainage']]],['6 · Portfolio and decision',[['Portfolio consolidation','portfolio'],['Decision tree & VOI','voi'],['Fiscal regimes','fiscal'],['MCDA AHP','mcda-ahp'],['MCDA PROMETHEE','mcda-promethee'],['Field development screening','fdp'],['Decline curve analysis','dca']]],['7 · Utilities',[['Colour-blind check','cvd'],['Convex & concave hulls','hull'],['Clustering','clustering']]]];
+    const top=document.querySelector('.top');if(!top)return;
+    const cur=(location.pathname.replace(/\/index\.html$/,'/').split('/').filter(Boolean).pop()||'');
+    const st=document.createElement('style');st.textContent=`
+.rgnav{position:relative;display:inline-block}
+.rgnav>button{font:inherit;font-size:.8rem;border:1px solid rgba(245,243,237,.55);background:transparent;color:#f5f3ed;border-radius:4px;padding:.2rem .6rem;cursor:pointer}
+.rgnav>button:hover,.rgnav>button[aria-expanded=true]{background:#f5f3ed;color:#4a5a4e;border-color:#f5f3ed}
+.rgnav .rgmenu{display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:80;background:#f5f3ed;color:#232220;border:1px solid #c9c4b6;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.22);padding:12px 14px;width:max-content;max-width:min(92vw,760px);font:13px/1.4 Inter,system-ui,sans-serif;columns:2 230px;column-gap:22px}
+.rgnav.on .rgmenu{display:block}
+.rgnav .rgmenu h3{font:600 .72rem Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:#5c5a52;margin:0 0 4px;break-after:avoid}
+.rgnav .rgmenu div{break-inside:avoid;margin-bottom:12px}
+.rgnav .rgmenu a{display:block;color:#232220;text-decoration:none;border:0;opacity:1;font-size:.84rem;padding:3px 6px;border-radius:4px}
+.rgnav .rgmenu a:hover{background:#e2ded3}
+.rgnav .rgmenu a.cur{background:rgba(74,90,78,.18);font-weight:600}
+.rgnav .rgmenu a.home{margin-bottom:10px;border-bottom:1px solid #c9c4b6;border-radius:0;column-span:all}
+@media(max-width:700px){.rgnav{position:static}.rgnav .rgmenu{position:fixed;left:8px;right:8px;top:56px;width:auto;max-width:none;columns:1;max-height:calc(100vh - 70px);overflow:auto}}`;
+    document.head.appendChild(st);
+    const w=document.createElement('span');w.className='rgnav';
+    const b=document.createElement('button');b.type='button';b.textContent='Tools ▾';b.setAttribute('aria-haspopup','true');b.setAttribute('aria-expanded','false');
+    const m=document.createElement('nav');m.className='rgmenu';m.setAttribute('aria-label','Tools');
+    m.innerHTML='<a class="home" href="../">← Back to the site</a>'+CAT.map(([c,l])=>'<div><h3>'+c+'</h3>'+l.map(([n,s])=>'<a href="../'+s+'/"'+(s===cur?' class="cur" aria-current="page"':'')+'>'+n+'</a>').join('')+'</div>').join('');
+    w.appendChild(b);w.appendChild(m);
+    const h1=top.querySelector('h1');if(h1&&h1.nextSibling)top.insertBefore(w,h1.nextSibling);else top.appendChild(w);
+    const set=on=>{w.classList.toggle('on',on);b.setAttribute('aria-expanded',on?'true':'false')};
+    b.onclick=e=>{e.stopPropagation();set(!w.classList.contains('on'))};
+    document.addEventListener('click',e=>{if(!w.contains(e.target))set(false)});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&w.classList.contains('on')){set(false);b.focus()}});
+  })();
+
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&box.classList.contains('on'))set(false)});
+  window.addEventListener('resize',()=>{if(box.classList.contains('on'))set(true)});
+})
+({"what":"Runs entirely in your browser: nothing you enter leaves your machine. Analytic Hierarchy Process for the weights of criteria: Saaty pairwise comparison matrix (1 to 9 scale), principal eigenvector weights, λmax, consistency index and ratio, two-level groups, and a JSON weights file for the MCDA PROMETHEE page. Alternatives are not ranked here. The weights can then weight maps: one grid per criterion is standardised to 0–1 and combined by weighted linear combination into a preference map (0 to 1), with a one-at-a-time weight sensitivity and map exports.","method":["<b>Pairwise judgments.</b> Each cell states how much more important the row criterion is than the column criterion on the Saaty scale (1, 3, 5, 7, 9 and the values in between); the lower triangle is the reciprocal.","<b>AHP.</b> Weights are the principal right eigenvector of the reciprocal judgment matrix (power iteration); the geometric-mean approximation is shown for comparison. λmax, CI = (λmax − n)/(n − 1), CR = CI/RI with Saaty's random indices (n ≤ 10). With groups, global weight = group weight × local weight.","<b>Consistency hints.</b> When CR ≥ 0.10 the page names the pair whose judgment departs most from the ratio of the two weights implied by the others, and what that ratio is.","<b>Weights file.</b> Export writes a JSON file (format mcda-ahp-weights): criteria with their global weights (adding up to 1), λmax, CI, CR (null when not available), the judgments and the date. The MCDA PROMETHEE page imports it and matches criteria by name; Load JSON here restores the criteria and judgments. A CSV with the weights and the consistency figures is also offered.","<b>Layers.</b> One grid per criterion (ZMAP+, Surfer ASCII DSAA, ESRI ASCII grid, x y z text on a regular lattice; null values are the format's own plus an editable list, default −999, −999.25, −9999, 9999, 1e30, 1.70141e38, each exclusion counted in the load message; x y z text uses the same number decoding as the PROMETHEE page: decimal comma, thousands separators, header, missing and below-detection values counted with line numbers). The first criterion's grid sets the geometry; the others are resampled onto it by bilinear interpolation (stated on the page and in the audit file) and the load fails when a grid covers less than 50 % of it. A node outside a source grid, or next to a null node, becomes null.","<b>Standardisation.</b> Each layer is scaled linearly between a low and a high bound, values outside being clamped: s = (v − low)/(high − low) (higher is better) or 1 − that (lower is better). Bounds default to the minimum and maximum, or to the 2nd and 98th percentiles (linear interpolation), and can be edited. The number of clamped cells is written to the audit file.","<b>Preference map.</b> P = Σ w<sub>i</sub> s<sub>i</sub> in each cell, with the weights of the AHP computed on the page (global weights adding up to 1) or of a weights file matched by criterion name; P lies between 0 and 1. A cell that is null in any layer, whatever its weight, is null in the result: it is never counted as 0. Clicking the map gives the value, standardised value, weight and contribution w<sub>i</sub> s<sub>i</sub> of each layer at that cell.","<b>Sensitivity.</b> One at a time, each weight is multiplied by 0.8 and 1.2 (editable) and all weights are renormalised to 1. The page gives the mean and maximum absolute change of P, the share of valid cells that enter or leave the top 20 % class (the 80th percentile of the valid cells is recomputed for each perturbation, so the class always holds 20 % of the area), and the map of the change in P for a selected row.","<b>Exports.</b> The preference map as ZMAP+, ESRI ASCII grid or CSV XYZ (null cells omitted from the CSV, written as the null value in the two grid formats), and an audit JSON (format mcda-ahp-preference-map): layers, files, formats, geometries, resampling, directions, bounds, clamped cells, weights and their source, CR, null policy, map statistics and the sensitivity table if it was run."],"sources":[["AHP: reciprocal judgment matrix, 1–9 scale, principal right eigenvector","Saaty, T.L. (1977), A scaling method for priorities in hierarchical structures, Journal of Mathematical Psychology 15(3), 234–281, <a href=\"https://doi.org/10.1016/0022-2496(77)90033-5\" target=\"_blank\" rel=\"noopener\">doi:10.1016/0022-2496(77)90033-5</a>; Saaty, R.W. (1987), The analytic hierarchy process—what it is and how it is used, Mathematical Modelling 9(3–5), 161–176, <a href=\"https://doi.org/10.1016/0270-0255(87)90473-8\" target=\"_blank\" rel=\"noopener\">doi:10.1016/0270-0255(87)90473-8</a>","published (metadata verified)"],["Consistency index CI = (λmax − n)/(n − 1), CR = CI/RI, acceptance limit 0.10","Saaty (1977) and Saaty, R.W. (1987), as above (the 0.10 limit is the usual attribution to Saaty; not re-read). Statistical review of the consistency criterion and of the random indices: Alonso, J.A. &amp; Lamata, M.T. (2006), Consistency in the analytic hierarchy process: a new approach, International Journal of Uncertainty, Fuzziness and Knowledge-Based Systems 14(4), 445–459, <a href=\"https://doi.org/10.1142/s0218488506004114\" target=\"_blank\" rel=\"noopener\">doi:10.1142/s0218488506004114</a>","published (metadata verified)"],["Random indices RI(3…10) = 0.58, 0.90, 1.12, 1.24, 1.32, 1.41, 1.45, 1.49","Table attributed to Saaty (Saaty, R.W. 1987 above); the table itself was not read in the publication. Order of magnitude checked by simulation. Alonso &amp; Lamata (2006) give a recomputed table; its values were not compared here","published (metadata verified); table values not read"],["Geometric-mean approximation of the AHP weights (shown for comparison)","Crawford, G. &amp; Williams, C. (1985), A note on the analysis of subjective judgment matrices, Journal of Mathematical Psychology 29(4), 387–405, <a href=\"https://doi.org/10.1016/0022-2496(85)90002-1\" target=\"_blank\" rel=\"noopener\">doi:10.1016/0022-2496(85)90002-1</a>","published (metadata verified)"],["Rank reversal of AHP rankings of alternatives (background; this page ranks no alternatives)","Belton, V. &amp; Gear, T. (1983), On a short-coming of Saaty's method of analytic hierarchies, Omega 11(3), 228–230, <a href=\"https://doi.org/10.1016/0305-0483(83)90047-6\" target=\"_blank\" rel=\"noopener\">doi:10.1016/0305-0483(83)90047-6</a>; Saaty, T.L. (1987), Rank generation, preservation, and reversal in the analytic hierarchy decision process, Decision Sciences 18(2), 157–177, <a href=\"https://doi.org/10.1111/j.1540-5915.1987.tb01514.x\" target=\"_blank\" rel=\"noopener\">doi:10.1111/j.1540-5915.1987.tb01514.x</a>","published (metadata verified)"],["Weighted linear combination of standardised map layers (suitability overlay), its assumptions and good practice","Malczewski, J. (2000), On the use of weighted linear combination method in GIS: common and best practice approaches, Transactions in GIS 4(1), 5–22, <a href=\"https://doi.org/10.1111/1467-9671.00035\" target=\"_blank\" rel=\"noopener\">doi:10.1111/1467-9671.00035</a>","published (metadata verified)"],["GIS-based multicriteria decision analysis, AHP weights applied to map layers (background)","Malczewski, J. (2006), GIS-based multicriteria decision analysis: a survey of the literature, International Journal of Geographical Information Science 20(7), 703–726, <a href=\"https://doi.org/10.1080/13658810600661508\" target=\"_blank\" rel=\"noopener\">doi:10.1080/13658810600661508</a>","published (metadata verified)"],["Linear min–max standardisation with bounds and clamping, bilinear resampling, one-at-a-time weight perturbation","Standard operations; the bounds, the clamp, the 2–98 percentile option and the top-20 % class test are choices of this page, not taken from a publication","on the page (no publication)"],["Numerical check of the weights","Independent recomputation with numpy (eigen-decomposition), on the Saaty 3×3 case; a software check, not a source of the method","on the page (no publication)"],["Weights file for the MCDA PROMETHEE page","Site construction: JSON file with format mcda-ahp-weights, written here and read by the MCDA PROMETHEE page","on the page (no publication)"]],"validation":["Regression test scripts/mcda_ahp_test.mjs: Saaty 3×3 [[1,3,5],[1/3,1,3],[1/5,1/3,1]] gives w 0.6370/0.2583/0.1047, λmax 3.0385, CR 0.0332; a consistent 4×4 gives CR 0; above 10 criteria CR is not a number (shown as n/a); the weights file holds the weights, the consistency figures and the judgments.","AHP weights, λmax and CR identical to numpy eigen-decomposition.","Regression test scripts/mcda_ahp_map_test.mjs: a 3×3 case with two layers and weights 0.7/0.3 (one reversed) matches the hand-computed preference (0.3, 0.5, 0.7 at the corners and centre); a null in one layer stays null; bilinear resampling reproduces a linear field exactly and gives null outside the source grid or next to a null node; ZMAP+, ESRI ASCII and CSV XYZ files written by the page are read back with the same geometry, orientation and nulls; Surfer ASCII reading; null values counted, candidate null values only warned; XYZ with header, semicolon and decimal comma, with missing and text rows counted and numbered; weights file matching by name; sensitivity with a zero perturbation gives no change."],"limits":["The consistency ratio is not computed above 10 criteria (the random-index table stops at n = 10 and no extended table was verified): it is shown as n/a.","The pairwise matrix compares criteria only: judgments of alternatives under each criterion and the resulting AHP ranking of alternatives are not implemented. Fuzzy AHP is not implemented either.","Weights are those of a single set of judgments: there is no aggregation of several decision makers.","The preference map is a compensatory weighted linear combination: a high score on one criterion can offset a low score on another (no veto or threshold, no ordered weighted averaging). The AHP weights assume the criteria are independent; correlated layers count twice.","Scaling is linear between two bounds: no sigmoid or fuzzy membership, no non-monotonic (optimum-range) criteria. The bounds, not only the weights, decide the result.","Spatial uncertainty is not propagated: the layers are taken as exact, bilinear resampling smooths them, and the sensitivity analysis varies the weights only (one at a time, not jointly, and not the bounds or the data). Planar grids: no geodesic correction; all grids must share one coordinate system.","x y z text must lie on a regular lattice. The MCDA PROMETHEE page ranks alternatives against each other and does not produce maps."],"date":"27 November 2026"});
+</script>
+<p id="build-stamp" style="margin:0;padding:14px 12px 18px;text-align:center;font:11px/1.4 system-ui,sans-serif;color:#8a867b;letter-spacing:.02em">Last updated <time datetime="2026-12-17T18:47:41Z">2026-12-17 18:47 UTC</time><span id="build-size"></span> · <a href="../privacy/" style="color:inherit">Privacy</a></p><style>@media print{#build-stamp{display:none}}</style><script>(function(){var t=document.querySelector('#build-stamp time');if(!t)return;var d=new Date(t.getAttribute('datetime'));if(isNaN(d))return;try{t.textContent=d.toLocaleString(undefined,{year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}catch(e){}})();(function(){var s=document.getElementById('build-size');if(!s||!window.fetch)return;fetch('../' + 'site-size.json').then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.bytes>0)s.textContent=' \u00b7 '+(j.bytes/1e6).toFixed(1)+' MB'}).catch(function(){})})()</script></body></html>

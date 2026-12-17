@@ -1,0 +1,850 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Biomarker ratios</title>
+<link rel="canonical" href="https://RomainGiboreau.github.io/My_Website/biomarkers/">
+<meta name="description" content="Biomarker ratios and plots from GC-MS peak areas or ready-made ratios: Pr/n-C17 vs Ph/n-C18, Pr/Ph vs DBT/P, sterane ternary, maturity ratios, depth profiles. Runs entirely in your browser.">
+<link rel="stylesheet" href="../stylesheets/fonts.css">
+<style>
+
+:root{--bg:#eeece6;--card:#f5f3ed;--alt:#e2ded3;--fg:#232220;--mut:#5c5a52;--line:#c9c4b6;--acc:#4a5a4e;--acc2:#a8623a}
+html{color-scheme:light only}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,sans-serif}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;margin:0}
+.top{background:var(--acc);color:#f5f3ed;display:flex;gap:6px 24px;flex-wrap:wrap;align-items:baseline;justify-content:space-between;padding:12px 18px}
+.top h1{font-size:1.15rem;font-weight:700}
+.top a{color:#f5f3ed;opacity:.88;font-size:.85rem;text-decoration:none;border-bottom:1px solid rgba(245,243,237,.45)}
+.layout{display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px;padding:14px 16px 32px}
+.side{display:flex;flex-direction:column;gap:12px;min-width:0}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.panel h2{font-size:.95rem;font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:8px}
+.panel h2 .n{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--acc);color:#f5f3ed;font-size:.72rem}
+.hint{color:var(--mut);font-size:.78rem;margin:2px 0 8px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
+button,select,input[type=text],input[type=number]{font:inherit;font-size:.85rem;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:4px;padding:.3rem .55rem}
+button{cursor:pointer;background:var(--card)}
+button:hover{border-color:var(--acc)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#f5f3ed}
+button.on{background:var(--alt);border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+button:disabled{opacity:.5;cursor:default}
+.grid2{display:grid;grid-template-columns:auto 1fr 90px;gap:4px 8px;align-items:center;font-size:.82rem}
+.grid2 input{width:100%}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--line)}
+.dot.ok{background:var(--acc)}
+.stage{position:relative;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;height:max(430px,64vh);touch-action:none}
+canvas#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tools{position:absolute;left:8px;top:8px;display:flex;gap:6px;z-index:2}
+.tools button{background:rgba(245,243,237,.94)}
+#loupe{position:absolute;right:8px;top:8px;width:150px;height:150px;border:2px solid var(--acc);border-radius:6px;background:#fff;z-index:2;display:none;image-rendering:pixelated}
+.ro{position:absolute;left:8px;bottom:8px;background:rgba(245,243,237,.94);border:1px solid var(--line);border-radius:4px;padding:2px 8px;font-size:.78rem;color:var(--mut);z-index:2;font-variant-numeric:tabular-nums}
+.drop{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--mut);pointer-events:none;padding:24px}
+.drop b{font-family:"Space Grotesk",Inter,sans-serif;font-size:1.1rem;color:var(--fg)}
+.msg{font-size:.8rem;color:var(--mut);min-height:1.2em}
+.msg.err{color:var(--acc2)}
+.dpanel{margin-top:12px}
+.tw{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:6px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:.8rem;font-variant-numeric:tabular-nums}
+th,td{padding:3px 8px;text-align:right;border-bottom:1px solid var(--line)}
+th{position:sticky;top:0;background:#d6d1c2;font-family:"Space Grotesk",Inter,sans-serif;font-weight:600}
+tbody tr{cursor:pointer}tbody tr.sel{background:rgba(74,90,78,.16)}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.sw{display:inline-block;width:22px;height:22px;border-radius:4px;border:1px solid var(--line);vertical-align:middle;background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/8px 8px}
+label.inl{display:flex;gap:6px;align-items:center;font-size:.82rem}
+.note{color:var(--mut);font-size:.74rem;line-height:1.4;margin-top:10px}
+.panel h2{cursor:pointer;user-select:none;margin-bottom:0}
+.panel h2 .tt{margin-left:auto}
+.panel h2 .chev{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--mut);transition:transform .15s}
+.panel.collapsed h2 .chev{transform:rotate(-90deg)}
+.panel .body{margin-top:6px}
+.panel.collapsed .body{display:none}
+.tt{position:relative;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--mut);font:600 .68rem Inter,sans-serif;cursor:help;flex:none}
+.tt:hover,.tt:focus{border-color:var(--acc);color:var(--acc);outline:none}
+.tt::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);right:-6px;width:260px;padding:8px 10px;background:var(--fg);color:#f5f3ed;border-radius:6px;font:400 .76rem/1.4 Inter,sans-serif;text-align:left;white-space:normal;box-shadow:0 4px 14px rgba(0,0,0,.22);z-index:20;opacity:0;visibility:hidden;transition:opacity .12s;pointer-events:none}
+.tt:hover::after,.tt:focus::after{opacity:1;visibility:visible}
+.top .tt{background:transparent;border-color:rgba(245,243,237,.55);color:#f5f3ed}
+.top .tt:hover,.top .tt:focus{border-color:#fff;color:#fff}
+.top .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.top .bar select,.top .bar button{padding:.2rem .5rem;font-size:.8rem}
+.top .bar button.pri{background:#f5f3ed;color:var(--acc);border-color:#f5f3ed}
+.top .bar label{display:flex;gap:4px;align-items:center;font-size:.8rem}
+.top .bar .msg{color:#f5f3ed;opacity:.9;min-height:0;font-size:.78rem}
+.top{align-items:center}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+
+.stage{position:relative;height:max(520px,76vh)}
+.banner{pointer-events:none;position:absolute;left:50%;top:10px;transform:translateX(-50%);max-width:80%;z-index:3;background:var(--fg);color:#f5f3ed;border-radius:6px;padding:7px 14px;font-size:.84rem;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.banner.err{background:var(--acc2)}
+.panel h2{cursor:pointer;user-select:none;margin-bottom:0}
+.panel h2 .tt{margin-left:auto}
+.panel h2 .chev{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--mut);transition:transform .15s}
+.panel.collapsed h2 .chev{transform:rotate(-90deg)}
+.panel .body{margin-top:6px}.panel.collapsed .body{display:none}
+.tt{position:relative;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--mut);font:600 .68rem Inter,sans-serif;cursor:help;flex:none}
+.tt:hover,.tt:focus{border-color:var(--acc);color:var(--acc);outline:none}
+.tt::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);right:-6px;width:280px;padding:8px 10px;background:var(--fg);color:#f5f3ed;border-radius:6px;font:400 .76rem/1.4 Inter,sans-serif;text-align:left;white-space:normal;box-shadow:0 4px 14px rgba(0,0,0,.22);z-index:20;opacity:0;visibility:hidden;transition:opacity .12s;pointer-events:none}
+.tt:hover::after,.tt:focus::after{opacity:1;visibility:visible}
+.top .tt{background:transparent;border-color:rgba(245,243,237,.55);color:#f5f3ed}
+.top .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.top .bar button{padding:.2rem .5rem;font-size:.8rem}
+.top .bar button.pri{background:#f5f3ed;color:var(--acc);border-color:#f5f3ed}
+.top .bar label{display:flex;gap:4px;align-items:center;font-size:.8rem}
+.top .bar .msg{color:#f5f3ed;opacity:.9;min-height:0;font-size:.78rem}
+.top{align-items:center}
+.side{position:sticky;top:8px;align-self:start;max-height:calc(100vh - 16px);overflow-y:auto;padding-right:2px}
+textarea{width:100%;font:12px/1.35 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:4px;padding:6px;resize:vertical;white-space:pre}
+.pg{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:center;font-size:.82rem;margin:4px 0}.pg input,.pg select{width:100%}
+.g3{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:4px 8px;align-items:center;font-size:.82rem}.g3 input{width:100%}
+canvas.v{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:4px;margin-top:6px}
+table.cvt{width:100%;font-size:.76rem;margin-top:6px}table.cvt th,table.cvt td{padding:2px 5px;text-align:right}table.cvt th:first-child,table.cvt td:first-child{text-align:left}
+table.cvt tr.best td{background:rgba(74,90,78,.18);font-weight:600}table.cvt .err{color:var(--acc2);text-align:left}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}.side{position:static;max-height:none}}
+
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tabs button{padding:.35rem .9rem}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:12px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px 8px 8px;position:relative;min-width:0}
+.card h3{font:600 .86rem "Space Grotesk",Inter,sans-serif;margin:2px 4px 2px;display:flex;align-items:center;gap:6px}
+.card h3 .sp{margin-left:auto}
+.card h3 button{padding:.05rem .4rem;font-size:.72rem}
+.card canvas{width:100%;height:340px;display:block}
+.card.wide{grid-column:1/-1}.card.wide canvas{height:460px}
+.legend{display:flex;gap:4px 14px;flex-wrap:wrap;font-size:.8rem;margin:0 0 10px;color:var(--mut)}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;border:1px solid #232220;vertical-align:-1px;margin-right:4px}
+.legend i.x{border:none;background:none;width:auto;height:auto;font-style:normal;color:#9a968a;font-weight:700;margin-right:3px}
+.legend b{color:var(--fg);font-weight:600;margin-right:2px}.legend .lgsep{width:1px;background:var(--line);align-self:stretch}.legend i.grad{width:90px;height:10px;border-radius:3px;border:1px solid var(--line);vertical-align:-1px}.legend i.sq{border-radius:2px}.legend i.ln{width:20px;height:0;border:none;border-top:2px solid;border-radius:0;vertical-align:3px}
+.hint .tt::after,.tt.r::after{right:auto;left:-6px}.hint .tt{display:inline-grid;vertical-align:middle;margin-left:4px}
+.side .hint{position:relative}.side .hint .tt{position:static}.side .hint .tt::after{left:0;right:0;width:auto;top:calc(100% + 4px)}
+#tip{position:fixed;z-index:50;pointer-events:none;background:var(--fg);color:#f5f3ed;border-radius:6px;padding:5px 9px;font-size:.76rem;line-height:1.35;display:none;max-width:300px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.chip{display:inline-block;padding:0 7px;border-radius:9px;font-size:.72rem;font-weight:600}
+.chip.ok{background:rgba(74,90,78,.2);color:#3a4a3e}.chip.warn{background:rgba(168,98,58,.2);color:#8a4e2c}.chip.masked{background:#e3dfd2;color:#5c5a52}.chip.excluded{background:#d8c9c2;color:#7a3a2a}
+.rules{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:start;font-size:.8rem}
+.rules .r{display:contents}.rules input[type=number]{width:62px;padding:.1rem .3rem}.rules select{padding:.1rem .2rem;font-size:.76rem}
+.rules .act{display:block;margin-top:2px}
+.sum{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 10px}.sum div{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:.8rem}.sum b{font:700 1.2rem "Space Grotesk",Inter,sans-serif;display:block}
+.tw.tall{max-height:62vh}
+td.l,th.l{text-align:left}
+.pane{display:none}.pane.on{display:block}
+.empty{padding:40px 16px;text-align:center;color:var(--mut)}
+/* Hints: the sticky sidebar scrolls (overflow-y:auto also clips x) and some "?" sit near the window edges, so the tt-fix script places every hint in fixed position inside the window */
+.tt.ttfix::after{position:fixed!important;left:var(--ttx)!important;right:auto!important;top:var(--tty)!important;bottom:auto!important;width:var(--ttw)!important;margin:0!important;z-index:60}
+</style><script data-goatcounter="https://romaingiboreau.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+<style id="rgm-start-css">
+/* Shared start screen and example menu (scripts/shared/start.css, synced into every tool page by scripts/sync_start.mjs). Do not edit inside a page. */
+.rgm-wrap{position:absolute;inset:0;z-index:20;background:var(--bg);overflow:auto;padding:0 0 12px}
+.rgm-empty{position:relative}
+.intro{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:28px 30px;max-width:900px}
+.intro h2{font:700 1.7rem/1.2 "Space Grotesk",Inter,sans-serif;margin:0 0 8px}
+.intro p{color:var(--mut);max-width:62ch;margin:0 0 18px}
+.intro .dz{border:2px dashed var(--line);border-radius:10px;padding:26px 18px;text-align:center;margin-bottom:22px}
+.intro .dz b{font:600 .95rem "Space Grotesk",Inter,sans-serif;color:var(--fg)}
+.intro .dz .dzn{color:var(--mut);font-size:.84rem}
+.intro .dz .row{justify-content:center;margin-top:10px}
+.intro .dz button{padding:.45rem 1rem;font-size:.9rem}
+.intro dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px 26px;margin:0}
+.intro dt{font:600 .9rem "Space Grotesk",Inter,sans-serif;margin-bottom:2px}
+.intro dd{margin:0;color:var(--mut);font-size:.82rem}
+body.dragging .intro .dz{border-color:var(--acc);background:rgba(74,90,78,.08)}
+.exsplit{display:inline-flex;vertical-align:middle}
+.exsplit>button:first-child{border-top-right-radius:0;border-bottom-right-radius:0}
+.exsplit>.excar{border-top-left-radius:0;border-bottom-left-radius:0;border-left-width:0;padding-left:.45rem;padding-right:.45rem;font-size:.7rem;line-height:1}
+.exmenu{position:fixed;z-index:1000;min-width:240px;max-width:340px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 22px rgba(0,0,0,.18);padding:4px;display:flex;flex-direction:column;text-align:left}
+.exmenu[hidden]{display:none}
+.exmenu button.exitem{display:block;width:100%;text-align:left;background:transparent;border:0;border-radius:6px;padding:6px 9px;font:inherit;color:var(--fg);cursor:pointer}
+.exmenu button.exitem:hover,.exmenu button.exitem:focus{background:var(--alt);outline:0}
+.exmenu .exitem b{display:block;font-weight:600;font-size:.84rem}
+.exmenu .exitem small{display:block;color:var(--mut);font-size:.74rem;line-height:1.3;margin-top:1px}
+.exmenu .extag{display:inline-block;margin-left:6px;padding:0 .4rem;border:1px solid var(--line);border-radius:999px;font-size:.66rem;font-weight:500;color:var(--mut);vertical-align:1px}
+.exmenu .exsep{font-size:.68rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);padding:6px 9px 2px}
+</style><script id="rgm-start">
+// Shared start screen and example menu (scripts/shared/start.js, synced into every tool page by scripts/sync_start.mjs). Do not edit inside a page.
+// RGM.examples(button, list): one example -> the button runs it; several -> the same button runs list[0] (the default) and a caret opens the menu of all.
+//   list item: {label, desc, tag, run}.   RGM.startCard(cfg): the card as a DOM node.   RGM.start(cfg): card laid over the page's main area while cfg.has() is false.
+//   cfg: {title, lead, drop, note, choose (function, or id of an <input type=file>, or null), chooseLabel, examples, exLabel, blocks:[[title,text]], has, host, sideExample (button id)}
+(function(){
+  var W=window.RGM=window.RGM||{};
+  function el(t,c,h){var e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e}
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  var menu=null,menuFor=null;
+  function closeMenu(){if(menu){menu.hidden=true;menuFor=null}}
+  function openMenu(anchor,list){
+    if(!menu){menu=el('div','exmenu');menu.hidden=true;menu.setAttribute('role','menu');document.body.appendChild(menu)}
+    if(menuFor===anchor&&!menu.hidden){closeMenu();return}
+    menu.innerHTML='';var group=null;
+    list.forEach(function(it){
+      if(it.group&&it.group!==group){group=it.group;menu.appendChild(el('div','exsep',esc(group)))}
+      var b=el('button','exitem','<b>'+esc(it.label)+(it.tag?'<span class="extag">'+esc(it.tag)+'</span>':'')+'</b>'+(it.desc?'<small>'+esc(it.desc)+'</small>':''));
+      b.type='button';b.setAttribute('role','menuitem');b.onclick=function(){closeMenu();it.run()};menu.appendChild(b)});
+    menu.hidden=false;menuFor=anchor;
+    var r=anchor.getBoundingClientRect(),vw=document.documentElement.clientWidth,vh=window.innerHeight;
+    var w=menu.offsetWidth,h=menu.offsetHeight,x=Math.min(Math.max(8,r.left),vw-w-8),y=r.bottom+4;
+    if(y+h>vh-8)y=Math.max(8,r.top-4-h);
+    menu.style.left=x+'px';menu.style.top=y+'px';
+    var f=menu.querySelector('button');if(f)f.focus()}
+  document.addEventListener('click',function(e){if(menu&&!menu.hidden&&!menu.contains(e.target)&&!(e.target.closest&&e.target.closest('.exsplit')))closeMenu()});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')closeMenu()});
+  addEventListener('resize',closeMenu);
+  W.examples=function(btn,list){
+    if(typeof btn==='string')btn=document.getElementById(btn);
+    if(!btn||!list||!list.length)return btn;
+    btn.type='button';
+    btn.onclick=function(){closeMenu();list[0].run()};
+    if(list.length<2)return btn;
+    var wrap=el('span','exsplit');btn.parentNode.insertBefore(wrap,btn);wrap.appendChild(btn);
+    var car=el('button','excar','▾');car.type='button';car.title='Choose an example';car.setAttribute('aria-label','Choose an example');car.setAttribute('aria-haspopup','true');
+    car.onclick=function(e){e.stopPropagation();openMenu(wrap,list)};wrap.appendChild(car);
+    btn.title=(btn.title?btn.title+' — ':'')+'default example: '+list[0].label;
+    return wrap};
+  // Replaces a <select> of named examples (first option = placeholder) by the same button + menu; picking runs the page's own change handler.
+  W.examplesFromSelect=function(sel){
+    if(typeof sel==='string')sel=document.getElementById(sel);
+    if(!sel)return;
+    var list=[].slice.call(sel.options).filter(function(o){return o.value!==''}).map(function(o){return{label:o.textContent,run:function(){sel.value=o.value;sel.dispatchEvent(new Event('change'))}}});
+    var b=el('button','','Example');b.id=sel.id+'Btn';b.title='Load an example';sel.parentNode.insertBefore(b,sel);sel.hidden=true;sel.style.display='none';
+    return W.examples(b,list)};
+  function chooseFn(c){if(typeof c==='function')return c;if(typeof c==='string')return function(){var i=document.getElementById(c);if(i)i.click()};return null}
+  W.startCard=function(cfg){
+    var s=el('section','intro rgm-start');
+    s.appendChild(el('h2','',esc(cfg.title)));
+    if(cfg.lead)s.appendChild(el('p','',esc(cfg.lead)));
+    var dz=el('div','dz');
+    dz.appendChild(el('b','',esc(cfg.drop||'Drop files here')));
+    if(cfg.note)dz.appendChild(el('div','dzn',esc(cfg.note)));
+    var row=el('div','row'),ch=chooseFn(cfg.choose);
+    if(ch){var b=el('button','pri',esc(cfg.chooseLabel||'Choose files…'));b.type='button';b.onclick=ch;row.appendChild(b)}
+    if(cfg.examples&&cfg.examples.length){var e=el('button','',esc(cfg.exLabel||'Try the example'));row.appendChild(e);W.examples(e,cfg.examples)}
+    if(row.childNodes.length)dz.appendChild(row);
+    s.appendChild(dz);
+    if(cfg.blocks&&cfg.blocks.length){var dl=el('dl');cfg.blocks.forEach(function(b){dl.appendChild(el('div','','<dt>'+esc(b[0])+'</dt><dd>'+esc(b[1])+'</dd>'))});s.appendChild(dl)}
+    return s};
+  W.start=function(cfg){
+    var host=typeof cfg.host==='string'?document.querySelector(cfg.host):(cfg.host||document.querySelector('main'));
+    if(!host)return;
+    if(cfg.sideExample!==false&&cfg.examples){var sb=document.getElementById(cfg.sideExample||'bExample');if(sb){sb.textContent='Example';sb.classList.remove('pri');W.examples(sb,cfg.examples)}}
+    var wrap=el('div','rgm-wrap');wrap.appendChild(W.startCard(cfg));host.appendChild(wrap);
+    var last=null;
+    function sync(){var e=!cfg.has();if(e===last)return;last=e;wrap.hidden=!e;host.classList.toggle('rgm-empty',e);host.style.minHeight=e?(wrap.firstChild.offsetHeight+12)+'px':''}
+    var q=0;function later(){if(!q)q=requestAnimationFrame(function(){q=0;sync()})}
+    new MutationObserver(later).observe(document.body,{childList:true,subtree:true,characterData:true});
+    document.addEventListener('change',later,true);document.addEventListener('click',function(){setTimeout(sync,0);later()},true);
+    if(window.ResizeObserver)new ResizeObserver(function(){if(!wrap.hidden)host.style.minHeight=(wrap.firstChild.offsetHeight+12)+'px'}).observe(wrap.firstChild);
+    sync();W.startSync=sync;return wrap};
+  addEventListener('dragover',function(){document.body.classList.add('dragging')});
+  addEventListener('dragleave',function(e){if(!e.relatedTarget)document.body.classList.remove('dragging')});
+  addEventListener('drop',function(){document.body.classList.remove('dragging')});
+})();
+</script><script id="rgm-a11y">
+// SPDX-License-Identifier: GPL-3.0-or-later
+/* Accessible names for form controls. Source of truth for the <script id="rgm-a11y"> block copied into the tool pages by scripts/sync_a11y.mjs.
+   Every input / select / textarea that has no accessible name (no <label>, aria-label, aria-labelledby or title) gets an aria-label (data-a11y="auto"), taken from
+   its context: table column header + row label, else the text just before it, else the text of its container, else its placeholder, else its id.
+   Nothing visible changes. Controls created later by the page (tables rebuilt with innerHTML) are handled by a MutationObserver. */
+(function(){
+var SKIP={hidden:1,button:1,submit:1,reset:1,image:1};
+function clean(s){return(s||'').replace(/\s+/g,' ').replace(/[?:*]+\s*$/,'').trim()}
+function own(el){ // visible text of el without its controls, hints ("?"), scripts and styles
+  var c=el.cloneNode(true),k=c.querySelectorAll('select,textarea,input,button,script,style,.tt,svg,canvas,option');
+  for(var i=0;i<k.length;i++)k[i].parentNode.removeChild(k[i]);
+  return clean(c.textContent);
+}
+function named(e){
+  if((e.getAttribute('aria-label')||'').trim()||e.getAttribute('aria-labelledby')||(e.title||'').trim())return true;
+  return !!(e.labels&&e.labels.length&&[].some.call(e.labels,function(l){return clean(l.textContent)}));
+}
+function before(e){ // text of the previous siblings, nearest first, stopping at another control
+  var n=e.previousSibling,t='';
+  while(n){
+    if(n.nodeType===3)t=n.textContent+t;
+    else if(n.nodeType===1){
+      if(/^(INPUT|SELECT|TEXTAREA|BUTTON|BR|TABLE)$/.test(n.tagName)&&clean(t))break;
+      if(/^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(n.tagName)){n=n.previousSibling;continue}
+      t=own(n)+' '+t;
+    }
+    if(clean(t))break;
+    n=n.previousSibling;
+  }
+  return clean(t);
+}
+function cellName(e){
+  var td=e.closest('td,th'),tr=td&&td.parentNode,tb=tr&&tr.closest('table');
+  if(!td||!tb)return '';
+  var idx=0,c=td.previousElementSibling;while(c){idx+=c.colSpan||1;c=c.previousElementSibling}
+  var head='',rows=tb.tHead?tb.tHead.rows:[],hr=rows.length?rows[rows.length-1]:null;
+  if(!hr&&tb.rows.length&&tb.rows[0]!==tr&&tb.rows[0].querySelector('th'))hr=tb.rows[0];
+  if(hr){var p=0;for(var i=0;i<hr.cells.length;i++){var w=hr.cells[i].colSpan||1;if(idx>=p&&idx<p+w){head=own(hr.cells[i]);break}p+=w}}
+  var row='',f=tr.cells[0];
+  if(f&&f!==td){row=own(f);if(!row){var fi=f.querySelector('input[type=text],input:not([type]),select');if(fi)row=clean(fi.value||(fi.selectedOptions&&fi.selectedOptions[0]&&fi.selectedOptions[0].text))}}
+  var own1=td.children.length===1?'':before(e);
+  return clean([head,own1,row?'(row '+row+')':''].filter(Boolean).join(' '));
+}
+function nameOf(e){
+  var s=cellName(e);if(s)return s;
+  s=before(e);if(s)return s;
+  if(e.type==='checkbox'||e.type==='radio'){var a=e.nextSibling;s=a&&a.nodeType===3?clean(a.textContent):'';if(s)return s}
+  for(var p=e.parentElement,d=0;p&&d<3&&p!==document.body;p=p.parentElement,d++){s=own(p);if(s&&s.length<=70)return s}
+  if(e.placeholder)return clean(e.placeholder);
+  if(e.type==='file')return 'Open file';
+  return e.id||e.name||e.type||e.tagName.toLowerCase();
+}
+function run(root){
+  var a=(root||document).querySelectorAll('input,select,textarea');
+  for(var i=0;i<a.length;i++){var e=a[i];
+    if(SKIP[e.type]||named(e))continue;
+    var s=nameOf(e);if(s.length>90)s=s.slice(0,87)+'…';
+    e.setAttribute('aria-label',s);e.setAttribute('data-a11y','auto');
+  }
+}
+var tm=0;function later(){clearTimeout(tm);tm=setTimeout(function(){run()},120)}
+function start(){run();new MutationObserver(later).observe(document.body,{childList:true,subtree:true})}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+window.RGA11Y={run:run};
+})();
+</script></head><body>
+<div class="top"><h1>Biomarker ratios &amp; plots</h1>
+ <div class="bar"><span style="opacity:.85;font-size:.8rem">Export</span>
+  <button class="pri" id="bCopy" title="Copy the ratio table (tab-separated) for Excel">Copy ratios</button>
+  <button id="bCsv">Ratios CSV</button><span class="msg" id="exportMsg"></span>
+  <span class="tt" tabindex="0" data-tip="Everything runs locally in your browser: your data never leave it. Give either ready-made ratios, or peak areas / heights from GC and GC-MS (the page computes the ratios), or both: a ratio found in the file is used as such, otherwise it is recomputed from the peaks. Plots appear for the ratios that are available.">?</span></div>
+ <a href="https://romaingiboreau.github.io/My_Website/">← Back to site</a></div>
+<div class="layout">
+<aside class="side">
+ <section class="panel"><h2><span class="n">1</span>Data<i class="chev"></i></h2>
+  <div class="body"><textarea id="paste" rows="6" placeholder="Sample&#9;Depth&#9;Pr&#9;Ph&#9;nC17&#9;nC18&#9;Ts&#9;Tm&#10;…   or   Sample&#9;Pr/Ph&#9;Ts/Tm&#9;…" spellcheck="false"></textarea>
+  <input type="file" id="file" accept=".csv,.txt,.tsv,.dat,text/*" hidden>
+  <div class="row"><button class="pri" id="bOpen">Open file…</button><button id="bExample">Example</button></div>
+  <div class="pg"><span title="Values equal to one of these are excluded (not used as data) and counted. Empty the field to keep every value.">Null value(s)</span><input type="text" id="nulls" value="-999, -999.25, -9999, 9999, 1e30, 1.70141e38" spellcheck="false"></div>
+  <div class="msg" id="dataMsg">No data yet.</div><div class="msg" id="dataNote"></div></div></section>
+ <section class="panel"><h2><span class="n">2</span>Columns<span class="tt" tabindex="0" data-tip="Columns are recognised from their names; reassign any of them. Peak names: Pr, Ph, nC17, nC18, Ts, Tm, C29 and C30 hopanes (H29, H30), gammacerane, oleanane, C31–C35 hopanes (S and R epimers for C31 and C32, totals for C33–C35), ααα 20R steranes C27, C28, C29 (St27, St28, St29), C29 ααα 20S, C29 αββ 20R and 20S, DBT, phenanthrene, 1-, 2-, 3- and 9-methylphenanthrene, C26 and C28 triaromatic steroids 20S and 20R (TAS26S, TAS26R, TAS28S, TAS28R), C19, C20, C19+C20, C21 and C23 tricyclic terpanes (TT19, TT20, TT1920, TT21, TT23). All peaks of one kind must be in the same unit (area or height).">?</span><i class="chev"></i></h2>
+  <div class="body"><div class="msg" id="mapSum" style="margin-bottom:6px"></div><div class="pg" id="mapId"></div>
+   <details><summary style="cursor:pointer;font-size:.82rem;margin:6px 0">Ratios already in the file</summary><div class="pg" id="mapR"></div></details>
+   <details><summary style="cursor:pointer;font-size:.82rem;margin:6px 0">Peaks (areas or heights)</summary><div class="pg" id="mapP"></div></details></div></section>
+ <section class="panel"><h2><span class="n">3</span>Display<i class="chev"></i></h2>
+  <div class="body"><div class="pg"><span>Colour by</span><select id="colby"><option value="group">Group</option><option value="depth">Depth</option></select></div>
+  <label class="inl" title="Rc = 0.6 MPI-1 + 0.4 is calibrated for Ro 0.65-1.35 % only (MPI-1 0.42 to 1.58). Outside, the computed Rc is hidden unless this is ticked."><input type="checkbox" id="rcall">Show Rc outside its calibrated domain (Ro 0.65–1.35 %)</label>
+  <label class="inl"><input type="checkbox" id="abq" checked>Interpretation charts (source facies, maturity fields)</label>
+  <div class="pg"><span>Sterane ternary fields</span><select id="sfs"><option value="paper">Review, Fig. 13 (digitised)</option><option value="both">Both sets</option><option value="hm">Huang &amp; Meinschein (schematic)</option></select></div></div></section>
+</aside>
+<main>
+ <div class="tabs"><button class="on" data-t="plots">Crossplots</button><button data-t="prof">Depth profiles</button><button data-t="free">Free crossplot</button><button data-t="tab">Ratios table</button></div>
+ <div class="legend" id="legend"></div>
+ <div class="pane on" id="t_plots"><div class="cards" id="cards"></div></div>
+ <div class="pane" id="t_prof"><div class="row" id="profSel" style="gap:4px 14px"></div><div class="cards"><div class="card wide"><h3>Depth profiles<span class="sp"></span><button data-png="cvProf">PNG</button></h3><canvas id="cvProf"></canvas></div></div></div>
+ <div class="pane" id="t_free"><div class="pg" style="max-width:560px"><span>X</span><select id="fx"></select><span>Y</span><select id="fy"></select></div><div class="cards"><div class="card wide"><h3>Free crossplot<span class="sp"></span><button data-png="cvFree">PNG</button></h3><canvas id="cvFree"></canvas></div></div></div>
+ <div class="pane" id="t_tab"><div class="msg" id="tabMsg"></div><div class="tw tall"><table id="ratT"></table></div></div>
+</main></div>
+
+<script id="bm-core">
+/* bm-core: pure logic of the interpretation charts (no DOM). Tested by scripts/biomarkers_test.mjs.
+   Fields of the four charts below were digitised from the figures of a review (Ogbesejana et al. 2023, RSC Adv. 13, 25635-25659):
+   Fig. 10 (Pr/n-C17 vs Ph/n-C18), Fig. 12 (C19-20 / C21 / C23 tricyclic terpanes), Fig. 13 (C27-C28-C29 steranes) and the C26/C28 TAS plot.
+   They are qualitative guides drawn by the authors over their own data, read off the images to about +/-1 % (ternary), +/-0.01 (TAS ratios), +/-0.02 decade (log-log). */
+(function(g){
+const SQ3=Math.sqrt(3);
+// ---- ternary: a = bottom-left vertex, b = top vertex, c = bottom-right vertex; unit side, origin at the bottom-left vertex
+const xy=(a,b,c)=>{const t=a+b+c;a/=t;b/=t;c/=t;return[c+b/2,b*SQ3/2]};
+const bary=(x,y)=>{const b=y*2/SQ3,c=x-b/2;return[1-b-c,b,c]};
+// ---- geometry
+const inEllipse=(x,y,E)=>{const th=(E.rot||0)*Math.PI/180,c=Math.cos(th),s=Math.sin(th),u=(x-E.cx)*c+(y-E.cy)*s,v=-(x-E.cx)*s+(y-E.cy)*c;return(u/E.a)**2+(v/E.b)**2<=1};
+const inPoly=(x,y,P)=>{let k=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const[xi,yi]=P[i],[xj,yj]=P[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)k=!k}return k};
+const centroid=P=>{let A=0,cx=0,cy=0;for(let i=0,j=P.length-1;i<P.length;j=i++){const f=P[j][0]*P[i][1]-P[i][0]*P[j][1];A+=f;cx+=(P[j][0]+P[i][0])*f;cy+=(P[j][1]+P[i][1])*f}return[cx/(3*A),cy/(3*A)]};
+const ellipsePts=(E,n)=>{n=n||90;const th=(E.rot||0)*Math.PI/180,c=Math.cos(th),s=Math.sin(th),o=[];for(let k=0;k<=n;k++){const t=2*Math.PI*k/n,u=E.a*Math.cos(t),v=E.b*Math.sin(t);o.push([E.cx+u*c-v*s,E.cy+u*s+v*c])}return o};
+// ---- (a) C26/C28 20R TAS vs C26/C28 20S TAS: three ellipses (data coordinates, x = 20S ratio, y = 20R ratio); axis-aligned (fitted rotation < 0.1 deg)
+const TAS={x:[0,0.7],y:[0,1],labels:[{t:'A',x:0.284,y:0.478},{t:'B',x:0.5246,y:0.737},{t:'C',x:0.284,y:0.795}],fields:[
+ {id:'A',name:'freshwater lacustrine oils',cx:0.2833,cy:0.5192,a:0.1296,b:0.1237,rot:0},
+ {id:'B',name:'freshwater / saline / brackish lacustrine oils',cx:0.4768,cy:0.7307,a:0.1047,b:0.1637,rot:0},
+ {id:'C',name:'saline / brackish lacustrine oils',cx:0.2866,cy:0.7612,a:0.073,b:0.0971,rot:0}]};
+const classTAS=(s20,r20)=>TAS.fields.filter(E=>inEllipse(s20,r20,E)).map(E=>E.id);
+// ---- (b) C19-20 TT / C21 TT / C23 TT (% , sum 100): four zones, vertices [C19-20, C21, C23]
+const TT={names:['C19-20 TT','C21 TT','C23 TT'],zones:[
+ {id:1,name:'marine / saline lacustrine',col:'#8d6b6b',pts:[[26.8,35.1,38.1],[4.7,35.1,60.2],[24.8,15,60.2],[46.9,15,38.1]]},
+ {id:2,name:'freshwater lacustrine',col:'#232220',pts:[[19.9,60.3,19.8],[9.9,60.3,29.8],[9.9,50.1,40],[33.8,26.2,40],[43.7,26.2,30.1],[43.7,36.5,19.8]]},
+ {id:3,name:'swamp',col:'#3b6ea5',pts:[[68.3,30,1.7],[60.3,30,9.7],[60.3,19.9,19.8],[80.2,0,19.8],[93.8,4.5,1.7]]},
+ {id:4,name:'fluvial / deltaic',col:'#c0392b',pts:[[49.9,30,20.1],[34.2,30,35.8],[44.1,20.1,35.8],[59.8,20.1,20.1]]}]};
+const zonePlane=z=>z.pts.map(p=>xy(...p));
+const classTT=(a,b,c)=>{const q=xy(a,b,c);return TT.zones.filter(z=>inPoly(q[0],q[1],zonePlane(z))).map(z=>z.id)};
+// ---- (c) steranes: ellipses of the review's Fig. 13 in plane coordinates (unit side; a = C27 at bottom left, b = C28 at the top, c = C29 at bottom right); axis-aligned
+const STER={names:['C27','C28','C29'],fields:[
+ {id:'II',grp:'II',name:'lacustrine (algae)',cx:0.4882,cy:0.362,a:0.0829,b:0.226,rot:0},
+ {id:'T',grp:'T',name:'transitional',cx:0.6162,cy:0.3669,a:0.0476,b:0.1779,rot:0},
+ {id:'I',grp:'I',name:'terrestrial (higher plant)',cx:0.7227,cy:0.1896,a:0.0985,b:0.1775,rot:0},
+ {id:'IVp',grp:'IV',name:'open marine (phytoplankton)',cx:0.2835,cy:0.2324,a:0.107,b:0.1308,rot:0},
+ {id:'IVz',grp:'IV',name:'open marine (zooplankton)',cx:0.2487,cy:0.0953,a:0.1343,b:0.0759,rot:0}],
+ // labels as printed in the figure (plane coordinates of the text centres); III (estuarine / bay) is a label without a drawn boundary
+ labels:[{t:'II',x:0.487,y:0.5194},{t:'Algae',x:0.487,y:0.4648},{t:'III',x:0.4849,y:0.0627},{t:'IV',x:0.2686,y:0.1394},{t:'Phytoplankton',x:0.2848,y:0.2344},{t:'Zooplankton',x:0.2465,y:0.0829},{t:'I',x:0.7678,y:0.2062},{t:'Higher plant',x:0.7092,y:0.1374},{t:'Transitional',x:0.6062,y:0.4163,rot:-90}]};
+const classSter=(a,b,c)=>{const q=xy(a,b,c),o=[];for(const E of STER.fields)if(inEllipse(q[0],q[1],E)&&!o.includes(E.grp))o.push(E.grp);return o};
+// ---- (d) Pr/n-C17 (y) vs Ph/n-C18 (x), log-log: four diagonal lines, three arrows, labels (all in data coordinates)
+// line: two end points; log10 y = k log10 x + c through them (slopes 0.95-1.09: hand-drawn, not iso-Pr/Ph lines)
+const PRPH={x:[0.1,10],y:[0.1,100],
+ lines:[{x:[0.1,3.46],y:[2.098,100]},{x:[0.1,10],y:[0.45,37.5]},{x:[0.1,10],y:[0.133,11.2]},{x:[0.4,10],y:[0.102,2.152]}],
+ arrows:[{id:'maturation',x:[0.58,0.171],y:[49.42,13.03]},{id:'oxidizing',x:[1.946,0.751],y:[2.346,18.83]},{id:'reducing',x:[1.737,4.176],y:[6.198,1.008]}],
+ // text centres; 'a' = index of the line or arrow the text runs along (arrows: 10 + index)
+ labels:[{t:'Terrestrial (coals)',x:3.005,y:27.56,a:1},{t:'Mixed organic matter',x:0.481,y:1.228,a:1},{t:'transitional environment',x:0.558,y:1.054,a:1},{t:'Algal marine',x:0.477,y:0.292,a:2},{t:'Reducing environment',x:0.673,y:0.308,a:2},{t:'Biodegradation',x:3.276,y:0.332,a:3},{t:'Maturation',x:0.33,y:20.84,a:10},{t:'Oxidizing',x:0.965,y:9.365,a:11},{t:'Reducing',x:2.823,y:1.915,a:12}],
+ regions:['above the upper line','terrestrial (coals)','mixed organic matter, transitional','algal marine, reducing','biodegradation']};
+const lineEq=L=>{const k=(Math.log10(L.y[1])-Math.log10(L.y[0]))/(Math.log10(L.x[1])-Math.log10(L.x[0]));return{k,c:Math.log10(L.y[0])-k*Math.log10(L.x[0])}};
+const lineY=(L,x)=>{const e=lineEq(L);return Math.pow(10,e.k*Math.log10(x)+e.c)};
+// region index = number of lines the point lies below (0 above the upper line ... 4 below the lowest line)
+const classPrPh=(phc18,prc17)=>{if(!(phc18>0&&prc17>0))return -1;let n=0;for(const L of PRPH.lines)if(prc17<lineY(L,phc18))n++;return n};
+// ---- decoding of numbers and tables (shared contract A), null values (C), failed load (B)
+const normName=s=>String(s).toLowerCase().replace(/\u03b1/g,'a').replace(/\u03b2/g,'b').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
+const MISSING=/^(|-+|n\.?d\.?|nd|na|n\/a|nan|null)$/i;
+// parseNumber(text,{decimalComma}) -> {value,kind:'ok'|'missing'|'below'|'text',limit?,ambiguous?}
+function parseNumber(text,o){o=o||{};let s=String(text==null?'':text).replace(/\u00a0/g,' ').trim().replace(/[\u2212\u2013\u2014]/g,'-');
+  if(MISSING.test(s))return{value:null,kind:'missing'};
+  if(s[0]==='<'){const p=parseNumber(s.slice(1),o);return{value:null,kind:'below',limit:p.kind==='ok'?p.value:null}}
+  s=s.replace(/^\+/,'');let m;
+  if(/^-?\d{1,3}( \d{3})+([.,]\d+)?$/.test(s))s=s.replace(/ /g,'');
+  if(/^-?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(s))return{value:+s,kind:'ok'};
+  if(/^-?\d{1,3}(\.\d{3})+,\d+$/.test(s))return{value:+s.replace(/\./g,'').replace(',','.'),kind:'ok'};
+  if(/^-?\d{1,3}(,\d{3}){2,}(\.\d+)?$/.test(s)||/^-?\d{1,3}(,\d{3})+\.\d+$/.test(s))return{value:+s.replace(/,/g,''),kind:'ok'};
+  if(/^-?\d{1,3},\d{3}$/.test(s))return o.decimalComma?{value:+s.replace(',','.'),kind:'ok',ambiguous:true}:{value:+s.replace(',',''),kind:'ok',ambiguous:true};
+  if(/^-?\d*,\d+(e[-+]?\d+)?$/i.test(s))return{value:+s.replace(',','.'),kind:'ok'};
+  return{value:null,kind:'text'}}
+// a decimal comma is in use when some cell has a comma followed by a number of digits other than three
+const detectDecimalComma=cells=>cells.some(c=>{const t=String(c).trim().replace(/^[-+\u2212]/,'');return/^\d*,\d+(e[-+]?\d+)?$/i.test(t)&&!/^\d*,\d{3}$/.test(t)});
+// choose tab, ';', whitespace or ',' : the one giving the same number (>= 2) of fields on at least 80 % of the non-empty lines
+function detectDelimiter(lines){const L=lines.filter(l=>l.trim());if(!L.length)return null;
+  const ok=f=>{const c=L.map(f),fr={};c.forEach(n=>fr[n]=(fr[n]||0)+1);let best=0,bn=0;for(const n in fr)if(fr[n]>best){best=fr[n];bn=+n}return bn>=2&&best>=0.8*L.length};
+  const q=l=>l.replace(/"[^"]*"/g,'x');
+  if(ok(l=>l.split('\t').length))return'\t';
+  if(ok(l=>q(l).split(';').length))return';';
+  const dec=L.some(l=>/\d,\d{1,2}(?!\d)/.test(l)),com=ok(l=>q(l).split(',').length),ws=ok(l=>l.trim().split(/\s+/).length);
+  if(com&&!dec)return',';
+  if(ws)return' ';
+  if(com)return',';
+  if(L.some(l=>l.includes('\t')))return'\t';
+  if(L.some(l=>l.includes(';')))return';';
+  return null}
+// parseTable(text,minCols) -> {head,units,rows,nc,sep,dc} or {err}
+function parseTable(text,minCols){minCols=minCols||2;
+  const lines=String(text).replace(/\r/g,'').split('\n').map(l=>l.replace(/\s+$/,'')).filter(l=>l.trim()&&!/^(#|\/\/)/.test(l.trim()));if(!lines.length)return{err:'Empty input.'};
+  const sep=detectDelimiter(lines);if(!sep)return{err:`At least ${minCols} columns are needed.`};
+  const split=l=>{if(sep===','||sep===';'){const o=[];let c='',qt=false;for(const ch of l){if(ch==='"')qt=!qt;else if(ch===sep&&!qt){o.push(c);c=''}else c+=ch}o.push(c);return o.map(s=>s.trim())}
+    return(sep===' '?l.trim().split(/\s+/):l.split(sep)).map(s=>s.trim().replace(/^"|"$/g,''))};
+  let rows=lines.map(split);const nc=Math.max(...rows.map(r=>r.length));if(nc<minCols)return{err:`At least ${minCols} columns are needed.`};
+  const isN=s=>parseNumber(s,{decimalComma:true}).kind==='ok';
+  const numFrac=r=>r.filter(s=>s!==''&&isN(s)).length/Math.max(1,r.filter(s=>s!=='').length);
+  let head=null,units=null;if(numFrac(rows[0])<0.5){head=rows.shift();if(rows.length>1&&numFrac(rows[0])<0.34&&rows[0].every(s=>s===''||!isN(s)))units=rows.shift()}
+  if(!rows.length)return{err:'The file has a header but no data row.'};
+  if(!head)head=Array.from({length:nc},(_,i)=>'col '+(i+1));while(head.length<nc)head.push('col '+(head.length+1));
+  rows=rows.map(r=>{while(r.length<nc)r.push('');return r});
+  const dc=sep===';'||detectDecimalComma([].concat(...rows));
+  return{head,units,rows,nc,sep,dc}}
+// failed load never keeps the previous data: the caller replaces its dataset by the result (table null on error)
+function tryLoad(text){const t=parseTable(text,2);return t.err?{table:null,err:t.err}:{table:t,err:null}}
+// null values
+const parseNulls=s=>String(s==null?'':s).split(/[;\s]+|,(?=\s)/).map(x=>x.trim()).filter(Boolean).map(x=>parseNumber(x,{decimalComma:false})).filter(p=>p.kind==='ok').map(p=>p.value);
+const isNull=(v,L)=>L.some(s=>Math.abs(v-s)<=1e-9*Math.max(1,Math.abs(s)));
+// ---- column recognition: spec = ordered [key, regex]; the first unused column whose normalised name matches wins.
+// Peak keys (starting 'p_') also match when a trailing area / height word is removed.
+const stripUnit=n=>n.replace(/(peak)?(area|height|ht)$/,'');
+function detectMap(heads,spec){const used=new Set(),map={},nm=heads.map(normName);
+  for(const [key,re] of spec){let j=-1;for(let i=0;i<nm.length;i++){if(used.has(i))continue;if(re.test(nm[i])||(key.startsWith('p_')&&stripUnit(nm[i])!==nm[i]&&re.test(stripUnit(nm[i])))){j=i;break}}if(j>=0)used.add(j);map[key]=j}
+  return map}
+// sterane columns: %C27 %C28 %C29 / C27 C28 C29 / C27 sterane are the percentages; peaks only with St27, 20R, aaa or area
+const RE={
+ pc27:/^(pc27|c27pct|c27pc|c27percent|pctc27|c27|c27st|c27ster|c27steranes?)$/,pc28:/^(pc28|c28pct|c28pc|c28percent|pctc28|c28|c28st|c28ster|c28steranes?)$/,pc29:/^(pc29|c29pct|c29pc|c29percent|pctc29|c29|c29st|c29ster|c29steranes?)$/,
+ st27:/^(st27|s27|c27|c27r|c2720r|c27aaar|c27aaa20r)$/,st28:/^(st28|s28|c28|c28r|c2820r|c28aaar|c28aaa20r)$/,st29:/^(st29|s29|c29|c29r|c2920r|c29aaar|c29aaa20r)$/,
+ st29s:/^(st29s|s29s|c29s|c2920s|c29aaas|c29aaa20s)$/,st29bbr:/^(st29bbr|s29bbr|c29bbr|c29bb20r|c29abb20r|c29abbr)$/,st29bbs:/^(st29bbs|s29bbs|c29bbs|c29bb20s|c29abb20s|c29abbs)$/};
+// ---- Rc = 0.6 MPI-1 + 0.4 is calibrated for Ro 0.65-1.35 %, i.e. MPI-1 between (0.65-0.4)/0.6 and (1.35-0.4)/0.6
+const RC={lo:(0.65-0.4)/0.6,hi:(1.35-0.4)/0.6};
+const rc=(m,force)=>isFinite(m)&&(force||(m>=RC.lo-1e-12&&m<=RC.hi+1e-12))?0.6*m+0.4:NaN;
+// percentages given as fractions in some rows: a row whose three finite values sum to 0.9-1.1 is converted to percent
+const normPct=v=>{if(v.every(isFinite)){const s=v[0]+v[1]+v[2];if(s>0.9&&s<1.1)return{vals:v.map(x=>x*100),scaled:true}}return{vals:v.slice(),scaled:false}};
+g.BM={SQ3,xy,bary,inEllipse,inPoly,centroid,ellipsePts,TAS,classTAS,TT,zonePlane,classTT,STER,classSter,PRPH,lineEq,lineY,classPrPh,normName,parseNumber,detectDecimalComma,detectDelimiter,parseTable,tryLoad,parseNulls,isNull,detectMap,RE,RC,rc,normPct};
+})(typeof window!=='undefined'?window:globalThis);
+</script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const toN=s=>{const p=BM.parseNumber(s,{decimalComma:!!(D.table&&D.table.dc)});return p.kind==='ok'?p.value:NaN};
+const fmt=v=>!isFinite(v)?'–':(Math.abs(v)>=1e5||(Math.abs(v)<1e-3&&v!==0))?v.toExponential(2):String(+v.toPrecision(5));
+const f3=v=>isFinite(v)?String(+v.toFixed(3)):'';
+function rng(seed){let s=seed>>>0;return()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+let banT=null;function banner(m,err){let b=$('banner');if(!b){b=document.createElement('div');b.id='banner';document.body.appendChild(b);b.style.cssText='position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:60;pointer-events:none;border-radius:6px;padding:7px 14px;font-size:.84rem;box-shadow:0 4px 14px rgba(0,0,0,.25);color:#f5f3ed;max-width:80%'}
+  b.textContent=m;b.style.background=err?'#a8623a':'#232220';b.style.display='block';clearTimeout(banT);banT=setTimeout(()=>{b.style.display='none'},err?9000:3500)}
+// download-begin
+function download(name,data,mime){const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type:mime||'text/plain;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+// download-end
+function copyText(t,ok){if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(()=>banner(ok||'Copied.'),()=>fallbackCopy(t,ok));else fallbackCopy(t,ok)}
+function fallbackCopy(t,ok){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');banner(ok||'Copied.')}catch(e){banner('Copy failed.',true)}a.remove()}
+const csvCell=(v,sep)=>{v=v==null?'':String(v);return(v.includes(sep)||v.includes('"')||v.includes('\n'))?'"'+v.replace(/"/g,'""')+'"':v};
+document.querySelectorAll('.panel>h2').forEach(h=>h.addEventListener('click',e=>{if(e.target.closest('.tt'))return;h.parentElement.classList.toggle('collapsed')}));
+// ---- table parsing: BM.parseTable (tab, ;, , or whitespace separated; optional header and units row)
+const normName=BM.normName;
+// ---- plotting engine ----------------------------------------------------------------
+// ---- colour scales (same method as the burial page; every palette and ramp checked with a palette validator)
+// PAL: categorical palette (identity of groups / series) in a FIXED order, never cycled: beyond 8 entries the others share the grey
+// OTHER and are identified by the legend and the hover. Colour follows the entity (its index in the full list), not its rank on screen.
+const PAL=['#2a78d6','#eb6834','#1baf7a','#eda100','#e87ba4','#008300','#6250d6','#e34948'],OTHER='#9a968a';
+const catCol=i=>i>=0&&i<PAL.length?PAL[i]:OTHER;
+function oklch(L,C,h){const f=c=>{const a=c*Math.cos(h*Math.PI/180),b=c*Math.sin(h*Math.PI/180),l=(L+.3963377774*a+.2158037573*b)**3,m=(L-.1055613458*a-.0638541728*b)**3,q=(L-.0894841775*a-1.291485548*b)**3;
+  return[4.0767416621*l-3.3077115913*m+.2309699292*q,-1.2684380046*l+2.6097574011*m-.3413193965*q,-.0041960863*l-.7034186147*m+1.707614701*q]};
+  let c=C,v=f(c);for(let i=0;i<40&&!v.every(x=>x>=-1e-4&&x<=1+1e-4);i++){c*=.95;v=f(c)}
+  return'#'+v.map(x=>{x=Math.min(1,Math.max(0,x));x=x<=.0031308?12.92*x:1.055*x**(1/2.4)-.055;return Math.round(x*255).toString(16).padStart(2,'0')}).join('')}
+const rgba=(hex,a)=>`rgba(${parseInt(hex.slice(1,3),16)},${parseInt(hex.slice(3,5),16)},${parseInt(hex.slice(5,7),16)},${a})`;
+// ordered categories: one hue, lightness evenly stepped, light = low / shallow, dark = high / deep (2 to 9 steps; above 9 neighbours share a step)
+// continuous depth: sequential one-hue blue, light = shallow, dark = deep. Interpretation fields are drawn in ink and named by their labels (the data points carry the colours)
+const seqCol=u=>{u=Math.min(1,Math.max(0,u));return oklch(.77-.5*u,.06+.08*u,250)},FLD='#5c5a52';
+function ordRamp(n,h,C){const m=Math.max(1,Math.min(9,n)),r=Array.from({length:m},(_,i)=>oklch(m>1?.77-.52*i/(m-1):.5,C||.11,h==null?250:h));return i=>r[Math.min(m-1,Math.floor(i*m/Math.max(1,n)))]}
+function niceStep(r,n){const raw=r/n,p=Math.pow(10,Math.floor(Math.log10(raw))),m=raw/p;return(m<1.5?1:m<2.25?2:m<3.5?2.5:m<7.5?5:10)*p}
+function lin(lo,hi,n){const st=niceStep(hi-lo,n),a=Math.ceil(lo/st-1e-9)*st,t=[];for(let v=a;v<=hi+st*1e-9;v+=st)t.push(+v.toPrecision(12));return t}
+function logt(lo,hi){const t=[];for(let e=Math.floor(Math.log10(lo));e<=Math.ceil(Math.log10(hi));e++)for(const m of[1,2,5]){const v=m*Math.pow(10,e);if(v>=lo*0.999&&v<=hi*1.001)t.push(v)}return t}
+const tickTxt=v=>(Math.abs(v)>=1e5||(Math.abs(v)<1e-2&&v!==0))?v.toExponential(0):String(+v.toPrecision(6));
+function tipEl(){let t=$('tip');if(!t){t=document.createElement('div');t.id='tip';document.body.appendChild(t)}return t}
+/* spec: {title, ylab, ylim, yrev, ylog, panels:[{xlab,xlim,xlog,pts:[{x,y,c,g(rey),info}],lines:[{x:[],y:[],c,w,dash,label}],vlines:[{v,c,label}],hlines:[{v,c,label}]}], sq(uare)} */
+function drawChart(cv,spec){
+  const dpr=window.devicePixelRatio||1,W=cv.clientWidth||600,H=cv.clientHeight||340;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.fillStyle='#fff';x.fillRect(0,0,W,H);
+  const P=spec.panels,np=P.length,L=58,R=10,T=spec.title?22:10,B=44,gap=np>1?10:0,pw=(W-L-R-gap*(np-1))/np,ph=H-T-B;
+  const fin=Number.isFinite;
+  // shared y range
+  let ys=[];for(const p of P){for(const q of p.pts)if(fin(q.y))ys.push(q.y);for(const l of p.lines||[])for(const v of l.y)if(fin(v))ys.push(v)}
+  let [y0,y1]=spec.ylim||[Math.min(...ys),Math.max(...ys)];if(!fin(y0)||!fin(y1)){y0=0;y1=1}if(y0===y1){y0-=1;y1+=1}
+  if(!spec.ylim){const pd=(y1-y0)*0.04;if(spec.ylog){y0/=1.15;y1*=1.15}else{y0-=pd;y1+=pd}}
+  const fy=spec.ylog?Math.log10:v=>v,ya=fy(y0),yb=fy(y1),py=v=>spec.yrev?T+(fy(v)-ya)/(yb-ya)*ph:T+ph-(fy(v)-ya)/(yb-ya)*ph;
+  x.font='11px Inter,sans-serif';x.textBaseline='middle';cv._hits=[];
+  if(spec.title){x.fillStyle='#232220';x.font='600 12px "Space Grotesk",Inter,sans-serif';x.textAlign='left';x.fillText(spec.title,L,10)}
+  P.forEach((p,k)=>{
+    const ox=L+k*(pw+gap);let xs=[];for(const q of p.pts)if(fin(q.x))xs.push(q.x);
+    let [x0,x1]=p.xlim||[Math.min(...xs),Math.max(...xs)];if(!fin(x0)||!fin(x1)){x0=0;x1=1}if(x0===x1){x0-=1;x1+=1}
+    if(!p.xlim){if(p.xlog){x0/=1.15;x1*=1.15}else{const pd=(x1-x0)*0.05;x0-=pd;x1+=pd}}
+    const fx=p.xlog?Math.log10:v=>v,xa=fx(x0),xb=fx(x1),px=v=>p.xrev?ox+pw-(fx(v)-xa)/(xb-xa)*pw:ox+(fx(v)-xa)/(xb-xa)*pw;
+    x.save();x.beginPath();x.rect(ox,T,pw,ph);x.clip();
+    // grid
+    const xt=p.xlog?logt(x0,x1):lin(x0,x1,Math.max(3,Math.floor(pw/70))),yt=spec.ylog?logt(y0,y1):lin(y0,y1,Math.max(3,Math.floor(ph/48)));
+    x.strokeStyle='#ece9df';x.lineWidth=1;x.beginPath();for(const t of xt){const u=Math.round(px(t))+.5;x.moveTo(u,T);x.lineTo(u,T+ph)}for(const t of yt){const u=Math.round(py(t))+.5;x.moveTo(ox,u);x.lineTo(ox+pw,u)}x.stroke();
+    for(const v of p.vlines||[]){const u=px(v.v);x.strokeStyle=v.c||'#a8623a';x.setLineDash([5,4]);x.beginPath();x.moveTo(u,T);x.lineTo(u,T+ph);x.stroke();x.setLineDash([]);if(v.label){x.fillStyle='#5c5a52';x.textAlign='left';x.fillText(v.label,u+3,T+9)}}
+    for(const t of p.texts||[]){if(!Number.isFinite(t.x)||!Number.isFinite(t.y))continue;x.fillStyle=t.c||'#5c5a52';x.textAlign=t.a||'center';x.font=t.f||'italic 11px Inter,sans-serif';let an=t.along?Math.atan2(py(t.along[3])-py(t.along[1]),px(t.along[2])-px(t.along[0])):(t.rot||0)*Math.PI/180;while(an>Math.PI/2)an-=Math.PI;while(an<-Math.PI/2)an+=Math.PI;x.save();x.translate(px(t.x),py(t.y));x.rotate(an);x.fillText(t.t,0,0);x.restore()}x.font='11px Inter,sans-serif';
+    for(const v of p.hlines||[]){const u=py(v.v);x.strokeStyle=v.c||'#a8623a';x.setLineDash([5,4]);x.beginPath();x.moveTo(ox,u);x.lineTo(ox+pw,u);x.stroke();x.setLineDash([]);if(v.label){x.fillStyle='#5c5a52';x.textAlign='left';x.fillText(v.label,ox+3,u-7)}}
+    for(const l of p.lines||[]){x.strokeStyle=l.c||'#5c5a52';x.lineWidth=l.w||1.2;x.setLineDash(l.dash||[]);x.beginPath();let on=false,last=null,first=null;
+      for(let i=0;i<l.x.length;i++){if(!fin(l.x[i])||!fin(l.y[i])){on=false;continue}const a=px(l.x[i]),b=py(l.y[i]);if(on)x.lineTo(a,b);else x.moveTo(a,b);on=true;last=[a,b];if(!first)first=[a,b]}x.stroke();x.setLineDash([]);
+      if(l.label&&l.start&&first){x.fillStyle='#232220';x.textAlign='left';x.fillText(l.label,Math.max(first[0]+4,ox+4),Math.min(T+ph-8,first[1]-8))}else if(l.label&&last){x.fillStyle='#232220';x.textAlign='right';x.fillText(l.label,Math.min(last[0]-3,ox+pw-3),Math.max(T+8,last[1]-8))}}
+    for(const l of p.arrows||[]){const a=px(l.x[0]),b=py(l.y[0]),c=px(l.x[1]),d=py(l.y[1]),an=Math.atan2(d-b,c-a);x.strokeStyle=l.c||'#232220';x.lineWidth=l.w||1.5;x.beginPath();x.moveTo(a,b);x.lineTo(c,d);x.stroke();x.beginPath();x.moveTo(c-9*Math.cos(an-.45),d-9*Math.sin(an-.45));x.lineTo(c,d);x.lineTo(c-9*Math.cos(an+.45),d-9*Math.sin(an+.45));x.stroke()}
+    // points: grey crosses first, then coloured
+    for(const q of p.pts){if(!q.g||!fin(q.x)||!fin(q.y))continue;const a=px(q.x),b=py(q.y);x.strokeStyle='#9a968a';x.lineWidth=1.3;x.beginPath();x.moveTo(a-3,b-3);x.lineTo(a+3,b+3);x.moveTo(a+3,b-3);x.lineTo(a-3,b+3);x.stroke();cv._hits.push({x:a,y:b,i:q.info})}
+    for(const q of p.pts){if(q.g||!fin(q.x)||!fin(q.y))continue;const a=px(q.x),b=py(q.y),r=q.r||4;x.beginPath();x.arc(a,b,r,0,7);x.fillStyle=q.c||'#4a5a4e';x.fill();x.lineWidth=q.ring?2:1;x.strokeStyle=q.ring||'#232220';x.stroke();cv._hits.push({x:a,y:b,i:q.info})}
+    x.restore();
+    x.strokeStyle='#8a8678';x.lineWidth=1;x.strokeRect(ox+.5,T+.5,pw,ph);
+    x.fillStyle='#5c5a52';x.textAlign='center';x.textBaseline='top';x.font='11px Inter,sans-serif';for(const t of xt){const u=px(t);if(u>=ox-1&&u<=ox+pw+1)x.fillText(tickTxt(t),u,T+ph+4)}
+    x.fillStyle='#232220';x.font='500 12px Inter,sans-serif';x.fillText(p.xlab||'',ox+pw/2,T+ph+22);
+    if(k===0){x.textAlign='right';x.textBaseline='middle';x.fillStyle='#5c5a52';x.font='11px Inter,sans-serif';for(const t of yt){const u=py(t);if(u>=T-1&&u<=T+ph+1)x.fillText(tickTxt(t),ox-5,u)}
+      x.save();x.translate(12,T+ph/2);x.rotate(-Math.PI/2);x.textAlign='center';x.fillStyle='#232220';x.font='500 12px Inter,sans-serif';x.fillText(spec.ylab||'',0,0);x.restore()}
+    x.textBaseline='middle'});
+  if(!cv._tip){cv._tip=true;cv.addEventListener('mousemove',e=>{const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;let best=null,bd=100;for(const h of cv._hits||[]){const d=(h.x-mx)**2+(h.y-my)**2;if(d<bd){bd=d;best=h}}
+      const t=tipEl();if(best&&best.i){t.innerHTML=best.i;t.style.display='block';t.style.left=Math.min(window.innerWidth-310,e.clientX+14)+'px';t.style.top=(e.clientY+14)+'px'}else t.style.display='none'});
+    cv.addEventListener('mouseleave',()=>{tipEl().style.display='none'})}}
+function pngOf(cv,name){cv.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)})}
+
+// =====================================================================================
+//  Biomarker ratios. Every ratio is either read from the file or recomputed from peak areas (or heights).
+//  Definitions are the usual ones; those that vary between authors are written in the label.
+// =====================================================================================
+const IDF=[{k:'id',label:'Sample',re:/^(sample|sampleid|samplename|echantillon|ech|id|name)/,text:true},{k:'depth',label:'Depth',re:/^(depth|prof|md|tvd)/},{k:'group',label:'Group / well / facies',re:/^(group|form|litho|well|puits|unit|facies|zone|age|family|oiltype|type)/,text:true}];
+// peaks
+const PK=[
+ ['pr','Pristane (Pr)',/^(pr|pristane)$/],['ph','Phytane (Ph)',/^(ph|phytane)$/],['nc17','n-C17',/^(nc17|c17|n17|nc17h|nalkane17)$/],['nc18','n-C18',/^(nc18|c18|n18|nc18h|nalkane18)$/],
+ ['ts','Ts (C27 18α-trisnorneohopane)',/^ts$/],['tm','Tm (C27 17α-trisnorhopane)',/^tm$/],['h29','C29 hopane (norhopane)',/^(h29|c29h|c29hop|c29hopane|c29norhopane|nor29h)$/],['h30','C30 hopane',/^(h30|c30h|c30hop|c30hopane|c30ab)$/],
+ ['gam','Gammacerane',/gamm/],['ol','Oleanane',/olean/],
+ ['h31s','C31 hopane 22S',/^(h31s|c31s|c3122s|hh31s)$/],['h31r','C31 hopane 22R',/^(h31r|c31r|c3122r|hh31r)$/],['h32s','C32 hopane 22S',/^(h32s|c32s|c3222s|hh32s)$/],['h32r','C32 hopane 22R',/^(h32r|c32r|c3222r|hh32r)$/],
+ ['h33','C33 hopanes (22S+22R)',/^(h33|c33|c33h|hh33)$/],['h34','C34 hopanes (22S+22R)',/^(h34|c34|c34h|hh34)$/],['h35','C35 hopanes (22S+22R)',/^(h35|c35|c35h|hh35)$/],
+ ['st27','C27 ααα 20R sterane',BM.RE.st27],['st28','C28 ααα 20R sterane',BM.RE.st28],['st29','C29 ααα 20R sterane',BM.RE.st29],
+ ['st29s','C29 ααα 20S sterane',BM.RE.st29s],['st29bbr','C29 αββ 20R sterane',BM.RE.st29bbr],['st29bbs','C29 αββ 20S sterane',BM.RE.st29bbs],
+ ['dbt','Dibenzothiophene (DBT)',/^dbt$/],['phen','Phenanthrene (P)',/^(p|phen|phenanthrene)$/],['mp1','1-Methylphenanthrene',/^(mp1|1mp|1methylphenanthrene)$/],['mp2','2-Methylphenanthrene',/^(mp2|2mp|2methylphenanthrene)$/],['mp3','3-Methylphenanthrene',/^(mp3|3mp|3methylphenanthrene)$/],['mp9','9-Methylphenanthrene',/^(mp9|9mp|9methylphenanthrene)$/],
+ ['tas26s','C26 20S triaromatic steroid (TAS)',/^(tas26s|c26tas20s|c2620stas|c2620s)$/],['tas26r','C26 20R triaromatic steroid (TAS)',/^(tas26r|c26tas20r|c2620rtas|c2620r)$/],['tas28s','C28 20S triaromatic steroid (TAS)',/^(tas28s|c28tas20s|c2820stas|c2820s)$/],['tas28r','C28 20R triaromatic steroid (TAS)',/^(tas28r|c28tas20r|c2820rtas|c2820r)$/],
+ ['tt19','C19 tricyclic terpane (TT)',/^(tt19|c19tt|c19tricyclicterpane)$/],['tt20','C20 tricyclic terpane (TT)',/^(tt20|c20tt|c20tricyclicterpane)$/],['tt1920','C19 + C20 tricyclic terpanes (sum)',/^(tt1920|c1920tt|c19c20tt|c19tt20tt)$/],['tt21','C21 tricyclic terpane (TT)',/^(tt21|c21tt|c21tricyclicterpane)$/],['tt23','C23 tricyclic terpane (TT)',/^(tt23|c23tt|c23tricyclicterpane)$/]];
+const V=(o,k)=>o.v[k];
+const div=(a,b)=>isFinite(a)&&isFinite(b)&&b!==0?a/b:NaN;
+const t1920=o=>isFinite(V(o,'tt1920'))?V(o,'tt1920'):V(o,'tt19')+V(o,'tt20');
+const ttS=o=>t1920(o)+V(o,'tt21')+V(o,'tt23');
+const hs=(o,n)=>{const s=o.v['h'+n+'s'],r=o.v['h'+n+'r'];return isFinite(s)&&isFinite(r)?s+r:NaN};
+// ratios: id, label, unit/note, file-name regex, calculation from peaks
+const RAT=[
+ {id:'prph',label:'Pr/Ph',re:/^(prph|pristanephytane)$/,calc:o=>div(V(o,'pr'),V(o,'ph'))},
+ {id:'prc17',label:'Pr/n-C17',re:/^(prnc17|prc17|prn17)$/,calc:o=>div(V(o,'pr'),V(o,'nc17'))},
+ {id:'phc18',label:'Ph/n-C18',re:/^(phnc18|phc18|phn18)$/,calc:o=>div(V(o,'ph'),V(o,'nc18'))},
+ {id:'tstm',label:'Ts/Tm',re:/^tstm$/,calc:o=>div(V(o,'ts'),V(o,'tm'))},
+ {id:'tsr',label:'Ts/(Ts+Tm)',re:/^tststm$/,calc:o=>div(V(o,'ts'),V(o,'ts')+V(o,'tm'))},
+ {id:'h29h30',label:'C29/C30 hopane',re:/^(h29h30|c29c30|c29c30h|c29c30hopane)$/,calc:o=>div(V(o,'h29'),V(o,'h30'))},
+ {id:'gam',label:'Gammacerane/C30 hopane',re:/^(gammaceraneindex|gammaceraneh30|gammacerane30|gih30|gi)$/,calc:o=>div(V(o,'gam'),V(o,'h30'))},
+ {id:'ole',label:'Oleanane/C30 hopane',re:/^(oleananeindex|oleananeh30|oih30|oi)$/,calc:o=>div(V(o,'ol'),V(o,'h30'))},
+ {id:'hhi',label:'Homohopane index C35/ΣC31–C35',re:/^(hhi|homohopaneindex)/,calc:o=>{const a=hs(o,31),b=hs(o,32),c=V(o,'h33'),d=V(o,'h34'),e=V(o,'h35');return div(e,a+b+c+d+e)}},
+ {id:'h31',label:'C31 hopane 22S/(22S+22R)',re:/^(c3122s22s22r|h3122s22s22r|c31s22s22r)$/,calc:o=>div(V(o,'h31s'),V(o,'h31s')+V(o,'h31r'))},
+ {id:'h32',label:'C32 hopane 22S/(22S+22R)',re:/^(c3222s22s22r|h3222s22s22r|c32s22s22r)$/,calc:o=>div(V(o,'h32s'),V(o,'h32s')+V(o,'h32r'))},
+ {id:'st20',label:'C29 sterane 20S/(20S+20R)',re:/^(c2920s20s20r|s2920s20s20r|c29s20s20r)$/,calc:o=>div(V(o,'st29s'),V(o,'st29s')+V(o,'st29'))},
+ {id:'stbb',label:'C29 sterane ββ/(ββ+αα)',re:/^(c29bbbbaa|c29bbbbaaa|s29bbbbaa|c29bbbbaa)$/,calc:o=>{const bb=V(o,'st29bbr')+V(o,'st29bbs'),aa=V(o,'st29')+V(o,'st29s');return div(bb,bb+aa)}},
+ {id:'pc27',label:'%C27 steranes',pct:true,re:BM.RE.pc27,calc:o=>100*div(V(o,'st27'),V(o,'st27')+V(o,'st28')+V(o,'st29'))},
+ {id:'pc28',label:'%C28 steranes',pct:true,re:BM.RE.pc28,calc:o=>100*div(V(o,'st28'),V(o,'st27')+V(o,'st28')+V(o,'st29'))},
+ {id:'pc29',label:'%C29 steranes',pct:true,re:BM.RE.pc29,calc:o=>100*div(V(o,'st29'),V(o,'st27')+V(o,'st28')+V(o,'st29'))},
+ {id:'ptt1920',label:'%C19-20 TT (of C19-20 + C21 + C23)',pct:true,re:/^(ptt1920|pc1920tt|pctc1920tt|c1920ttpct|c1920ttpercent)$/,calc:o=>100*div(t1920(o),ttS(o))},
+ {id:'ptt21',label:'%C21 TT (of C19-20 + C21 + C23)',pct:true,re:/^(ptt21|pc21tt|pctc21tt|c21ttpct|c21ttpercent)$/,calc:o=>100*div(V(o,'tt21'),ttS(o))},
+ {id:'ptt23',label:'%C23 TT (of C19-20 + C21 + C23)',pct:true,re:/^(ptt23|pc23tt|pctc23tt|c23ttpct|c23ttpercent)$/,calc:o=>100*div(V(o,'tt23'),ttS(o))},
+ {id:'tas20s',label:'C26/C28 20S TAS',re:/^(tas20s|c26c28tas20s|c26c2820stas|c26c2820s)$/,calc:o=>div(V(o,'tas26s'),V(o,'tas28s'))},
+ {id:'tas20r',label:'C26/C28 20R TAS',re:/^(tas20r|c26c28tas20r|c26c2820rtas|c26c2820r)$/,calc:o=>div(V(o,'tas26r'),V(o,'tas28r'))},
+ {id:'dbtp',label:'DBT/P',re:/^(dbtp|dbtphen|dbtphenanthrene)$/,calc:o=>div(V(o,'dbt'),V(o,'phen'))},
+ {id:'mpi1',label:'MPI-1 = 1.5(2-MP+3-MP)/(P+1-MP+9-MP)',re:/^mpi1?$/,calc:o=>div(1.5*(V(o,'mp2')+V(o,'mp3')),V(o,'phen')+V(o,'mp1')+V(o,'mp9'))},
+ {id:'rc',label:'Rc = 0.6·MPI-1 + 0.4 (%, Ro 0.65–1.35 only)',re:/^(rc|rcmpi|vrc)$/,calc:o=>{const m=o.r.mpi1;if(isFinite(m)&&(m<BM.RC.lo||m>BM.RC.hi))o.rcOut=true;return BM.rc(m,D.rcAll)},dep:'mpi1'}];
+const D={table:null,map:{},rows:[],groups:[],tab:'plots',dr:null};
+const isVal=(o,k)=>o.r&&isFinite(o.r[k]);
+// ---- columns
+function fillMap(){const t=D.table;
+  const spec=[];for(const f of IDF)spec.push([f.k,f.re]);for(const r of RAT)spec.push(['r_'+r.id,r.re]);for(const [k,,re] of PK)spec.push(['p_'+k,re]);
+  D.map=BM.detectMap(t.head,spec);
+  const opt=key=>`<select data-m="${key}"><option value="-1">—</option>${t.head.map((h,i)=>`<option value="${i}"${D.map[key]===i?' selected':''}>${esc(h)}</option>`).join('')}</select>`;
+  $('mapId').innerHTML=IDF.map(f=>`<span>${f.label}</span>${opt(f.k)}`).join('');
+  $('mapR').innerHTML=RAT.map(r=>`<span>${esc(r.label)}</span>${opt('r_'+r.id)}`).join('');
+  $('mapP').innerHTML=PK.map(([k,l])=>`<span>${esc(l)}</span>${opt('p_'+k)}`).join('');
+  document.querySelectorAll('[data-m]').forEach(e=>e.onchange=()=>{D.map[e.dataset.m]=+e.value;mapSummary();build()});mapSummary()}
+function mapSummary(){const t=D.table,M=D.map,lab=k=>k.startsWith('r_')?RAT.find(r=>'r_'+r.id===k).label:k.startsWith('p_')?PK.find(q=>'p_'+q[0]===k)[1]:IDF.find(f=>f.k===k).label,used=new Set(),pairs=[];
+  for(const k in M)if(M[k]>=0&&!used.has(M[k])){used.add(M[k]);pairs.push(`<b>${esc(t.head[M[k]])}</b> → ${esc(lab(k))}`)}
+  const un=t.head.filter((h,i)=>!used.has(i));$('mapSum').innerHTML='Columns read as: '+(pairs.length?pairs.join(' · '):'none')+(un.length?`<br>Not used: ${un.map(esc).join(', ')}`:'')}
+function clearAll(){D.table=null;D.rows=[];D.avail=[];D.groups=[];D.dr=null;D.map={};['mapId','mapR','mapP','mapSum','ratT','legend','profSel','fx','fy'].forEach(i=>$(i).innerHTML='');$('dataNote').textContent='';$('tabMsg').textContent='';
+  $('cards').innerHTML='<div class="empty">Load a table of ratios or peak areas.</div>';for(const i of['cvProf','cvFree']){const c=$(i);c.width=c.width}}
+function loadText(text){const had=!!D.table,res=BM.tryLoad(text);if(res.err){clearAll();$('dataMsg').textContent=res.err+(had?' The previous data were cleared.':'');$('dataMsg').className='msg err';return false}D.table=res.table;fillMap();build();return true}
+$('paste').addEventListener('input',()=>{clearTimeout(D.pt);D.pt=setTimeout(()=>{if($('paste').value.trim())loadText($('paste').value)},350)});
+$('bOpen').onclick=()=>$('file').click();
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$('paste').value=r.result.length>3e6?r.result.slice(0,3e6):r.result;loadText(r.result)};r.readAsText(f);e.target.value=''};
+document.addEventListener('dragover',e=>e.preventDefault());document.addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$('paste').value=r.result;loadText(r.result)};r.readAsText(f)});
+function build(){const t=D.table,M=D.map;if(!t)return;D.rows=[];D.rcAll=$('rcall').checked;
+  const NL=BM.parseNulls($('nulls').value),dc=!!t.dc,SK={},NS={},CAND={},amb={n:0},CL=[-99999,99999,-99999.25,-999,-999.25,-9999,9999,-99,1e20,1e30,1.70141e38],
+    tally=(why,n)=>{const e=SK[why]||(SK[why]={n:0,rows:[]});e.n++;if(e.rows.length<3)e.rows.push(n+1)},
+    num=(r,j,n,peak)=>{if(j<0)return NaN;const raw=r[j],p=BM.parseNumber(raw,{decimalComma:dc});
+      if(p.kind==='missing'){if(String(raw).trim()!=='')tally('missing value(s)',n);return NaN}
+      if(p.kind==='below'){tally('below detection limit',n);return NaN}
+      if(p.kind==='text'){tally('non-numeric',n);return NaN}
+      if(p.ambiguous)amb.n++;
+      if(BM.isNull(p.value,NL)){NS[p.value]=(NS[p.value]||0)+1;return NaN}
+      if(CL.includes(p.value))CAND[p.value]=(CAND[p.value]||0)+1;
+      if(peak&&p.value<0){tally('negative peak value(s)',n);return NaN}
+      return p.value};
+  t.rows.forEach((r,n)=>{const o={n,raw:r,v:{},f:{},r:{},src:{}};
+    for(const f of IDF){const j=M[f.k];o[f.k]=j>=0?(f.text?(r[j]||'').trim():num(r,j,n,false)):(f.text?'':NaN)}if(!o.id)o.id='#'+(n+1);
+    for(const [k] of PK){const j=M['p_'+k];o.v[k]=j>=0?num(r,j,n,true):NaN}
+    for(const R of RAT){const j=M['r_'+R.id];o.f[R.id]=j>=0?num(r,j,n,false):NaN}
+    D.rows.push(o)});
+  // percent-type ratios given as fractions: converted row by row (a file may mix fractions and percentages)
+  let nsc=0;for(const pc of [['pc27','pc28','pc29'],['ptt1920','ptt21','ptt23']])for(const o of D.rows){const q=BM.normPct(pc.map(k=>o.f[k]));if(q.scaled){pc.forEach((k,i)=>o.f[k]=q.vals[i]);nsc++}}
+  let nd=0,nf=0,nc=0;
+  for(const R of RAT){for(const o of D.rows){let c=NaN;if(!R.dep||isFinite(o.r[R.dep]))c=R.calc(o);const f=o.f[R.id];
+      if(isFinite(f)){o.r[R.id]=f;o.src[R.id]='file';nf++;if(isFinite(c)&&Math.abs(f-c)>0.05*Math.abs(c)+1e-9){nd++;(o.diff=o.diff||[]).push(R.id)}}
+      else if(isFinite(c)){o.r[R.id]=c;o.src[R.id]='calc';nc++}}}
+  D.groups=[...new Set(D.rows.map(o=>o.group).filter(g=>g))];D.avail=RAT.filter(R=>D.rows.some(o=>isFinite(o.r[R.id])));
+  const ds=D.rows.map(o=>o.depth).filter(isFinite);D.dr=ds.length?[Math.min(...ds),Math.max(...ds)]:null;
+  const nu=D.rows.filter(o=>!RAT.some(R=>isFinite(o.r[R.id]))).length,m=$('dataMsg');m.className='msg';
+  m.textContent=`${D.rows.length} rows read, ${nu} without any usable ratio · ${D.avail.length} ratio(s) available (${nf} values read from the file, ${nc} computed from peaks)${nd?` · ${nd} file value(s) differ by more than 5 % from the value recomputed from the peaks`:''}`;
+  if(!D.avail.length){m.textContent+=' · no ratio can be formed: map the ratio or peak columns in section 2';m.className='msg err'}
+  const N=[];
+  for(const w in SK)N.push(`${SK[w].n} ${w} left out (row ${SK[w].rows.join(', ')}${SK[w].n>3?', …':''})`);
+  for(const v in NS)N.push(`${NS[v]} value(s) equal to the null value ${v} were excluded`);
+  for(const v in CAND)if(CAND[v]>=3&&!BM.isNull(+v,NL))N.push(`warning: ${v} appears ${CAND[v]} times and is not in the null list (kept as data)`);
+  if(amb.n)N.push(`${amb.n} value(s) of the form 1,234 read as ${dc?'decimal comma':'thousands separator'} (the file ${dc?'uses':'does not use'} a decimal comma elsewhere)`);
+  if(nsc)N.push(`${nsc} row(s) of sterane / terpane percentages given as fractions were converted to percent`);
+  const nro=D.rows.filter(o=>o.rcOut).length;if(nro)N.push(`${nro} row(s) with MPI-1 outside the calibrated domain of Rc (Ro 0.65–1.35 %, MPI-1 ${f3(BM.RC.lo)}–${f3(BM.RC.hi)})${D.rcAll?': Rc shown with a warning mark':': Rc hidden (tick the option in Display to show it)'}`);
+  $('dataNote').innerHTML=N.map(esc).join('<br>');
+  buildSel();refresh()}
+// ---- colours
+const colorOf=o=>{if($('colby').value==='depth'&&D.dr&&isFinite(o.depth))return seqCol((o.depth-D.dr[0])/((D.dr[1]-D.dr[0])||1));
+  return D.groups.length?catCol(D.groups.indexOf(o.group)):PAL[0]};
+function legend(){let h='';if($('colby').value==='depth'&&D.dr)h=`<b>Depth</b><span>${fmt(D.dr[0])} <i class="grad" style="background:linear-gradient(90deg,${[0,.25,.5,.75,1].map(seqCol).join(',')})"></i> ${fmt(D.dr[1])}</span>`;else if(D.groups.length)h='<b>Groups</b>'+D.groups.map((g,i)=>`<span><i style="background:${catCol(i)}"></i>${esc(g)}</span>`).join('');$('legend').innerHTML=h}
+const lab=id=>RAT.find(r=>r.id===id).label;
+const info=o=>`<b>${esc(o.id)}</b>${o.group?' · '+esc(o.group):''}${isFinite(o.depth)?'<br>depth '+fmt(o.depth):''}`+D.avail.map(R=>isFinite(o.r[R.id])?`<br>${esc(R.label.split(' (')[0].split(' =')[0])} ${fmt(o.r[R.id])}`:'').join('');
+const mk=(fx,fy)=>{const out=[];for(const o of D.rows){const x=fx(o),y=fy(o);if(isFinite(x)&&isFinite(y))out.push({x,y,c:colorOf(o),info:info(o)})}return out};
+const has=(...ids)=>ids.every(i=>D.rows.some(o=>isFinite(o.r[i])));
+// ---- ternary
+function ternary(cv,cfg){const dpr=window.devicePixelRatio||1,W=cv.clientWidth||500,H=cv.clientHeight||340;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.fillStyle='#fff';x.fillRect(0,0,W,H);cv._hits=[];
+  const s=Math.min(W-90,(H-70)*2/Math.sqrt(3)),h=s*Math.sqrt(3)/2,x0=(W-s)/2,y0=H-34,N=cfg.names;       // N[0] bottom-left, N[1] top, N[2] bottom-right
+  const P=(a,b,c)=>{const t=a+b+c;a/=t;b/=t;c/=t;return[x0+s*(c+b/2),y0-h*b]};
+  x.strokeStyle='#ece9df';x.lineWidth=1;x.font='10px Inter,sans-serif';x.fillStyle='#5c5a52';
+  for(let k=1;k<5;k++){const f=k/5;for(const [p,q] of [[P(1-f,f,0),P(0,f,1-f)],[P(f,0,1-f),P(f,1-f,0)],[P(1-f,0,f),P(0,1-f,f)]]){x.beginPath();x.moveTo(...p);x.lineTo(...q);x.stroke()}
+    x.textAlign='right';x.fillText(Math.round(f*100),...P(1-f,f,0).map((v,i)=>i?v+3:v-4));x.textAlign='center';x.fillText(Math.round(f*100),x0+s*f,y0+12)}
+  x.strokeStyle='#8a8678';x.beginPath();x.moveTo(...P(1,0,0));x.lineTo(...P(0,1,0));x.lineTo(...P(0,0,1));x.closePath();x.stroke();
+  x.fillStyle='#232220';x.font='600 12px Inter,sans-serif';x.textAlign='right';x.fillText('% '+N[0],x0-8,y0+4);x.textAlign='left';x.fillText('% '+N[2],x0+s+8,y0+4);x.textAlign='center';x.fillText('% '+N[1],x0+s/2,y0-h-10);
+  x.font='10px Inter,sans-serif';x.fillStyle='#5c5a52';x.fillText('ticks: bottom = % '+N[2]+', left = % '+N[1],x0+s/2,y0+26);
+  if($('abq').checked&&cfg.draw)cfg.draw(x,P,{s,h,x0,y0,xy:(X,Y)=>[x0+s*X,y0-s*Y],note:(i,t,c)=>{x.save();x.font='10px Inter,sans-serif';x.fillStyle=c||'#5c5a52';x.textAlign='left';x.fillText(t,6,12+12*i);x.restore()}});
+  for(const o of D.rows){const[a,b,c]=cfg.pt(o);if(![a,b,c].every(isFinite)||a+b+c<=0)continue;const [px,py]=P(a,b,c);x.beginPath();x.arc(px,py,4.5,0,7);x.fillStyle=colorOf(o);x.fill();x.lineWidth=1;x.strokeStyle='#232220';x.stroke();cv._hits.push({x:px,y:py,i:info(o)})}
+  if(!cv._tip){cv._tip=true;cv.addEventListener('mousemove',e=>{const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;let best=null,bd=100;for(const q of cv._hits||[]){const d=(q.x-mx)**2+(q.y-my)**2;if(d<bd){bd=d;best=q}}const t=tipEl();if(best){t.innerHTML=best.i;t.style.display='block';t.style.left=Math.min(innerWidth-310,e.clientX+14)+'px';t.style.top=e.clientY+14+'px'}else t.style.display='none'});cv.addEventListener('mouseleave',()=>{tipEl().style.display='none'})}}
+// sterane ternary: Huang & Meinschein (1979) labels (memory, schematic) and/or the fields digitised from Fig. 13 of the review (Ogbesejana et al. 2023)
+const sterCfg=()=>({names:['C27','C28','C29'],pt:o=>[o.r.pc27,o.r.pc28,o.r.pc29],draw:(x,P,G)=>{const m=$('sfs').value;let n=0;
+  if(m!=='paper'){x.font='italic 11px Inter,sans-serif';x.fillStyle='#5c5a52';x.textAlign='center';
+    for(const [a,b,c,t] of [[72,10,18,'Plankton / marine'],[45,8,47,'Estuarine / bay'],[18,10,72,'Higher plants'],[30,48,22,'Lacustrine algae']])x.fillText(t,...P(a,b,c));
+    G.note(n++,'italic labels: Huang & Meinschein (1979), schematic')}
+  if(m!=='hm'){x.save();x.strokeStyle=FLD;x.lineWidth=1.6;for(const E of BM.STER.fields){x.beginPath();BM.ellipsePts(E,90).forEach(([X,Y],i)=>{const q=G.xy(X,Y);i?x.lineTo(...q):x.moveTo(...q)});x.stroke()}
+    x.fillStyle='#232220';x.textAlign='center';x.font='600 10px Inter,sans-serif';for(const l of BM.STER.labels){const q=G.xy(l.x,l.y);x.save();x.translate(...q);if(l.rot)x.rotate(l.rot*Math.PI/180);x.fillText(l.t,0,0);x.restore()}x.restore();
+    G.note(n++,'ellipses: Ogbesejana et al. (2023), Fig. 13')}}});
+// C19-20 / C21 / C23 tricyclic terpanes: zones digitised from Fig. 12 of the review
+const ttCfg=()=>({names:BM.TT.names,pt:o=>[o.r.ptt1920,o.r.ptt21,o.r.ptt23],draw:(x,P,G)=>{x.save();x.lineWidth=1.6;x.setLineDash([7,4]);
+  const LB={1:{p:[37,8,55],t:['Zone 1','marine / saline','lacustrine']},2:{p:[10,66,24],t:['Freshwater lacustrine','Zone 2']},3:{p:[78,14,8],t:['Swamp','Zone 3']},4:{p:[60,10,30],t:['Zone 4','fluvial / deltaic']}};
+  for(const z of BM.TT.zones){x.strokeStyle=FLD;x.beginPath();z.pts.forEach((p,i)=>i?x.lineTo(...P(...p)):x.moveTo(...P(...p)));x.closePath();x.stroke()}
+  x.setLineDash([]);x.font='10px Inter,sans-serif';x.textAlign='center';for(const z of BM.TT.zones){const l=LB[z.id],q=P(...l.p);x.fillStyle='#232220';l.t.forEach((t,i)=>x.fillText(t,q[0],q[1]+(i-(l.t.length-1)/2)*11))}x.restore();
+  G.note(0,'dashed: Ogbesejana et al. (2023), Fig. 12')}});
+// ---- cards
+// ---- interpretation charts (abaques): positions and limits from memory / second hand, see Method & sources
+const ext=pts=>{const xs=pts.map(q=>q.x).filter(v=>v>0),ys=pts.map(q=>q.y).filter(v=>v>0);return xs.length?[Math.min(...xs),Math.max(...xs),Math.min(...ys),Math.max(...ys)]:[0.1,10,0.1,10]};
+function renderCards(){const cards=[],add=(id,title,spec,fn)=>cards.push({id,title,spec,fn}),ab=$('abq').checked;
+  if(has('prc17','phc18')){const pts=mk(o=>o.r.phc18,o=>o.r.prc17),pn={xlab:'Ph/n-C18',pts};let sp={ylab:'Pr/n-C17',panels:[pn]};
+    if(ab){const F=BM.PRPH,[a,b,c,d]=ext(pts),dn=v=>Math.pow(10,Math.floor(Math.log10(v)+1e-9)),up=v=>Math.pow(10,Math.ceil(Math.log10(v)-1e-9)),xl=[Math.min(F.x[0],dn(a)),Math.max(F.x[1],up(b))],yl=[Math.min(F.y[0],dn(c)),Math.max(F.y[1],up(d))];pn.xlog=true;sp.ylog=true;pn.xlim=xl;sp.ylim=yl;
+      pn.lines=F.lines.map(L=>({x:xl,y:xl.map(v=>BM.lineY(L,v)),c:'#232220',w:1.3}));pn.arrows=F.arrows.map(A=>({x:A.x,y:A.y}));
+      pn.texts=F.labels.map(l=>{const A=l.a<10?F.lines[l.a]:F.arrows[l.a-10];return{x:l.x,y:l.y,t:l.t,along:[A.x[0],A.y[0],A.x[1],A.y[1]],c:'#232220',f:'12px Inter,sans-serif'}})}
+    add('c1','Pr/n-C17 vs Ph/n-C18'+(ab?' (fields digitised from Ogbesejana et al. 2023, Fig. 10)':''),sp)}
+  if(has('prph','dbtp')){const pts=mk(o=>o.r.prph,o=>o.r.dbtp),pn={xlab:'Pr/Ph',xlog:true,pts};const sp={ylab:'DBT/P',ylog:true,panels:[pn]};
+    if(ab){const [a,b,c,d]=ext(pts);pn.xlim=[Math.min(a,0.2)/1.3,Math.max(b,8)*1.3];sp.ylim=[Math.min(c,0.02)/1.3,Math.max(d,5)*1.3];const X=pn.xlim,Y=sp.ylim;
+      pn.vlines=[{v:1,c:'#8a8678'},{v:3,c:'#8a8678'}];pn.lines=[{x:[X[0],1],y:[1,1],c:'#8a8678',dash:[5,4]}];
+      pn.texts=[{x:Math.sqrt(X[0]*1),y:Math.sqrt(1*Y[1]),t:'1A marine carbonate'},{x:Math.sqrt(X[0]*1),y:Math.sqrt(Y[0]*1),t:'1B carbonate, marl, sulfate-rich lake'},{x:Math.sqrt(3),y:Math.sqrt(Y[0]*Y[1])/2,t:'2–3 marine and lacustrine shales'},{x:Math.sqrt(3*X[1]),y:Math.sqrt(Y[0]*Y[1]),t:'4 fluvio-deltaic, coal'}]}
+    add('c2','Pr/Ph vs DBT/P'+(ab?' (zones after Hughes et al. 1995)':''),sp)}
+  if(has('pc27','pc28','pc29'))add('c3','Sterane distribution C27–C28–C29 (ααα 20R, %)',null,cv=>ternary(cv,sterCfg()));
+  if(has('st20','stbb'))add('c4','C29 sterane maturity: 20S/(20S+20R) vs ββ/(ββ+αα)',{ylab:'ββ/(ββ+αα)',ylim:ab?[0,0.75]:undefined,panels:[{xlab:'20S/(20S+20R)',xlim:[0,0.7],pts:mk(o=>o.r.st20,o=>o.r.stbb),vlines:[{v:0.55,label:'~equilibrium'}],...(ab?{hlines:[{v:0.6,c:'#a8623a',label:'ββ ~equilibrium 0.57–0.62'}],texts:[{x:0.03,y:0.05,t:'immature',a:'left'},{x:0.33,y:0.2,t:'early oil window'},{x:0.63,y:0.4,t:'peak oil'}]}:{})}]});
+  if(has('tsr','h32'))add('c5','Ts/(Ts+Tm) vs C32 22S/(22S+22R)',{ylab:'C32 22S/(22S+22R)',panels:[{xlab:'Ts/(Ts+Tm)',pts:mk(o=>o.r.tsr,o=>o.r.h32),hlines:[{v:0.6,label:'~equilibrium'}]}]});
+  else if(has('tstm','h32'))add('c5','Ts/Tm vs C32 22S/(22S+22R)',{ylab:'C32 22S/(22S+22R)',panels:[{xlab:'Ts/Tm',pts:mk(o=>o.r.tstm,o=>o.r.h32),hlines:[{v:0.6,label:'~equilibrium'}]}]});
+  if(has('h29h30','gam')){const pts=mk(o=>o.r.h29h30,o=>o.r.gam),pn={xlab:'C29/C30 hopane',pts};
+    if(ab){const [,b,,d]=ext(pts);pn.xlim=[0,Math.max(b*1.1,1.6)];pn.vlines=[{v:1,c:'#8a8678',label:'1'}];pn.texts=[{x:0.5,y:Math.max(d,0.5)*0.95,t:'shale source',a:'center'},{x:(1+pn.xlim[1])/2,y:Math.max(d,0.5)*0.95,t:'carbonate / marl source'},{x:pn.xlim[1]*0.97,y:Math.max(d,0.5)*0.7,t:'high gammacerane: stratified, saline water column ↑',a:'right'}]}
+    add('c6','C29/C30 hopane vs gammacerane index'+(ab?' (lithology, salinity)':''),{ylab:'Gammacerane/C30 hopane',ylim:ab?[0,Math.max(...pts.map(q=>q.y),0.5)*1.05]:undefined,panels:[pn]})}
+  if(has('mpi1','rc')){const pts=mk(o=>o.r.mpi1,o=>o.r.rc),pn={xlab:'MPI-1',pts};
+    if(ab){pn.xlim=[0,Math.max(1.6,...pts.map(q=>q.x))*1.05];pn.lines=[{x:[0,pn.xlim[1]],y:[0.4,0.4+0.6*pn.xlim[1]],c:'#b8b2a0',dash:[4,3],label:'Rc = 0.6 MPI-1 + 0.4'}];
+      pn.hlines=[{v:0.6,c:'#8a8678',label:'oil window ~0.6'},{v:1.35,c:'#a8623a',label:'1.35: MPI-1 reverses above'}]}
+    add('c7','MPI-1 vs Rc',{ylab:'Rc (%)',ylim:ab?[0.3,Math.max(1.6,...pts.map(q=>q.y))*1.05]:undefined,panels:[pn]})}
+  if(has('ptt1920','ptt21','ptt23'))add('c9','Tricyclic terpanes C19-20 TT – C21 TT – C23 TT (%)'+(ab?' (zones digitised from Ogbesejana et al. 2023, Fig. 12)':''),null,cv=>ternary(cv,ttCfg()));
+  if(has('tas20s','tas20r')){const pts=mk(o=>o.r.tas20s,o=>o.r.tas20r),pn={xlab:'C26/C28 20S TAS',pts};const sp={ylab:'C26/C28 20R TAS',panels:[pn]};
+    if(ab){const T=BM.TAS,[,b,,d]=ext(pts);pn.xlim=[0,Math.max(T.x[1],b*1.05)];sp.ylim=[0,Math.max(T.y[1],d*1.05)];
+      pn.lines=T.fields.map(E=>{const q=BM.ellipsePts(E,120);return{x:q.map(v=>v[0]),y:q.map(v=>v[1]),c:'#232220',w:1.5}});
+      pn.texts=T.labels.map(l=>({x:l.x,y:l.y,t:l.t,c:'#232220',f:'600 13px Inter,sans-serif'})).concat(T.fields.map((E,i)=>({x:0.02,y:0.14-0.05*i,t:E.id+': '+E.name,a:'left',c:'#5c5a52',f:'10px Inter,sans-serif'})))}
+    add('c8','C26/C28 20R vs 20S triaromatic steroids'+(ab?' (fields A–C digitised from Ogbesejana et al. 2023)':''),sp)}
+  const box=$('cards');if(!cards.length){box.innerHTML='<div class="empty">'+(D.rows.length?'No standard plot can be drawn with the ratios available: use the Free crossplot tab, or map more columns.':'Load a table of ratios or peak areas.')+'</div>';return}
+  box.innerHTML=cards.map(c=>`<div class="card"><h3>${esc(c.title)}<span class="sp"></span><button data-png="${c.id}">PNG</button></h3><canvas id="${c.id}"></canvas></div>`).join('');
+  for(const c of cards)c.fn?c.fn($(c.id)):drawChart($(c.id),c.spec)}
+function buildSel(){const opts=D.avail.map(R=>`<option value="${R.id}">${esc(R.label)}</option>`).join('');
+  const fx=$('fx').value,fy=$('fy').value;$('fx').innerHTML=opts;$('fy').innerHTML=opts;if(D.avail.some(R=>R.id===fx))$('fx').value=fx;if(D.avail.length>1)$('fy').value=D.avail.some(R=>R.id===fy)&&fy!==$('fx').value?fy:D.avail[1].id;
+  const old=new Set([...document.querySelectorAll('#profSel input:checked')].map(e=>e.value)),first=old.size?old:new Set(D.avail.slice(0,4).map(R=>R.id));
+  $('profSel').innerHTML=D.avail.map(R=>`<label class="inl"><input type="checkbox" value="${R.id}" ${first.has(R.id)?'checked':''}>${esc(R.label.split(' (')[0].split(' =')[0])}</label>`).join('');
+  document.querySelectorAll('#profSel input').forEach(e=>e.onchange=refresh)}
+function renderProf(){const cv=$('cvProf'),R=D.rows.filter(o=>isFinite(o.depth)),ids=[...document.querySelectorAll('#profSel input:checked')].map(e=>e.value);
+  if(!R.length||!ids.length){const x=cv.getContext('2d');cv.width=cv.clientWidth;cv.height=cv.clientHeight;x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.fillStyle='#5c5a52';x.font='13px Inter,sans-serif';x.fillText(R.length?'Tick at least one ratio.':'Depth profiles need a depth column.',20,30);return}
+  drawChart(cv,{ylab:'Depth',yrev:true,panels:ids.map(id=>({xlab:lab(id).split(' (')[0].split(' =')[0].slice(0,26),pts:mk(o=>o.r[id],o=>o.depth)}))})}
+function renderFree(){const cv=$('cvFree'),a=$('fx').value,b=$('fy').value;if(!a||!b){return}
+  drawChart(cv,{ylab:lab(b),panels:[{xlab:lab(a),pts:mk(o=>o.r[a],o=>o.r[b])}]})}
+function renderTab(){const A=D.avail;$('tabMsg').textContent=A.length?'Values in italics are read from the file; the others are computed from the peaks. A ⚑ marks a file value that differs by more than 5 % from the value recomputed from the peaks.':'';
+  $('ratT').innerHTML=`<thead><tr><th class="l">Sample</th><th class="l">Group</th><th>Depth</th>${A.map(R=>`<th title="${esc(R.label)}">${esc(R.label.split(' (')[0].split(' =')[0])}</th>`).join('')}</tr></thead><tbody>`+
+   D.rows.map(o=>`<tr><td class="l">${esc(o.id)}</td><td class="l">${esc(o.group)}</td><td>${isFinite(o.depth)?fmt(o.depth):''}</td>${A.map(R=>{const v=o.r[R.id],ro=R.id==='rc'&&o.rcOut&&o.src.rc==='calc';return isFinite(v)?`<td${o.src[R.id]==='file'?' style="font-style:italic"':''}${ro?' title="MPI-1 outside the calibrated domain of Rc"':''}>${fmt(v)}${o.diff&&o.diff.includes(R.id)?' ⚑':''}${ro?' ⚠':''}</td>`:(R.id==='rc'&&o.rcOut?'<td title="MPI-1 outside the calibrated domain of Rc (Ro 0.65–1.35 %)">outside domain</td>':'<td>–</td>')}).join('')}</tr>`).join('')+'</tbody>'}
+let rq=0;function refresh(){if(!D.table)return;cancelAnimationFrame(rq);rq=requestAnimationFrame(()=>{legend();({plots:renderCards,prof:renderProf,free:renderFree,tab:renderTab})[D.tab]();$('exportMsg').textContent=''})}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{D.tab=b.dataset.t;document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='t_'+D.tab));$('legend').style.display=D.tab==='tab'?'none':'';refresh()});
+['colby','abq','sfs','fx','fy'].forEach(i=>$(i).addEventListener('change',refresh));['nulls','rcall'].forEach(i=>$(i).addEventListener('change',()=>{if(D.table)build()}));
+window.addEventListener('resize',()=>{clearTimeout(D.rt);D.rt=setTimeout(refresh,150)});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-png]');if(b){const c=$(b.dataset.png);if(c)pngOf(c,b.dataset.png+'.png')}});
+// ---- export
+function tsv(sep){const A=D.avail,L=[['Sample','Depth','Group'].concat(A.map(R=>R.label)).map(c=>csvCell(c,sep)).join(sep)];for(const o of D.rows)L.push([o.id,isFinite(o.depth)?o.depth:'',o.group].concat(A.map(R=>isFinite(o.r[R.id])?+o.r[R.id].toPrecision(6):'')).map(c=>csvCell(c,sep)).join(sep));return L.join('\n')+'\n'}
+$('bCsv').onclick=()=>{if(!D.avail||!D.avail.length)return banner('No ratio to export.',true);download('biomarker_ratios.csv',tsv(','))};
+$('bCopy').onclick=()=>{if(!D.avail||!D.avail.length)return banner('No ratio to export.',true);copyText(tsv('\t'),'Ratio table copied.')};
+// ---- example (synthetic): two families (marine, lacustrine) with maturity increasing with depth
+function example(){const r=rng(21),H=['Sample','Depth (m)','Group','Pr','Ph','nC17','nC18','Ts','Tm','H29','H30','Gamma','H31S','H31R','H32S','H32R','H33','H34','H35','St27','St28','St29','St29S','St29bbR','St29bbS','DBT','Phen','1-MP','2-MP','3-MP','9-MP','MPI-1','TAS26S','TAS26R','TAS28S','TAS28R','TT19','TT20','TT21','TT23'],L=[H.join('\t')],j=(v,s)=>v*(1+s*(r()-.5));
+  for(let i=0;i<24;i++){const mar=i%2===0,d=2000+i*60+r()*40,mat=1-Math.exp(-(d-1800)/900),a20=0.52*mat*(0.95+0.1*r()),bb=0.7*mat*(0.95+0.1*r()),s22=0.6*(1-Math.exp(-(d-1800)/600))*(0.97+0.06*r());
+    const pr=j(mar?1.0:2.4,.3)*20,ph=20,nc17=j(mar?26:30,.2),nc18=j(mar?28:20,.2),tsr=0.15+0.5*mat,tm=100,ts=tm*tsr/(1-tsr),h30=100,h29=100*j(mar?0.9:0.6,.2),gam=j(mar?8:25,.4);
+    const h31=60,h31s=h31*s22/(1)*1,h31r=h31-h31s,h32=40,h32s=h32*s22,h32r=h32-h32s,h33=j(22,.2),h34=j(14,.2),h35=j(mar?9:5,.3);
+    const st=(mar?[34,22,44]:[22,18,60]).map(v=>j(v,.15)),tot=st[0]+st[1]+st[2],s27=st[0]/tot*300,s28=st[1]/tot*300,s29=st[2]/tot*300,s29s=s29*a20/(1-a20),aa=s29+s29s,bbT=aa*bb/(1-bb),bbR=bbT*0.5,bbS=bbT*0.5;
+    const dbt=mar?j(45,.3):j(180,.3),phen=150,mp1=j(55,.1),mp2=j(70+60*mat,.1),mp3=j(80+60*mat,.1),mp9=j(50-10*mat,.1),mpi=1.5*(mp2+mp3)/(phen+mp1+mp9);
+    // fictitious TAS heights and tricyclic terpane heights (values chosen to fall in the fields of the TAS and TT charts; no real data)
+    const t28s=j(40,.2),t28r=j(60,.2),t26s=t28s*j(mar?0.47:0.29,.15),t26r=t28r*j(mar?0.73:0.51,.12),tp=mar?[18,26,56]:[28,42,30],tk=3*j(1,.3),tt19=tp[0]*.55*tk*j(1,.2),tt20=tp[0]*.45*tk*j(1,.2),tt21=tp[1]*tk*j(1,.2),tt23=tp[2]*tk*j(1,.1);
+    L.push([`${mar?'M':'L'}-${String(i+1).padStart(2,'0')}`,d.toFixed(0),mar?'Marine family':'Lacustrine family',pr.toFixed(1),ph.toFixed(1),nc17.toFixed(1),nc18.toFixed(1),ts.toFixed(1),tm.toFixed(1),h29.toFixed(1),h30.toFixed(1),gam.toFixed(1),h31s.toFixed(1),h31r.toFixed(1),h32s.toFixed(1),h32r.toFixed(1),h33.toFixed(1),h34.toFixed(1),h35.toFixed(1),s27.toFixed(1),s28.toFixed(1),s29.toFixed(1),s29s.toFixed(1),bbR.toFixed(1),bbS.toFixed(1),dbt.toFixed(1),phen.toFixed(1),mp1.toFixed(1),mp2.toFixed(1),mp3.toFixed(1),mp9.toFixed(1),mpi.toFixed(2),t26s.toFixed(1),t26r.toFixed(1),t28s.toFixed(1),t28r.toFixed(1),tt19.toFixed(1),tt20.toFixed(1),tt21.toFixed(1),tt23.toFixed(1)].join('\t'))}
+  $('paste').value=L.join('\n');loadText($('paste').value)}
+$('bExample').onclick=example;
+
+</script><script id="start-cfg">
+RGM.start({
+  title:"What do these biomarker ratios say about the source?",
+  lead:"Drop the peak areas (or ready-made ratios) of a set of samples. The page computes the ratios and plots them on the usual source and maturity diagrams, with samples coloured by group.",
+  drop:"Drop a biomarker table here", note:"one row per sample, GC and GC-MS peak areas or ratios — nothing is uploaded", choose:'file', chooseLabel:"Choose file…",
+  examples:[{label:"Synthetic samples",desc:"Two families (marine and lacustrine), maturity increasing with depth",run:example}],
+  has:()=>D.table,
+  blocks:[["Input", "Sample, depth, group and peak areas (Pr, Ph, n-C17, n-C18, hopanes, steranes, aromatics) or the ratios themselves."], ["Plots", "Pr/n-C17 vs Ph/n-C18, Pr/Ph vs DBT/P, sterane ternary, maturity ratios and depth profiles."], ["Table", "Every ratio per sample, marking which ones were read from the file and which were computed."]]});
+</script>
+<script id="tt-fix">
+// Hints ("?"): placed below (or above, when the window is too short below) their "?", inside the window, never cut by the scrolling sidebar.
+(function(){
+  function place(t){
+    var r=t.getBoundingClientRect(),vw=document.documentElement.clientWidth,vh=window.innerHeight,cs=getComputedStyle(t,'::after');
+    var px=(parseFloat(cs.paddingLeft)||0)+(parseFloat(cs.paddingRight)||0),py=(parseFloat(cs.paddingTop)||0)+(parseFloat(cs.paddingBottom)||0);
+    var w=Math.min(300,vw-16),x=r.right+6-w;if(x<8)x=Math.max(8,r.left-6);if(x+w>vw-8)x=Math.max(8,vw-8-w);
+    var s=t.style;s.setProperty('--ttx',x+'px');s.setProperty('--ttw',(w-px)+'px');s.setProperty('--tty',(r.bottom+6)+'px');t.classList.add('ttfix');
+    var h=parseFloat(getComputedStyle(t,'::after').height)+py;if(!(h>0))h=vh*0.4;
+    if(r.bottom+6+h>vh-8){var y=r.top-6-h;if(y<8)y=Math.max(8,vh-8-h);s.setProperty('--tty',y+'px')}
+  }
+  function on(e){var t=e.target&&e.target.closest?e.target.closest('.tt'):null;if(t)place(t)}
+  document.addEventListener('mouseover',on);document.addEventListener('focusin',on);
+  document.addEventListener('scroll',function(){var a=document.querySelectorAll('.tt.ttfix');for(var i=0;i<a.length;i++)if(a[i].matches(':hover,:focus'))place(a[i])},true);
+})();
+</script>
+<script id="rgm-js">
+/* rgm: shared "Method & sources" panel for the tool pages. Data object D = {what, method:[html], sources:[[item,source,status]], validation:[html], limits:[html]} */
+(function(D){
+  const css=`
+.rgm-btn{font:inherit;font-size:.8rem;border:1px solid rgba(245,243,237,.55);background:transparent;color:#f5f3ed;border-radius:4px;padding:.2rem .6rem;cursor:pointer;margin-left:8px}
+.rgm-btn:hover,.rgm-btn.on{background:#f5f3ed;color:#4a5a4e;border-color:#f5f3ed}
+#rgm{position:fixed;left:0;right:0;bottom:0;top:56px;overflow:auto;background:var(--bg,#eeece6);color:var(--fg,#232220);z-index:40;display:none;font:14px/1.5 Inter,system-ui,sans-serif}
+#rgm.on{display:block}
+#rgm .rgdoc{max-width:1000px;margin:0 auto;padding:18px 18px 70px}
+#rgm h2{font:600 1.15rem "Space Grotesk",Inter,sans-serif;margin:26px 0 8px}
+#rgm h2:first-child{margin-top:4px}
+#rgm p{max-width:82ch;margin:6px 0}
+#rgm ul{max-width:82ch;margin:6px 0 6px 20px;padding:0}
+#rgm li{margin:4px 0}
+#rgm table{width:100%;border-collapse:collapse;background:var(--card,#f5f3ed);border:1px solid var(--line,#c9c4b6);font-size:.84rem;margin:8px 0 14px}
+#rgm th,#rgm td{text-align:left;vertical-align:top;padding:6px 9px;white-space:normal;border-bottom:1px solid var(--line,#c9c4b6)}
+#rgm th{background:var(--alt,#e2ded3);position:static}
+#rgm td.rgst{white-space:normal;width:12em;min-width:9em}
+#rgm .rgchip{display:inline-block;padding:0 7px;border-radius:9px;font-size:.72rem;font-weight:600;background:#e3dfd2;color:#5c5a52}
+#rgm .rgchip.ok{background:rgba(74,90,78,.2);color:#3a4a3e}
+#rgm .rgchip.warn{background:rgba(168,98,58,.2);color:#8a4e2c}
+#rgm .rgleg{color:var(--mut,#5c5a52);font-size:.78rem;max-width:90ch}
+@media(max-width:700px){#rgm table{display:block;overflow-x:auto}}`;
+  const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
+  const chip=s=>{const l=String(s).toLowerCase(),c=l.startsWith('published')?'ok':(/^(supplied|memory)|not retrieved|to add|to complete|to verify/.test(l)?'warn':'');return `<span class="rgchip ${c}">${s}</span>`};
+  let h='<div class="rgdoc">';
+  h+=`<h2>What it does</h2><p>${D.what}</p>`;
+  if(D.method&&D.method.length)h+='<h2>Method</h2><ul>'+D.method.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  if(D.sources&&D.sources.length){h+='<h2>Sources and status</h2><table><thead><tr><th>Item</th><th>Source</th><th>Status</th></tr></thead><tbody>'+D.sources.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td class="rgst">${chip(r[2])}</td></tr>`).join('')+'</tbody></table>';
+    h+='<p class="rgleg">Status tags: <b>published (read)</b> the content for the number or method concerned was read in the publication or standard; <b>published (metadata verified)</b> the reference exists and its citation (authors, year, title, journal, volume, pages) was checked in Crossref or another scholarly metadata service, but its content was not re-read; <b>to verify</b> a citation that could not be verified, with what is missing; <b>published (second hand)</b> as reported by a secondary page; <b>figure</b> values read off a published figure, not from a table; <b>supplied</b> numbers supplied by the site author, not checked against the paper; <b>derived</b> own derivation from a mass balance or first principles; <b>memory</b> written from memory, not checked; <b>existence confirmed</b> the reference exists (title, year), its content was not read; <b>classical</b> standard method, reference still to add; <b>on the page</b> the rule or default is shown and editable in the tool itself. A reference is listed only when its existence was confirmed; when only the record is known, the details are left out rather than guessed.</p>'}
+  if(D.validation&&D.validation.length)h+='<h2>Validation</h2><ul>'+D.validation.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  if(D.limits&&D.limits.length)h+='<h2>Limits and not implemented</h2><ul>'+D.limits.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  h+=`<p class="rgleg">Last updated ${D.date||'12 October 2026'}.</p></div>`;
+  const box=document.createElement('div');box.id='rgm';box.innerHTML=h;document.body.appendChild(box);
+  const top=document.querySelector('.top'),btn=document.createElement('button');btn.type='button';btn.className='rgm-btn';btn.textContent='Method & sources';
+  const bar=top&&top.querySelector('.bar'),back=top&&Array.from(top.children).find(e=>e.tagName==='A');
+  if(bar)bar.appendChild(btn);else if(top)top.insertBefore(btn,back||null);else{btn.style.cssText='position:fixed;right:10px;top:10px;z-index:50;background:#4a5a4e';document.body.appendChild(btn)}
+  function set(on){box.classList.toggle('on',on);btn.classList.toggle('on',on);btn.textContent=on?'← Back to the tool':'Method & sources';
+    if(on){const r=top?top.getBoundingClientRect():{bottom:0};box.style.top=Math.max(0,Math.round(r.bottom))+'px';box.scrollTop=0}}
+  btn.onclick=()=>set(!box.classList.contains('on'));
+  // ---- Tools menu: switch between the tool pages without going back to the site
+  (function(){
+    const CAT=[['Workflow canvas',[['Workflow canvas','workflow']]],['0 · Prepare the data',[['LAS checker','las-checker'],['LAS merge','las-merge'],['Log predictor','logpred'],['ZMAP checker','zmap-checker'],['Plot digitizer','digitizer'],['Continuous map digitizer','mapdigitizer'],['Discrete map digitizer','discretemap'],['Well-log digitizer','logdigitizer']]],['1 · Stratigraphic and depositional framework',[['Log correlation (DTW)','logcorr'],['Lithology from well logs','lithology'],['Multimineral solver','multimineral'],['TR cycles','tr-cycles'],['GDE map generator','gdemap3']]],['2 · Map the play',[['Map interpolation','gridding'],['Facies mapping','facies'],['Variogram','variogram'],['Grid attributes','gridattr']]],['3 · Source rock and charge',[['Rock-Eval QC','rockeval'],['Source rock potential','source'],['TOC from well logs','toclog'],['Biomarkers','biomarkers'],['Chromatogram','chromatogram'],['Ternary diagram','ternary'],['PVT fluid behaviour','pvt']]],['4 · Burial, heat and timing',[['BHT correction','bht'],['Compaction fit','compaction'],['Burial history (1D)','burial'],['Source rock kinetics','kinetics'],['Thermal maturity','maturity'],['Petroleum system events','psec']]],['5 · Prospect: volumes and risk',[['Distribution fitting','distfit'],['Contact and well POS','wellpos'],['Gas volumetrics','gasvol'],['CO2 storage capacity','co2'],['Prospect risking','risking'],['POS map','posmap'],['Traps and drainage areas','drainage']]],['6 · Portfolio and decision',[['Portfolio consolidation','portfolio'],['Decision tree & VOI','voi'],['Fiscal regimes','fiscal'],['MCDA AHP','mcda-ahp'],['MCDA PROMETHEE','mcda-promethee'],['Field development screening','fdp'],['Decline curve analysis','dca']]],['7 · Utilities',[['Colour-blind check','cvd'],['Convex & concave hulls','hull'],['Clustering','clustering']]]];
+    const top=document.querySelector('.top');if(!top)return;
+    const cur=(location.pathname.replace(/\/index\.html$/,'/').split('/').filter(Boolean).pop()||'');
+    const st=document.createElement('style');st.textContent=`
+.rgnav{position:relative;display:inline-block}
+.rgnav>button{font:inherit;font-size:.8rem;border:1px solid rgba(245,243,237,.55);background:transparent;color:#f5f3ed;border-radius:4px;padding:.2rem .6rem;cursor:pointer}
+.rgnav>button:hover,.rgnav>button[aria-expanded=true]{background:#f5f3ed;color:#4a5a4e;border-color:#f5f3ed}
+.rgnav .rgmenu{display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:80;background:#f5f3ed;color:#232220;border:1px solid #c9c4b6;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.22);padding:12px 14px;width:max-content;max-width:min(92vw,760px);font:13px/1.4 Inter,system-ui,sans-serif;columns:2 230px;column-gap:22px}
+.rgnav.on .rgmenu{display:block}
+.rgnav .rgmenu h3{font:600 .72rem Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:#5c5a52;margin:0 0 4px;break-after:avoid}
+.rgnav .rgmenu div{break-inside:avoid;margin-bottom:12px}
+.rgnav .rgmenu a{display:block;color:#232220;text-decoration:none;border:0;opacity:1;font-size:.84rem;padding:3px 6px;border-radius:4px}
+.rgnav .rgmenu a:hover{background:#e2ded3}
+.rgnav .rgmenu a.cur{background:rgba(74,90,78,.18);font-weight:600}
+.rgnav .rgmenu a.home{margin-bottom:10px;border-bottom:1px solid #c9c4b6;border-radius:0;column-span:all}
+@media(max-width:700px){.rgnav{position:static}.rgnav .rgmenu{position:fixed;left:8px;right:8px;top:56px;width:auto;max-width:none;columns:1;max-height:calc(100vh - 70px);overflow:auto}}`;
+    document.head.appendChild(st);
+    const w=document.createElement('span');w.className='rgnav';
+    const b=document.createElement('button');b.type='button';b.textContent='Tools ▾';b.setAttribute('aria-haspopup','true');b.setAttribute('aria-expanded','false');
+    const m=document.createElement('nav');m.className='rgmenu';m.setAttribute('aria-label','Tools');
+    m.innerHTML='<a class="home" href="../">← Back to the site</a>'+CAT.map(([c,l])=>'<div><h3>'+c+'</h3>'+l.map(([n,s])=>'<a href="../'+s+'/"'+(s===cur?' class="cur" aria-current="page"':'')+'>'+n+'</a>').join('')+'</div>').join('');
+    w.appendChild(b);w.appendChild(m);
+    const h1=top.querySelector('h1');if(h1&&h1.nextSibling)top.insertBefore(w,h1.nextSibling);else top.appendChild(w);
+    const set=on=>{w.classList.toggle('on',on);b.setAttribute('aria-expanded',on?'true':'false')};
+    b.onclick=e=>{e.stopPropagation();set(!w.classList.contains('on'))};
+    document.addEventListener('click',e=>{if(!w.contains(e.target))set(false)});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&w.classList.contains('on')){set(false);b.focus()}});
+  })();
+
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&box.classList.contains('on'))set(false)});
+  window.addEventListener('resize',()=>{if(box.classList.contains('on'))set(true)});
+})
+({"what":"Runs entirely in your browser: nothing you load leaves your machine. Biomarker ratios from GC and GC-MS peaks (or ready-made ratios), crossplots, ternary diagrams (steranes, tricyclic terpanes), triaromatic steroid and maturity indicators, and depth profiles.","method":["Reading the file: tab, semicolon, whitespace or comma delimited, the delimiter being the one that gives the same number of fields on at least 80 % of the lines (a comma is never a delimiter when a line contains a decimal comma such as 0,55 and another delimiter is available). Numbers accepted: 1234.5, 1,234.5, 1 234.5, 1.234,5, 1,5, 1e-3, unicode minus; 1,234 is read as a thousands separator unless the file uses a decimal comma elsewhere (reported in the load message). Cells that are empty, n.d., NA or below a detection limit (<0.1) are left out and counted, text and negative peak values are left out and flagged, never silently turned into numbers. Values equal to a null value (editable list, default -999, -999.25, -9999, 9999, 1e30, 1.70141e38) are excluded and counted; a frequent value that looks like a null (-99999, for example) only produces a warning. After every load the page shows the columns it recognised, the columns it did not use, and the number of rows read and values left out with the first row numbers. A load that fails clears the previous data.","Column names: %C27, %C28, %C29 (or C27, C28, C29, C27 sterane) are the sterane percentages; the peaks are named St27 / St28 / St29, C27 aaa 20R, C29 20R, C27 20R area, and so on, with C29 20S, C29 aaa 20S and the ββ forms for the epimers. Fractions and percentages may be mixed in one file: a row whose three values sum to 0.9-1.1 is converted to percent.","Input: ready-made ratios, peak areas or heights, or both. A ratio found in the file is used as such, otherwise it is recomputed from the peaks. All peaks of one kind must be in the same unit.","Ratios: Pr/Ph, Pr/n-C17, Ph/n-C18, Ts/Tm, Ts/(Ts + Tm), C29/C30 hopane, gammacerane/C30 hopane, oleanane/C30 hopane, homohopane index C35/ΣC31–C35, C31 and C32 hopane 22S/(22S + 22R), C29 sterane 20S/(20S + 20R) and ββ/(ββ + αα), %C27, %C28, %C29 steranes, DBT/P, MPI-1 = 1.5(2-MP + 3-MP)/(P + 1-MP + 9-MP), Rc = 0.6·MPI-1 + 0.4 (%, computed only for Ro 0.65–1.35 %, that is MPI-1 between 0.42 and 1.58; a row outside this domain is flagged and its Rc is hidden unless the option in Display is ticked), C26/C28 20S and 20R triaromatic steroids (TAS), and %C19-20 TT, %C21 TT, %C23 TT (C19 + C20 tricyclic terpanes, C21 and C23 tricyclic terpanes; peaks TT19 and TT20 are summed when no combined column is given).","Interpretation charts (switch in Display): Pr/n-C17 vs Ph/n-C18 with the four diagonal lines, three arrows (maturation, oxidizing, reducing) and labels of Fig. 10 of the Ogbesejana et al. (2023) review; Pr/Ph vs DBT/P with zones 1A, 1B, 2–3 and 4; sterane ternary with the fields of Fig. 13 of that review (I terrestrial, II lacustrine, IV open marine, transitional; III is only a label there) and/or the older schematic Huang & Meinschein labels (selector in Display); C29 sterane maturity with both equilibrium lines and maturity stages; C29/C30 hopane = 1 between shale and carbonate sources with the gammacerane trend; MPI-1 vs Rc with the calibration line, the oil-window start and the 1.35 % reversal; C26/C28 20R vs 20S TAS with ellipses A, B, C; C19-20 / C21 / C23 tricyclic terpane ternary with zones 1 to 4. A chart appears only when its columns are available.","Plots: Pr/Ph against DBT/P, sterane ternary, Ts/(Ts + Tm) and Ts/Tm against C32 22S/(22S + 22R) with the ‘~equilibrium’ line at 0.6, gammacerane index, MPI-1 against Rc, depth profiles.","The review's fields were read off the images by pixel positions: outline pixels of the ellipses were fitted by least squares (axis-aligned within about 1°), dashed polygon sides were fitted as constant-percentage lines of the ternary and intersected, the diagonal lines of Fig. 10 were fitted on their pixels, and the axes were calibrated on the tick marks or on the triangle outline. Precision: about ±1 % in the ternaries (±2 % for the lower side of TT zone 2, hidden under the data symbols of the original), ±0.01 in the TAS ratios, about ±0.02 decade in the log-log plot. The classification helpers (point in ellipse or polygon, region of the Pr/n-C17 plot) are in the page's bm-core script and tested."],"sources":[["General reference for biomarker ratios and their interpretation","Peters K.E., Walters C.C., Moldowan J.M. (2005) <i>The Biomarker Guide</i>, 2nd ed., 2 vols, Cambridge University Press, doi 10.1017/CBO9780511524868 and 10.1017/CBO9781107326040 (the two volumes; records verified in Crossref, online 2004); first edition Peters K.E., Moldowan J.M. (1993) <i>The Biomarker Guide: Interpreting Molecular Fossils in Petroleum and Ancient Sediments</i>, Prentice Hall, Englewood Cliffs (record verified in Crossref). Not read here","published (metadata verified)"],["Pr/Ph","Didyk B.M., Simoneit B.R.T., Brassell S.C., Eglinton G. (1978) Organic geochemical indicators of palaeoenvironmental conditions of sedimentation. Nature 272, 216–222, doi 10.1038/272216a0; metadata verified in Crossref, content not re-read, the use of the ratio is as discussed in the biomarker literature","published (metadata verified)"],["Pr/n-C17 and Ph/n-C18","Connan J., Cassou A.M. (1980) Properties of gases and petroleum liquids derived from terrestrial kerogen at various maturation levels. Geochimica et Cosmochimica Acta 44(1), 1–23, doi 10.1016/0016-7037(80)90173-8; Shanmugam G. (1985) AAPG Bulletin 69(8), 1241–1254 (see the Fig. 10 row); metadata verified in Crossref, content not re-read, the use of the ratio is as discussed in the biomarker literature","published (metadata verified)"],["Ts/Tm and Ts/(Ts + Tm)","Seifert W.K., Moldowan J.M. (1978) Applications of steranes, terpanes and monoaromatics to the maturation, migration and source of crude oils. Geochimica et Cosmochimica Acta 42(1), 77–95, doi 10.1016/0016-7037(78)90219-3; Moldowan J.M., Sundararaman P., Schoell M. (1986) Sensitivity of biomarker properties to depositional environment and/or source input in the Lower Toarcian of SW-Germany. Organic Geochemistry 10(4–6), 915–926, doi 10.1016/S0146-6380(86)80029-8 (source dependence of the ratio); metadata verified in Crossref, content not re-read, the use of the ratio is as discussed in the biomarker literature","published (metadata verified)"],["Hopane 22S/(22S + 22R) and homohopane index C35/ΣC31–C35","Seifert W.K., Moldowan J.M. (1980) The effect of thermal stress on source-rock quality as measured by hopane stereochemistry. Physics and Chemistry of the Earth 12, 229–237, doi 10.1016/0079-1946(79)90107-1; Peters K.E., Moldowan J.M. (1991) Effects of source, thermal maturity, and biodegradation on the distribution and isomerization of homohopanes in petroleum. Organic Geochemistry 17(1), 47–61, doi 10.1016/0146-6380(91)90039-M; metadata verified in Crossref, content not re-read, the use of the ratio is as discussed in the biomarker literature","published (metadata verified)"],["C29 sterane 20S/(20S + 20R) and ββ/(ββ + αα)","Seifert &amp; Moldowan (1978), see Ts/Tm row; Mackenzie A.S., Patience R.L., Maxwell J.R., Vandenbroucke M., Durand B. (1980) Molecular parameters of maturation in the Toarcian shales, Paris Basin, France — I. Changes in the configurations of acyclic isoprenoid alkanes, steranes and triterpanes. Geochimica et Cosmochimica Acta 44(11), 1709–1721, doi 10.1016/0016-7037(80)90222-7; metadata verified in Crossref, content not re-read, the use of the ratio is as discussed in the biomarker literature","published (metadata verified)"],["C29/C30 hopane and gammacerane/C30 hopane (source and water-column indicators); C29/C30 above 1 for carbonate / marl sources","Moldowan J.M., Seifert W.K., Gallegos E.J. (1985) Relationship between petroleum composition and depositional environment of petroleum source rocks. AAPG Bulletin 69(8), 1255–1268, doi 10.1306/AD462BC8-16F7-11D7-8645000102C1865D; Sinninghe Damsté J.S., Kenig F., Koopmans M.P., Köster J., Schouten S., Hayes J.M., de Leeuw J.W. (1995) Evidence for gammacerane as an indicator of water column stratification. Geochimica et Cosmochimica Acta 59(9), 1895–1900, doi 10.1016/0016-7037(95)00073-9; general reference above. The \"above 1\" rule of thumb is common practice, not a limit read in these papers; metadata verified in Crossref, content not re-read, the use of the ratio is as discussed in the biomarker literature","published (metadata verified; threshold from memory)"],["Oleanane/C30 hopane","Ekweozor C.M., Telnaes N. (1990) Oleanane parameter: verification by quantitative study of the biomarker occurrence in sediments of the Niger delta. Organic Geochemistry 16(1–3), 401–413, doi 10.1016/0146-6380(90)90057-7; Moldowan J.M., Dahl J., Huizinga B.J., Fago F.J., Hickey L.J., Peakman T.M., Taylor D.W. (1994) The molecular fossil record of oleanane and its relation to angiosperms. Science 265(5173), 768–771, doi 10.1126/science.265.5173.768; metadata verified in Crossref, content not re-read, the use of the ratio is as discussed in the biomarker literature","published (metadata verified)"],["%C27, %C28, %C29 steranes","Huang W.-Y., Meinschein W.G. (1979) Sterols as ecological indicators. Geochimica et Cosmochimica Acta 43(5), 739–745, doi 10.1016/0016-7037(79)90257-6. Citation verified in Crossref; the original was not read","published (metadata verified)"],["MPI-1 = 1.5(2-MP + 3-MP)/(P + 1-MP + 9-MP)","Radke M., Welte D.H. (1983) The methylphenanthrene index (MPI): a maturity parameter based on aromatic hydrocarbons, in Bjorøy M. et al. (eds) Advances in Organic Geochemistry 1981, Wiley, Chichester, 504–512 (reference as printed in an open-access paper, El-Said et al. 2024, ACS Omega, PMC10938436, where the formula was read; the chapter is not indexed in Crossref and was not read); Radke M., Willsch H., Leythaeuser D., Teichmüller M. (1982) Aromatic components of coal: relation of distribution pattern to rank. Geochimica et Cosmochimica Acta 46(10), 1831–1848, doi 10.1016/0016-7037(82)90122-3 (citation verified in Crossref, not read)","published (read in a second-hand source; originals not read)"],["Rc = 0.6·MPI-1 + 0.4 (Ro about 0.65–1.35 %)","The formula is written in El-Said M.M., Abd-Allah A.M.A., Abdel-Aal M.H., Hakimi M.H., Lashin A., Abd-El-Naby A. (2024) Geochemistry of liquid hydrocarbons and natural gases combined with 1D basin modeling of the Oligocene shale source rock system in the offshore Nile Delta, Egypt. ACS Omega 9(10), 11780–11805, doi 10.1021/acsomega.3c09245 (open access, text read), which cites Radke &amp; Welte (1983). Other calibrations exist: Boreham C.J., Crick I.H., Powell T.G. (1988) Alternative calibration of the methylphenanthrene index against vitrinite reflectance: application to maturity measurements on oils and sediments. Organic Geochemistry 12(3), 289–294, doi 10.1016/0146-6380(88)90266-5, and Radke M. (1988) Application of aromatic compounds as maturity indicators in source rocks and crude oils. Marine and Petroleum Geology 5(3), 224–236, doi 10.1016/0264-8172(88)90003-7 (both verified in Crossref, not read)","published (read in a second-hand source)"],["Branch of Rc above Ro about 1.35 % (MPI-1 reverses)","Quoted in secondary summaries as Rc = −0.6·MPI-1 + 2.3 for 1.35–2.0 %, attributed to Radke; no primary text read, and the page does not implement it","to verify (primary text not read)"],["‘~equilibrium’ lines: 0.6 for hopane 22S/(22S + 22R), 0.55 for C29 sterane 20S/(20S + 20R)","Zhu Y., Tan W., Hai L., Mu C., Wang K., Li M. (2025) Organic geochemical characteristics of Jurassic Yan'an Formation source rock in Pengyang area of southwestern Ordos basin. Frontiers in Earth Science 13, doi 10.3389/feart.2025.1536268 (open access, text read; citation verified in Crossref): about 60 % for homohopanes (citing Peters &amp; Moldowan 1993), 0.52–0.55 for the C29 sterane ratio (citing Seifert &amp; Moldowan 1978, verified above), 0.57–0.62 for ββ/(ββ + αα) (citing Peters &amp; Cassa 1994, AAPG Memoir 60, 93–120, doi 10.1306/M60585C5): no line is drawn on that axis. The originals (except as listed) were not read","published (read in a second-hand source)"],["Review used for four of the charts","Ogbesejana A. B., Liu B., Gao S., Akinyemi S. A., Bello O. M., Song Y. (2023) Applying biomarkers as paleoenvironmental indicators to reveal the organic matter enrichment of shale during deep energy exploration: a review. RSC Advances 13(36), 25635–25659, doi 10.1039/d3ra04435a (open access, PMC10464518). Text, captions and reference list read; the figures were supplied as images.","published (review)"],["Pr/n-C17 vs Ph/n-C18: four diagonal lines, three arrows, labels (terrestrial (coals), mixed organic matter / transitional, algal marine / reducing, biodegradation)","Fig. 10 of the review, whose caption cites its refs 18 (Ogbesejana, Bello &amp; Okunola 2021, Heliyon 7(3) e06616, doi 10.1016/j.heliyon.2021.e06616, whose Crossref title is about fluorenes: a general Niger Delta reference, not a source of the lines) and 141 (Shanmugam G. 1985, Significance of coniferous rain forests and related organic matter in generating commercial quantities of oil, Gippsland Basin, Australia, AAPG Bulletin 69(8), 1241–1254, doi 10.1306/AD462BC3-16F7-11D7-8645000102C1865D; both citations verified in Crossref). Values read off the figure in the review, not from the original publications, which were not read. The lines are hand-drawn: their log-log slopes (0.95 to 1.09) are not exactly 1 and they are not labelled with Pr/Ph values, so the Pr/Ph 0.6 / 1 / 3 lines of the previous version were dropped.","figure (review)"],["Sterane ternary, second set of fields: I terrestrial (higher plant), II lacustrine (algae), IV open marine (phytoplankton, zooplankton), transitional; III estuarine / bay","Fig. 13 of the review, caption refs 18 and 192 (192 = Huang &amp; Meinschein 1979, Geochim. Cosmochim. Acta 43(5) 739–745, doi 10.1016/0016-7037(79)90257-6, verified in Crossref, not read). Five ellipses read off the figure; III has a label but no drawn boundary. Qualitative fields drawn by the review's authors over their Niger Delta samples.","figure (review)"],["C19-20 / C21 / C23 tricyclic terpane ternary: zone 1 marine / saline lacustrine, 2 freshwater lacustrine, 3 swamp, 4 fluvial / deltaic","Fig. 12 of the review (Ogbesejana et al. 2023). The review's caption cites its refs 169 (Xiao H., Wang T.-G., Li M., Fu J., Tang Y., Shi S., Yang Z., Lu X. (2018) Occurrence and distribution of unusual tri- and tetracyclic terpanes and their geochemical significance in some Paleogene oils from China. Energy &amp; Fuels 32(7), 7393–7403, doi 10.1021/acs.energyfuels.8b01025; verified in Crossref) and 170 (printed in the review as Ogbesejana &amp; Bello 2020, Acta Geochim. 39(6), 973–987: this record is verified in Crossref but its title is about dibenzofurans, so it cannot be the source of tricyclic-terpane zones; the same authors' tricyclic and tetracyclic terpane paper is Ogbesejana et al. 2020, Acta Geochim. 40(2), 184–198, doi 10.1007/s11631-020-00422-6, found in Crossref, not read). The text also cites refs 173 (Xiao et al. 2019, Org. Geochem. 138, 103929, verified: a paper on rearranged hopanes, not on tricyclic terpanes) and 174 (Xiao H., Li M., Yang Z., Zhu Z. (2019) Distribution patterns and geochemical implications of C19–C23 tricyclic terpanes in source rocks and crude oils occurring in various depositional environments. Geochimica 48(2), 161–170: not found in Crossref, not read). Polygons read off the figure; none of the originals was read. The environments attached to the four zones therefore rest only on the review's text","figure (review); originals to verify"],["C26/C28 20R vs 20S TAS: ellipses A freshwater lacustrine oils, B freshwater / saline / brackish lacustrine oils, C saline / brackish lacustrine oils","Triaromatic steroid cross plot of the review (Fig. 15 in its text, caption refs 215 and 217: Ogbesejana A.B. 2018, The distributions and geochemical significance of triaromatic steroids and aromatic dinosteroids in crude oils from Niger Delta Basin, Nigeria, J. Sci. Ind. Res. 2(1), 55–70: not found in Crossref, to verify; Li M., Wang T.-G., Lillis P.G., Wang C., Shi S. 2012, The significance of 24-norcholestanes, triaromatic steroids and dinosteroids in oils and Cambrian–Ordovician source rocks from the cratonic region of the Tarim Basin, NW China, Applied Geochemistry 27(8), 1643–1654, doi 10.1016/j.apgeochem.2012.03.006, verified in Crossref; neither was read). The axes of the image read C26/C28 20R and C26/C28 20S, whereas the caption and the text of the review say C27/C28 20R: the page follows the axes of the image. The review states that C28-TAS is common in freshwater and C26-TAS in saline and brackish settings (its refs 213–216).","figure (review)"],["Digitisation of the four figures","Own work on the supplied images (method in the Method section); precision stated there. The data columns and example values for these charts are fictitious.","derived"],["Pr/Ph vs DBT/P zones 1A, 1B, 2–3, 4 with limits Pr/Ph 1 and 3, DBT/P 1","Hughes W.B., Holba A.G., Dzou L.I.P. (1995) The ratios of dibenzothiophene to phenanthrene and pristane to phytane as indicators of depositional environment and lithology of petroleum source rocks. Geochimica et Cosmochimica Acta 59(17), 3581–3598, doi 10.1016/0016-7037(95)00225-O. Citation verified in Crossref; the paper was not re-read: the limits and zones are from memory, and zones 2 and 3 are merged here because their DBT/P limit was not recalled reliably","memory (not re-checked; citation verified)"],["Sterane ternary: grey labels (plankton, estuarine, higher plants, lacustrine algae)","Huang &amp; Meinschein (1979), see above; the original was not available, positions are schematic. The review's Fig. 13 (above) is offered as a second set in the Display panel.","memory (schematic)"],["Triaromatic steroid and tricyclic terpane ratios (%C19-20 TT, %C21 TT, %C23 TT, C26/C28 TAS 20S and 20R) as computed","Definitions as written on the page, following the review above; no primary definition read","on the page (no publication)"],["Input handling (ready-made ratios or peaks), peak names, colours, layout of the charts","Choices of the site author","on the page (no publication)"]],"validation":["The decoding of numbers and tables (thousands separators, decimal commas, delimiters, below-detection and missing markers), the sterane column names (%C27, C27 C28 C29, St27, 20R / aaa / area forms, C29 20S), the calibrated domain of Rc, the per-row conversion of fractions to percent, the null values and the clearing of a failed load are covered by regression tests in scripts/biomarkers_test.mjs.","scripts/biomarkers_test.mjs checks the pure logic against the digitised values: ternary transform on the vertices and the centroid, round trip of all field vertices, classification of the centre of every field (and of the printed labels), TAS ellipse extents and the Fig. 10 line end points against the pixel positions read in the images. It is a transcription and self-consistency check, not a validation against the original publications.","No validation against an independent implementation is recorded for the ratio calculations of this page."],"limits":["The ratio Ts/(Ts + Tm) is available, but the C30 diasterane / sterane ratio is not implemented: no published definition is in the sources of this page. A negative peak area is treated as an error (left out), not as a value; a 1,234-type value in a file without any other decimal comma is read as a thousands separator, which may be wrong for a file that uses decimal commas only for round numbers.","Interpretation charts are screening guides: fields and limits come from memory, second-hand quotes or digitised figures of a review (see sources) and are not calibrated envelopes; switch them off in Display to see the data alone.","The fields of the four digitised charts were drawn by the review's authors over their own Niger Delta data: they are qualitative guides, not calibrated limits, and the originals behind them were not read.","TT zones overlap (2 with 4, 1 with 2): a point can fall in two zones. The lower side of zone 2 is hidden by data symbols in the original and was read from a short visible segment.","Fig. 10 lines are extended by their equation when data fall outside the frame 0.1–10 × 0.1–100; the extension is not in the original.","Rc = 0.6·MPI-1 + 0.4 holds only for Ro ≈ 0.65–1.35 %: MPI-1 reverses beyond, and the page does not display a computed Rc outside this domain unless asked (the lower bound 0.65 is the lower end of the stated calibration range; it was not checked in a primary text). The formula is known here from a second-hand open-access source; the reversal branch is not implemented and its primary source was not read.","The Pr/Ph vs DBT/P zones (Hughes et al. 1995) and the Huang & Meinschein labels remain from memory and schematic.","The environmental meaning of the four digitised charts rests on the review and not on the originals; two of the references the review cites for the tricyclic-terpane zones turn out, in Crossref, to be papers on other compounds (see sources)."],"date":"26 November 2026"});
+</script>
+<p id="build-stamp" style="margin:0;padding:14px 12px 18px;text-align:center;font:11px/1.4 system-ui,sans-serif;color:#8a867b;letter-spacing:.02em">Last updated <time datetime="2026-12-17T18:47:41Z">2026-12-17 18:47 UTC</time><span id="build-size"></span> · <a href="../privacy/" style="color:inherit">Privacy</a></p><style>@media print{#build-stamp{display:none}}</style><script>(function(){var t=document.querySelector('#build-stamp time');if(!t)return;var d=new Date(t.getAttribute('datetime'));if(isNaN(d))return;try{t.textContent=d.toLocaleString(undefined,{year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}catch(e){}})();(function(){var s=document.getElementById('build-size');if(!s||!window.fetch)return;fetch('../' + 'site-size.json').then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.bytes>0)s.textContent=' \u00b7 '+(j.bytes/1e6).toFixed(1)+' MB'}).catch(function(){})})()</script></body></html>

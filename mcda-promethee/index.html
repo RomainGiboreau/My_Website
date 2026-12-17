@@ -1,0 +1,1017 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MCDA PROMETHEE</title>
+<link rel="canonical" href="https://RomainGiboreau.github.io/My_Website/mcda-promethee/">
+<meta name="description" content="PROMETHEE I and II multi-criteria ranking: decision matrix, six preference functions, window scoring rules, weight sensitivity and rank reversal. Imports AHP weights. Runs in your browser.">
+<link rel="stylesheet" href="../stylesheets/fonts.css">
+<style>
+:root{--bg:#eeece6;--card:#f5f3ed;--alt:#e2ded3;--fg:#232220;--mut:#5c5a52;--line:#c9c4b6;--acc:#4a5a4e;--acc2:#a8623a}
+html{color-scheme:light only}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,sans-serif}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;margin:0}
+.top{background:var(--acc);color:#f5f3ed;display:flex;gap:6px 24px;flex-wrap:wrap;align-items:baseline;justify-content:space-between;padding:12px 18px}
+.top h1{font-size:1.15rem;font-weight:700}
+.top a{color:#f5f3ed;opacity:.88;font-size:.85rem;text-decoration:none;border-bottom:1px solid rgba(245,243,237,.45)}
+.layout{display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px;padding:14px 16px 32px}
+.side{display:flex;flex-direction:column;gap:12px;min-width:0}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.panel h2{font-size:.95rem;font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:8px}
+.panel h2 .n{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--acc);color:#f5f3ed;font-size:.72rem}
+.hint{color:var(--mut);font-size:.78rem;margin:2px 0 8px}
+.hint .tt{display:inline-grid;vertical-align:middle;margin-left:4px}
+/* in the scrolling side panel the tip is anchored to the whole line, so it never leaves the panel */
+.side .hint,.side .row,.side .pg{position:relative}.side .hint .tt,.side .row>.tt,.side .pg>.tt{position:static}.side .hint .tt::after,.side .row>.tt::after,.side .pg>.tt::after{left:0;right:0;width:auto;top:calc(100% + 4px)}
+.side .hint .tt::after,.side .row>.tt::after,.side .pg>.tt::after{top:auto;bottom:calc(100% + 4px)} /* these lines sit low in their panel: open upward */
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
+button,select,input[type=text],input[type=number]{font:inherit;font-size:.85rem;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:4px;padding:.3rem .55rem}
+button{cursor:pointer;background:var(--card)}
+button:hover{border-color:var(--acc)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#f5f3ed}
+button.on{background:var(--alt);border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+button:disabled{opacity:.5;cursor:default}
+.grid2{display:grid;grid-template-columns:auto 1fr 90px;gap:4px 8px;align-items:center;font-size:.82rem}
+.grid2 input{width:100%}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--line)}
+.dot.ok{background:var(--acc)}
+.stage{position:relative;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;height:max(430px,64vh);touch-action:none}
+canvas#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tools{position:absolute;left:8px;top:8px;display:flex;gap:6px;z-index:2}
+.tools button{background:rgba(245,243,237,.94)}
+#loupe{position:absolute;right:8px;top:8px;width:150px;height:150px;border:2px solid var(--acc);border-radius:6px;background:#fff;z-index:2;display:none;image-rendering:pixelated}
+.ro{position:absolute;left:8px;bottom:8px;background:rgba(245,243,237,.94);border:1px solid var(--line);border-radius:4px;padding:2px 8px;font-size:.78rem;color:var(--mut);z-index:2;font-variant-numeric:tabular-nums}
+.drop{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--mut);pointer-events:none;padding:24px}
+.drop b{font-family:"Space Grotesk",Inter,sans-serif;font-size:1.1rem;color:var(--fg)}
+.msg{font-size:.8rem;color:var(--mut);min-height:1.2em}
+.msg.err{color:var(--acc2)}
+.dpanel{margin-top:12px}
+.tw{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:6px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:.8rem;font-variant-numeric:tabular-nums}
+th,td{padding:3px 8px;text-align:right;border-bottom:1px solid var(--line)}
+th{position:sticky;top:0;background:#d6d1c2;font-family:"Space Grotesk",Inter,sans-serif;font-weight:600}
+tbody tr{cursor:pointer}tbody tr.sel{background:rgba(74,90,78,.16)}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.sw{display:inline-block;width:22px;height:22px;border-radius:4px;border:1px solid var(--line);vertical-align:middle;background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/8px 8px}
+label.inl{display:flex;gap:6px;align-items:center;font-size:.82rem}
+.note{color:var(--mut);font-size:.74rem;line-height:1.4;margin-top:10px}
+.panel h2{cursor:pointer;user-select:none;margin-bottom:0}
+.panel h2 .tt{margin-left:auto}
+.panel h2 .chev{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--mut);transition:transform .15s}
+.panel.collapsed h2 .chev{transform:rotate(-90deg)}
+.panel .body{margin-top:6px}
+.panel.collapsed .body{display:none}
+.tt{position:relative;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--mut);font:600 .68rem Inter,sans-serif;cursor:help;flex:none}
+.tt:hover,.tt:focus{border-color:var(--acc);color:var(--acc);outline:none}
+.tt::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);right:-6px;width:260px;padding:8px 10px;background:var(--fg);color:#f5f3ed;border-radius:6px;font:400 .76rem/1.4 Inter,sans-serif;text-align:left;white-space:normal;box-shadow:0 4px 14px rgba(0,0,0,.22);z-index:20;opacity:0;visibility:hidden;transition:opacity .12s;pointer-events:none}
+.tt:hover::after,.tt:focus::after{opacity:1;visibility:visible}
+.top .tt{background:transparent;border-color:rgba(245,243,237,.55);color:#f5f3ed}
+.top .tt:hover,.top .tt:focus{border-color:#fff;color:#fff}
+.top .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.top .bar select,.top .bar button{padding:.2rem .5rem;font-size:.8rem}
+.top .bar button.pri{background:#f5f3ed;color:var(--acc);border-color:#f5f3ed}
+.top .bar label{display:flex;gap:4px;align-items:center;font-size:.8rem}
+.top .bar .msg{color:#f5f3ed;opacity:.9;min-height:0;font-size:.78rem}
+.top{align-items:center}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+
+.stage{position:relative;height:max(520px,76vh)}
+.banner{pointer-events:none;position:absolute;left:50%;top:10px;transform:translateX(-50%);max-width:80%;z-index:3;background:var(--fg);color:#f5f3ed;border-radius:6px;padding:7px 14px;font-size:.84rem;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.banner.err{background:var(--acc2)}
+.panel h2{cursor:pointer;user-select:none;margin-bottom:0}
+.panel h2 .tt{margin-left:auto}
+.panel h2 .chev{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--mut);transition:transform .15s}
+.panel.collapsed h2 .chev{transform:rotate(-90deg)}
+.panel .body{margin-top:6px}.panel.collapsed .body{display:none}
+.tt{position:relative;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--mut);font:600 .68rem Inter,sans-serif;cursor:help;flex:none}
+.tt:hover,.tt:focus{border-color:var(--acc);color:var(--acc);outline:none}
+.tt::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);right:-6px;width:280px;padding:8px 10px;background:var(--fg);color:#f5f3ed;border-radius:6px;font:400 .76rem/1.4 Inter,sans-serif;text-align:left;white-space:normal;box-shadow:0 4px 14px rgba(0,0,0,.22);z-index:20;opacity:0;visibility:hidden;transition:opacity .12s;pointer-events:none}
+.tt:hover::after,.tt:focus::after{opacity:1;visibility:visible}
+/* tooltip near the left edge (two-column layout): open to the right instead */
+@media (min-width:901px){.tt.tt-r::after{right:auto;left:-6px}}
+.top .tt{background:transparent;border-color:rgba(245,243,237,.55);color:#f5f3ed}
+.top .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.top .bar button{padding:.2rem .5rem;font-size:.8rem}
+.top .bar button.pri{background:#f5f3ed;color:var(--acc);border-color:#f5f3ed}
+.top .bar label{display:flex;gap:4px;align-items:center;font-size:.8rem}
+.top .bar .msg{color:#f5f3ed;opacity:.9;min-height:0;font-size:.78rem}
+.top{align-items:center}
+.side{position:sticky;top:8px;align-self:start;max-height:calc(100vh - 16px);overflow-y:auto;padding-right:2px}
+textarea{width:100%;font:12px/1.35 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:4px;padding:6px;resize:vertical;white-space:pre}
+.pg{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:center;font-size:.82rem;margin:4px 0}.pg input,.pg select{width:100%}
+.g3{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:4px 8px;align-items:center;font-size:.82rem}.g3 input{width:100%}
+canvas.v{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:4px;margin-top:6px}
+table.cvt{width:100%;font-size:.76rem;margin-top:6px}table.cvt th,table.cvt td{padding:2px 5px;text-align:right}table.cvt th:first-child,table.cvt td:first-child{text-align:left}
+table.cvt tr.best td{background:rgba(74,90,78,.18);font-weight:600}table.cvt .err{color:var(--acc2);text-align:left}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}.side{position:static;max-height:none}}
+
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tabs button{padding:.35rem .9rem}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:12px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px 8px 8px;position:relative;min-width:0}
+.card h3{font:600 .86rem "Space Grotesk",Inter,sans-serif;margin:2px 4px 2px;display:flex;align-items:center;gap:6px}
+.card h3 .sp{margin-left:auto}
+.card h3 button{padding:.05rem .4rem;font-size:.72rem}
+.card canvas{width:100%;height:340px;display:block}
+.card.wide{grid-column:1/-1}.card.wide canvas{height:460px}
+.legend{display:flex;gap:4px 14px;flex-wrap:wrap;font-size:.8rem;margin:0 0 10px;color:var(--mut)}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;border:1px solid #232220;vertical-align:-1px;margin-right:4px}
+.legend i.x{border:none;background:none;width:auto;height:auto;font-style:normal;color:#9a968a;font-weight:700;margin-right:3px}
+#tip{position:fixed;z-index:50;pointer-events:none;background:var(--fg);color:#f5f3ed;border-radius:6px;padding:5px 9px;font-size:.76rem;line-height:1.35;display:none;max-width:300px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.chip{display:inline-block;padding:0 7px;border-radius:9px;font-size:.72rem;font-weight:600}
+.chip.ok{background:rgba(74,90,78,.2);color:#3a4a3e}.chip.warn{background:rgba(168,98,58,.2);color:#8a4e2c}.chip.masked{background:#e3dfd2;color:#5c5a52}.chip.excluded{background:#d8c9c2;color:#7a3a2a}
+.rules{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:start;font-size:.8rem}
+.rules .r{display:contents}.rules input[type=number]{width:62px;padding:.1rem .3rem}.rules select{padding:.1rem .2rem;font-size:.76rem}
+.rules .act{display:block;margin-top:2px}
+.sum{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 10px}.sum div{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:.8rem}.sum b{font:700 1.2rem "Space Grotesk",Inter,sans-serif;display:block}
+.tw.tall{max-height:62vh}
+td.l,th.l{text-align:left}
+.pane{display:none}.pane.on{display:block}
+.empty{padding:40px 16px;text-align:center;color:var(--mut)}
+/* Hints: the sticky sidebar scrolls (overflow-y:auto also clips x) and some "?" sit near the window edges, so the tt-fix script places every hint in fixed position inside the window */
+.tt.ttfix::after{position:fixed!important;left:var(--ttx)!important;right:auto!important;top:var(--tty)!important;bottom:auto!important;width:var(--ttw)!important;margin:0!important;z-index:60}
+</style><script data-goatcounter="https://romaingiboreau.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+<style id="rgm-start-css">
+/* Shared start screen and example menu (scripts/shared/start.css, synced into every tool page by scripts/sync_start.mjs). Do not edit inside a page. */
+.rgm-wrap{position:absolute;inset:0;z-index:20;background:var(--bg);overflow:auto;padding:0 0 12px}
+.rgm-empty{position:relative}
+.intro{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:28px 30px;max-width:900px}
+.intro h2{font:700 1.7rem/1.2 "Space Grotesk",Inter,sans-serif;margin:0 0 8px}
+.intro p{color:var(--mut);max-width:62ch;margin:0 0 18px}
+.intro .dz{border:2px dashed var(--line);border-radius:10px;padding:26px 18px;text-align:center;margin-bottom:22px}
+.intro .dz b{font:600 .95rem "Space Grotesk",Inter,sans-serif;color:var(--fg)}
+.intro .dz .dzn{color:var(--mut);font-size:.84rem}
+.intro .dz .row{justify-content:center;margin-top:10px}
+.intro .dz button{padding:.45rem 1rem;font-size:.9rem}
+.intro dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px 26px;margin:0}
+.intro dt{font:600 .9rem "Space Grotesk",Inter,sans-serif;margin-bottom:2px}
+.intro dd{margin:0;color:var(--mut);font-size:.82rem}
+body.dragging .intro .dz{border-color:var(--acc);background:rgba(74,90,78,.08)}
+.exsplit{display:inline-flex;vertical-align:middle}
+.exsplit>button:first-child{border-top-right-radius:0;border-bottom-right-radius:0}
+.exsplit>.excar{border-top-left-radius:0;border-bottom-left-radius:0;border-left-width:0;padding-left:.45rem;padding-right:.45rem;font-size:.7rem;line-height:1}
+.exmenu{position:fixed;z-index:1000;min-width:240px;max-width:340px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 22px rgba(0,0,0,.18);padding:4px;display:flex;flex-direction:column;text-align:left}
+.exmenu[hidden]{display:none}
+.exmenu button.exitem{display:block;width:100%;text-align:left;background:transparent;border:0;border-radius:6px;padding:6px 9px;font:inherit;color:var(--fg);cursor:pointer}
+.exmenu button.exitem:hover,.exmenu button.exitem:focus{background:var(--alt);outline:0}
+.exmenu .exitem b{display:block;font-weight:600;font-size:.84rem}
+.exmenu .exitem small{display:block;color:var(--mut);font-size:.74rem;line-height:1.3;margin-top:1px}
+.exmenu .extag{display:inline-block;margin-left:6px;padding:0 .4rem;border:1px solid var(--line);border-radius:999px;font-size:.66rem;font-weight:500;color:var(--mut);vertical-align:1px}
+.exmenu .exsep{font-size:.68rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);padding:6px 9px 2px}
+</style><script id="rgm-start">
+// Shared start screen and example menu (scripts/shared/start.js, synced into every tool page by scripts/sync_start.mjs). Do not edit inside a page.
+// RGM.examples(button, list): one example -> the button runs it; several -> the same button runs list[0] (the default) and a caret opens the menu of all.
+//   list item: {label, desc, tag, run}.   RGM.startCard(cfg): the card as a DOM node.   RGM.start(cfg): card laid over the page's main area while cfg.has() is false.
+//   cfg: {title, lead, drop, note, choose (function, or id of an <input type=file>, or null), chooseLabel, examples, exLabel, blocks:[[title,text]], has, host, sideExample (button id)}
+(function(){
+  var W=window.RGM=window.RGM||{};
+  function el(t,c,h){var e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e}
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  var menu=null,menuFor=null;
+  function closeMenu(){if(menu){menu.hidden=true;menuFor=null}}
+  function openMenu(anchor,list){
+    if(!menu){menu=el('div','exmenu');menu.hidden=true;menu.setAttribute('role','menu');document.body.appendChild(menu)}
+    if(menuFor===anchor&&!menu.hidden){closeMenu();return}
+    menu.innerHTML='';var group=null;
+    list.forEach(function(it){
+      if(it.group&&it.group!==group){group=it.group;menu.appendChild(el('div','exsep',esc(group)))}
+      var b=el('button','exitem','<b>'+esc(it.label)+(it.tag?'<span class="extag">'+esc(it.tag)+'</span>':'')+'</b>'+(it.desc?'<small>'+esc(it.desc)+'</small>':''));
+      b.type='button';b.setAttribute('role','menuitem');b.onclick=function(){closeMenu();it.run()};menu.appendChild(b)});
+    menu.hidden=false;menuFor=anchor;
+    var r=anchor.getBoundingClientRect(),vw=document.documentElement.clientWidth,vh=window.innerHeight;
+    var w=menu.offsetWidth,h=menu.offsetHeight,x=Math.min(Math.max(8,r.left),vw-w-8),y=r.bottom+4;
+    if(y+h>vh-8)y=Math.max(8,r.top-4-h);
+    menu.style.left=x+'px';menu.style.top=y+'px';
+    var f=menu.querySelector('button');if(f)f.focus()}
+  document.addEventListener('click',function(e){if(menu&&!menu.hidden&&!menu.contains(e.target)&&!(e.target.closest&&e.target.closest('.exsplit')))closeMenu()});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')closeMenu()});
+  addEventListener('resize',closeMenu);
+  W.examples=function(btn,list){
+    if(typeof btn==='string')btn=document.getElementById(btn);
+    if(!btn||!list||!list.length)return btn;
+    btn.type='button';
+    btn.onclick=function(){closeMenu();list[0].run()};
+    if(list.length<2)return btn;
+    var wrap=el('span','exsplit');btn.parentNode.insertBefore(wrap,btn);wrap.appendChild(btn);
+    var car=el('button','excar','▾');car.type='button';car.title='Choose an example';car.setAttribute('aria-label','Choose an example');car.setAttribute('aria-haspopup','true');
+    car.onclick=function(e){e.stopPropagation();openMenu(wrap,list)};wrap.appendChild(car);
+    btn.title=(btn.title?btn.title+' — ':'')+'default example: '+list[0].label;
+    return wrap};
+  // Replaces a <select> of named examples (first option = placeholder) by the same button + menu; picking runs the page's own change handler.
+  W.examplesFromSelect=function(sel){
+    if(typeof sel==='string')sel=document.getElementById(sel);
+    if(!sel)return;
+    var list=[].slice.call(sel.options).filter(function(o){return o.value!==''}).map(function(o){return{label:o.textContent,run:function(){sel.value=o.value;sel.dispatchEvent(new Event('change'))}}});
+    var b=el('button','','Example');b.id=sel.id+'Btn';b.title='Load an example';sel.parentNode.insertBefore(b,sel);sel.hidden=true;sel.style.display='none';
+    return W.examples(b,list)};
+  function chooseFn(c){if(typeof c==='function')return c;if(typeof c==='string')return function(){var i=document.getElementById(c);if(i)i.click()};return null}
+  W.startCard=function(cfg){
+    var s=el('section','intro rgm-start');
+    s.appendChild(el('h2','',esc(cfg.title)));
+    if(cfg.lead)s.appendChild(el('p','',esc(cfg.lead)));
+    var dz=el('div','dz');
+    dz.appendChild(el('b','',esc(cfg.drop||'Drop files here')));
+    if(cfg.note)dz.appendChild(el('div','dzn',esc(cfg.note)));
+    var row=el('div','row'),ch=chooseFn(cfg.choose);
+    if(ch){var b=el('button','pri',esc(cfg.chooseLabel||'Choose files…'));b.type='button';b.onclick=ch;row.appendChild(b)}
+    if(cfg.examples&&cfg.examples.length){var e=el('button','',esc(cfg.exLabel||'Try the example'));row.appendChild(e);W.examples(e,cfg.examples)}
+    if(row.childNodes.length)dz.appendChild(row);
+    s.appendChild(dz);
+    if(cfg.blocks&&cfg.blocks.length){var dl=el('dl');cfg.blocks.forEach(function(b){dl.appendChild(el('div','','<dt>'+esc(b[0])+'</dt><dd>'+esc(b[1])+'</dd>'))});s.appendChild(dl)}
+    return s};
+  W.start=function(cfg){
+    var host=typeof cfg.host==='string'?document.querySelector(cfg.host):(cfg.host||document.querySelector('main'));
+    if(!host)return;
+    if(cfg.sideExample!==false&&cfg.examples){var sb=document.getElementById(cfg.sideExample||'bExample');if(sb){sb.textContent='Example';sb.classList.remove('pri');W.examples(sb,cfg.examples)}}
+    var wrap=el('div','rgm-wrap');wrap.appendChild(W.startCard(cfg));host.appendChild(wrap);
+    var last=null;
+    function sync(){var e=!cfg.has();if(e===last)return;last=e;wrap.hidden=!e;host.classList.toggle('rgm-empty',e);host.style.minHeight=e?(wrap.firstChild.offsetHeight+12)+'px':''}
+    var q=0;function later(){if(!q)q=requestAnimationFrame(function(){q=0;sync()})}
+    new MutationObserver(later).observe(document.body,{childList:true,subtree:true,characterData:true});
+    document.addEventListener('change',later,true);document.addEventListener('click',function(){setTimeout(sync,0);later()},true);
+    if(window.ResizeObserver)new ResizeObserver(function(){if(!wrap.hidden)host.style.minHeight=(wrap.firstChild.offsetHeight+12)+'px'}).observe(wrap.firstChild);
+    sync();W.startSync=sync;return wrap};
+  addEventListener('dragover',function(){document.body.classList.add('dragging')});
+  addEventListener('dragleave',function(e){if(!e.relatedTarget)document.body.classList.remove('dragging')});
+  addEventListener('drop',function(){document.body.classList.remove('dragging')});
+})();
+</script><style id="rgm-fit-css">
+/* Window-fit layout: on a desktop window the page itself never scrolls vertically. The header keeps its height, .layout takes the rest of the window, and each column (left, centre, right) scrolls inside itself when its content is taller than the window. Below 901 px wide (phones) the normal stacked layout is kept. */
+@media (min-width:901px) and (min-height:460px){
+html{overflow-y:hidden}
+.layout{height:calc(100vh - var(--fitTop,60px));min-height:0;overflow:hidden;align-items:stretch;grid-template-rows:minmax(0,1fr)}
+.layout>.side,.layout>.rside{position:static;max-height:none;height:100%;align-self:stretch;overflow-y:auto}
+.layout>.rsz{position:static;align-self:stretch}
+.layout>main{height:100%;min-height:0;align-self:stretch;overflow-y:auto}
+}
+</style><script id="rgm-fit">
+/* --fitTop = distance from the top of the window to the top of the visible .layout (header height, which wraps on narrow windows) */
+(function(){var d=document.documentElement;function f(){var l=[].slice.call(document.querySelectorAll('.layout')).filter(function(e){return e.offsetParent!==null})[0];if(l)d.style.setProperty('--fitTop',Math.round(l.getBoundingClientRect().top+(window.pageYOffset||0))+'px')}
+addEventListener('resize',f);addEventListener('load',f);
+document.addEventListener('DOMContentLoaded',function(){f();var t=document.querySelector('.top');if(t&&window.ResizeObserver)new ResizeObserver(f).observe(t)})})();
+</script><script id="rgm-a11y">
+// SPDX-License-Identifier: GPL-3.0-or-later
+/* Accessible names for form controls. Source of truth for the <script id="rgm-a11y"> block copied into the tool pages by scripts/sync_a11y.mjs.
+   Every input / select / textarea that has no accessible name (no <label>, aria-label, aria-labelledby or title) gets an aria-label (data-a11y="auto"), taken from
+   its context: table column header + row label, else the text just before it, else the text of its container, else its placeholder, else its id.
+   Nothing visible changes. Controls created later by the page (tables rebuilt with innerHTML) are handled by a MutationObserver. */
+(function(){
+var SKIP={hidden:1,button:1,submit:1,reset:1,image:1};
+function clean(s){return(s||'').replace(/\s+/g,' ').replace(/[?:*]+\s*$/,'').trim()}
+function own(el){ // visible text of el without its controls, hints ("?"), scripts and styles
+  var c=el.cloneNode(true),k=c.querySelectorAll('select,textarea,input,button,script,style,.tt,svg,canvas,option');
+  for(var i=0;i<k.length;i++)k[i].parentNode.removeChild(k[i]);
+  return clean(c.textContent);
+}
+function named(e){
+  if((e.getAttribute('aria-label')||'').trim()||e.getAttribute('aria-labelledby')||(e.title||'').trim())return true;
+  return !!(e.labels&&e.labels.length&&[].some.call(e.labels,function(l){return clean(l.textContent)}));
+}
+function before(e){ // text of the previous siblings, nearest first, stopping at another control
+  var n=e.previousSibling,t='';
+  while(n){
+    if(n.nodeType===3)t=n.textContent+t;
+    else if(n.nodeType===1){
+      if(/^(INPUT|SELECT|TEXTAREA|BUTTON|BR|TABLE)$/.test(n.tagName)&&clean(t))break;
+      if(/^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(n.tagName)){n=n.previousSibling;continue}
+      t=own(n)+' '+t;
+    }
+    if(clean(t))break;
+    n=n.previousSibling;
+  }
+  return clean(t);
+}
+function cellName(e){
+  var td=e.closest('td,th'),tr=td&&td.parentNode,tb=tr&&tr.closest('table');
+  if(!td||!tb)return '';
+  var idx=0,c=td.previousElementSibling;while(c){idx+=c.colSpan||1;c=c.previousElementSibling}
+  var head='',rows=tb.tHead?tb.tHead.rows:[],hr=rows.length?rows[rows.length-1]:null;
+  if(!hr&&tb.rows.length&&tb.rows[0]!==tr&&tb.rows[0].querySelector('th'))hr=tb.rows[0];
+  if(hr){var p=0;for(var i=0;i<hr.cells.length;i++){var w=hr.cells[i].colSpan||1;if(idx>=p&&idx<p+w){head=own(hr.cells[i]);break}p+=w}}
+  var row='',f=tr.cells[0];
+  if(f&&f!==td){row=own(f);if(!row){var fi=f.querySelector('input[type=text],input:not([type]),select');if(fi)row=clean(fi.value||(fi.selectedOptions&&fi.selectedOptions[0]&&fi.selectedOptions[0].text))}}
+  var own1=td.children.length===1?'':before(e);
+  return clean([head,own1,row?'(row '+row+')':''].filter(Boolean).join(' '));
+}
+function nameOf(e){
+  var s=cellName(e);if(s)return s;
+  s=before(e);if(s)return s;
+  if(e.type==='checkbox'||e.type==='radio'){var a=e.nextSibling;s=a&&a.nodeType===3?clean(a.textContent):'';if(s)return s}
+  for(var p=e.parentElement,d=0;p&&d<3&&p!==document.body;p=p.parentElement,d++){s=own(p);if(s&&s.length<=70)return s}
+  if(e.placeholder)return clean(e.placeholder);
+  if(e.type==='file')return 'Open file';
+  return e.id||e.name||e.type||e.tagName.toLowerCase();
+}
+function run(root){
+  var a=(root||document).querySelectorAll('input,select,textarea');
+  for(var i=0;i<a.length;i++){var e=a[i];
+    if(SKIP[e.type]||named(e))continue;
+    var s=nameOf(e);if(s.length>90)s=s.slice(0,87)+'…';
+    e.setAttribute('aria-label',s);e.setAttribute('data-a11y','auto');
+  }
+}
+var tm=0;function later(){clearTimeout(tm);tm=setTimeout(function(){run()},120)}
+function start(){run();new MutationObserver(later).observe(document.body,{childList:true,subtree:true})}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+window.RGA11Y={run:run};
+})();
+</script></head><body>
+<style>
+.pane .card{margin-bottom:12px}
+.ahpblk{margin:0 0 14px}
+.ahpblk h4{font:600 .86rem "Space Grotesk",Inter,sans-serif;margin:8px 0 4px}
+table.mx td,table.mx th{padding:2px 4px;text-align:center}
+table.mx th:first-child,table.mx td:first-child{text-align:left}
+table.mx select{padding:.1rem .2rem;font-size:.78rem}
+table.mx td.rec{color:var(--mut);background:var(--alt)}
+table.ct td,table.ct th{text-align:left;white-space:nowrap;padding:3px 5px}
+table.ct td input[type=number]{width:64px;padding:.1rem .3rem}
+table.ct td input[type=text]{width:170px;padding:.1rem .3rem}
+table.ct td select{padding:.1rem .2rem;font-size:.78rem}
+table.ct tbody tr{cursor:pointer}
+table.ct tr.dis td input:disabled{opacity:.35}
+table.rel td,table.rel thead th:not(:first-child){text-align:center;padding:2px 6px}
+table.rel thead th:first-child{text-align:left}
+table.rel td.P{background:rgba(74,90,78,.28);font-weight:700}
+table.rel td.M{background:rgba(168,98,58,.20)}
+table.rel td.I{background:#e3dfd2}
+table.rel td.R{color:var(--mut)}
+.bad{color:var(--acc2);font-weight:600}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:12px}
+.card canvas.s{height:300px}
+.card p.t{margin:4px 6px;font-size:.8rem;color:var(--mut)}
+.card ul.t{margin:4px 6px 6px 20px;padding:0;font-size:.82rem}
+.card ul.t li{margin:3px 0}
+.heat{font-variant-numeric:tabular-nums}
+main{min-width:0}
+.tabs button{padding:.3rem .7rem}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}.cols,.cards{grid-template-columns:minmax(0,1fr)}.card canvas.s{height:260px}}
+</style>
+<div class="top"><h1>MCDA PROMETHEE</h1>
+ <div class="bar"><span style="opacity:.85;font-size:.8rem">Export</span>
+  <button class="pri" id="bCsv" title="Standardized scores, flows, ranks and weighted-sum score for every active alternative">Results CSV</button>
+  <button id="bSave" title="Data, criteria settings and imported AHP weights in one JSON file">Save JSON</button>
+  <button id="bLoad">Load JSON</button><input type="file" id="jfile" accept=".json,application/json" hidden>
+  <span class="msg" id="exportMsg"></span>
+  <span class="tt" tabindex="0" data-tip="Everything runs locally in your browser. Paste an alternatives x criteria table (first column = names). Each criterion is standardized (higher is better, lower is better, or a high-pass / low-pass / band-pass window), weights are equal, manual, or imported from the JSON file of the MCDA AHP page, then PROMETHEE I and II rank the alternatives. A weighted-sum (AHP-style, fully compensatory) score is shown alongside for comparison.">?</span></div>
+ <a href="https://romaingiboreau.github.io/My_Website/">← Back to site</a></div>
+<div class="layout">
+<aside class="side">
+ <section class="panel"><h2><span class="n">1</span>Decision matrix<i class="chev"></i></h2>
+  <div class="body"><textarea id="paste" rows="7" placeholder="Name&#9;Volume&#9;GOR&#9;Depth&#10;P1&#9;120&#9;450&#9;3200&#10;…" spellcheck="false"></textarea>
+  <input type="file" id="file" accept=".csv,.txt,.tsv,.dat,text/*" hidden>
+  <div class="row"><button class="pri" id="bOpen">Open file…</button><button id="bEx1" title="Five fictitious prospects, five criteria, GOR minimized: the case of the MCDA note">Example</button><button id="bEx2" title="Same data, GOR scored with a band-pass window (illustrative numbers)">Example (band)</button><span class="tt tt-r" tabindex="0" style="align-self:center" data-tip="Both examples load the same five prospects. Example: GOR scored lower is better. Example (band): GOR scored with an ideal window, 0 below 300, rising to 1 at 500, 1 from 500 to 900, falling to 0 at 1200 scf/bbl. Compare the two rankings to see how the scoring rule alone changes the result.">?</span></div>
+  <div class="msg" id="dataMsg">No data yet.</div></div></section>
+ <section class="panel"><h2><span class="n">2</span>Method<i class="chev"></i></h2>
+  <div class="body"><div class="pg"><span>Standardization</span><select id="norm"><option value="minmax">min–max (0 to 1)</option><option value="vector">vector (x / ‖x‖)</option><option value="z">z-score</option><option value="none">none (raw units)</option></select>
+  <span>Weights</span><select id="wsrc"><option value="equal">equal</option><option value="manual">manual</option><option value="file">AHP weights file</option></select></div>
+  <div class="row"><button id="bImpW" title="Read the weights file exported by the MCDA AHP page; criteria are matched by name">Import AHP weights…</button><input type="file" id="impfile" accept=".json,application/json" hidden></div><div class="msg" id="impMsg"></div>
+  <div class="pg"><span>Thresholds q, p, σ in</span><select id="thrm"><option value="units" selected>criterion units</option><option value="std">standardized scale</option></select><span class="tt" tabindex="0" data-tip="Criterion units (default, usual PROMETHEE practice): q, p and σ are numbers in the unit of the raw criterion, fixed when you set or reset them, so the ranking does not change when you add or remove an alternative. Standardized scale: they are fractions of the min–max range of the alternatives, which moves with the set of alternatives and can change the ranking when a dominated alternative is added. Window criteria are scored 0 to 1 and their thresholds stay on that scale.">?</span><span>Null values</span><input type="text" id="nulls" value="-999, -999.25, -9999, 9999, 1e30, 1.70141e38" style="width:100%" title="Values equal to one of these are treated as missing (the alternative is skipped and counted). Empty the field to disable."></div><div class="row"><button id="bThr" title="q = 5 %, p = 30 %, sigma = 15 % of the range of each criterion (in the unit chosen above)">Reset thresholds</button></div>
+  <div class="hint">Weights file: build it on the <a href="../mcda-ahp/">MCDA AHP</a> page<span class="tt" tabindex="0" data-tip="Standardization applies to “higher / lower is better” rules; window rules always give a 0 to 1 score. Thresholds q, p, σ are in the unit chosen above: criterion units by default (stable when alternatives are added), or the standardized scale (depends on the set of alternatives). Windows always score 0 to 1.">?</span></div>
+  <div class="msg" id="runMsg"></div></div></section>
+</aside>
+<main>
+ <div class="tabs" id="tabs"><button data-t="crit" class="on">Criteria</button><button data-t="pro">PROMETHEE</button><button data-t="sens">Sensitivity</button></div>
+
+ <div class="pane on" id="p-crit">
+  <div class="card"><h3>Criteria settings<span class="tt" tabindex="0" data-tip="Rule: higher / lower is better (standardized by the method chosen on the left), or a window scored by a trapezoid a ≤ b ≤ c ≤ d: high-pass = 0 below a, rising to 1 at b, 1 above; low-pass = 1 up to c, falling to 0 at d; band-pass = 0 below a, 1 between b and c, 0 above d. Knock-out removes an alternative whose score on that criterion is exactly 0. Weight (manual) is relative and gets normalized. Preference function: 1 usual, 2 U-shape (q), 3 V-shape (p), 4 level (q, p), 5 V-shape with indifference (q, p), 6 Gaussian (σ).">?</span></h3>
+   <div class="tw tall" id="critT"></div></div>
+  <div class="card"><h3>Weights<span class="tt" tabindex="0" data-tip="Weights used by the ranking: imported from an AHP weights file (matched to the criteria by name), manual (normalized) or equal. The column Used is the source selected on the left.">?</span></h3><div class="tw" id="gwT"></div></div>
+  <div class="card"><h3 id="prevTitle">Selected criterion</h3><canvas id="cvPrev" class="s"></canvas></div>
+  <div class="card"><h3>Standardized scores<span class="sp"></span></h3><div class="tw tall" id="scoreT"></div></div>
+ </div>
+
+ <div class="pane" id="p-pro">
+  <div class="sum" id="sumBox"></div>
+  <div class="card"><h3>Ranking<span class="tt" tabindex="0" data-tip="Φ+ = mean preference of the alternative over all others, Φ− = mean preference of the others over it, Φ = Φ+ − Φ−. PROMETHEE II ranks by Φ (complete). PROMETHEE I keeps Φ+ and Φ− apart: a outranks b only if it is at least as good on both flows and strictly better on one, otherwise they are indifferent or incomparable (R). WS = weighted sum of standardized scores, rescaled to 0–1.">?</span><span class="sp"></span><button id="bRankPng">Copy CSV</button></h3><div class="tw tall" id="rankT"></div></div>
+  <div class="cols">
+   <div class="card"><h3>Net flow Φ<span class="sp"></span><button data-png="cvBar">PNG</button></h3><canvas id="cvBar" class="s"></canvas></div>
+   <div class="card"><h3>Φ+ against Φ−<span class="sp"></span><button data-png="cvPM">PNG</button></h3><canvas id="cvPM" class="s"></canvas></div>
+  </div>
+  <div class="card"><h3>PROMETHEE I relations<span class="tt" tabindex="0" data-tip="Row vs column. ▶ row outranks column, ◀ column outranks row, = indifferent, R incomparable (one flow favours each).">?</span></h3><div class="tw" id="relT"></div></div>
+  <div class="card"><h3>Contribution of each criterion to Φ<span class="tt" tabindex="0" data-tip="Weighted unicriterion net flow w_k·φ_k(a). Rows add up to Φ.">?</span></h3><div class="tw" id="contT"></div></div>
+ </div>
+
+ <div class="pane" id="p-sens">
+  <div class="card"><h3>Weight sweep<span class="sp"></span><button data-png="cvSweep">PNG</button></h3>
+   <div class="row" style="margin:4px 6px"><span>Criterion</span><select id="swK"></select><span class="msg" id="swMsg" style="flex:1"></span></div>
+   <canvas id="cvSweep" class="s" style="height:340px"></canvas><div class="legend" id="swLeg" style="margin:6px"></div></div>
+  <div class="card"><h3>Random weight perturbation<span class="tt" tabindex="0" data-tip="Each weight is multiplied by 1 + δ·u with u uniform in [−1, 1], then the weights are renormalized; PROMETHEE II is rerun. The table gives the share of draws in which each alternative takes each rank. δ and the number of draws are your choice, not a sourced value.">?</span></h3>
+   <div class="row" style="margin:4px 6px"><span>δ (%)</span><input type="number" id="mcD" value="20" min="1" max="90" step="1" style="width:70px"><span>draws</span><select id="mcN"><option>500</option><option selected>2000</option><option>5000</option></select><button id="bMc" class="pri">Run</button><span class="msg" id="mcMsg"></span></div>
+   <div class="tw" id="mcT"></div></div>
+  <div class="card"><h3>Rank reversal (remove one alternative)<span class="tt" tabindex="0" data-tip="Each alternative is removed in turn and PROMETHEE II is rerun on the rest. A reversal is a pair of remaining alternatives whose relative order differs from the full run. With ‘recompute standardization’ the min–max bounds change when an extreme alternative leaves; tick ‘freeze’ to isolate the effect of the flows alone.">?</span></h3>
+   <div class="row" style="margin:4px 6px"><label class="inl"><input type="checkbox" id="rrFreeze">freeze standardization bounds</label></div>
+   <div class="tw" id="rrT"></div></div>
+ </div>
+
+</main></div>
+
+<script id="mcda-promethee-core">
+/* mcda-promethee-core: pure engine (no DOM). Exposes window.MCDA_PRO. Tested by scripts/mcda_promethee_test.mjs */
+(function(W){
+const EPS=1e-12;
+const DEFAULT_NULLS='-999, -999.25, -9999, 9999, 1e30, 1.70141e38';
+// ---------------- number decoding (shared contract A) ----------------------------------------------------------------
+const MISSING=/^(|-+|n\.?d\.?|na|n\/a|nan|null|none)$/i;
+// num-mcda-begin
+function parseNumber(text,o){
+  o=o||{};if(typeof text==='number')return isFinite(text)?{value:text,kind:'ok'}:{value:null,kind:'missing'};
+  let s=String(text==null?'':text).replace(/[−–‒]/g,'-').replace(/[   ]/g,' ').trim();
+  if(MISSING.test(s))return{value:null,kind:'missing'};
+  const bm=s.match(/^<\s*(.+)$/);
+  if(bm){const p=parseNumber(bm[1],o);return{value:null,kind:'below',limit:p.kind==='ok'?p.value:null}}
+  let sign=1;if(/^[-+]/.test(s)){if(s[0]==='-')sign=-1;s=s.slice(1).trim()}
+  let m,v=null,amb=false;const EX='([eE][-+]?\\d+)?';
+  const re=x=>new RegExp('^'+x+'$');
+  if(re('\\d+\\.?\\d*'+EX).test(s)||re('\\.\\d+'+EX).test(s))v=+s;
+  else if((m=s.match(re('(\\d{1,3}(?:\\.\\d{3})+),(\\d+)'+EX))))v=+(m[1].replace(/\./g,'')+'.'+m[2]+(m[3]||'')); // 1.234,5
+  else if((m=s.match(re('(\\d{1,3}(?:,\\d{3})+)(\\.\\d+)?'+EX)))){ // 1,234.5 / 1,234,567 / 1,234
+    const single=/^\d{1,3},\d{3}$/.test(s);
+    if(single&&o.decimalComma)v=+(s.replace(',','.'));else v=+(m[1].replace(/,/g,'')+(m[2]||'')+(m[3]||''));
+    if(single)amb=true}
+  else if((m=s.match(re('(\\d{1,3}(?: \\d{3})+)(?:([.,])(\\d+))?'+EX))))v=+(m[1].replace(/ /g,'')+(m[2]?'.'+m[3]:'')+(m[4]||'')); // 1 234,5
+  else if((m=s.match(re('(\\d*),(\\d+)'+EX))))v=+((m[1]||'0')+'.'+m[2]+(m[3]||'')); // 0,55
+  if(v==null||!isFinite(v))return{value:null,kind:'text'};
+  const r={value:sign*v,kind:'ok'};if(amb)r.ambiguous=true;return r}
+// num-mcda-end
+const toN=(s,dc)=>{const r=parseNumber(s,{decimalComma:!!dc});return r.kind==='ok'?r.value:NaN};
+function parseNulls(text){const out=[];String(text==null?'':text).split(/[;,\s]+/).forEach(t=>{if(!t)return;const r=parseNumber(t);if(r.kind==='ok')out.push(r.value)});return out}
+const isNull=(v,list)=>list.some(n=>Math.abs(v-n)<=1e-9*Math.max(1,Math.abs(n)));
+const CAND=[-99999,99999,-999999,999999,-9999.99,9999.99,-99.99,-0.999];
+// ---------------- table parsing ---------------------------------------------------------------------------------------------
+const DECPAT=/\d,\d{1,2}(?!\d)/;
+function detectDelimiter(lines,minCols){
+  minCols=minCols||2;const major=sep=>{const cnt=lines.map(l=>(sep==='ws'?l.trim().split(/\s+/):splitQ(l,sep)).length),f={};cnt.forEach(c=>f[c]=(f[c]||0)+1);
+    let bc=0,bn=0;for(const k in f)if(f[k]>bn){bn=f[k];bc=+k}return{n:bc,frac:bn/lines.length}};
+  const ok={};for(const s of['\t',';',',','ws']){if(s!=='ws'&&!lines.some(l=>l.includes(s))){ok[s]=false;continue}const q=major(s);ok[s]=q.n>=minCols&&q.frac>=.8}
+  if(ok['\t'])return'\t';if(ok[';'])return';';
+  const decUse=lines.some(l=>DECPAT.test(l));
+  if(ok[',']&&!(decUse&&ok.ws))return',';
+  if(ok.ws)return'ws';
+  if(ok[','])return',';
+  // nothing consistent: fall back to the most frequent plausible one
+  for(const s of['\t',';',',']){if(lines.some(l=>l.includes(s)))return s}return'ws'}
+function splitQ(l,sep){const o=[];let c='',q=false;for(const ch of l){if(ch==='"')q=!q;else if(ch===sep&&!q){o.push(c);c=''}else c+=ch}o.push(c);return o}
+function parseTable(text,minCols){
+  const raw=String(text).replace(/\r/g,'').split('\n'),lines=[],lineNo=[];
+  raw.forEach((l,i)=>{l=l.replace(/\s+$/,'');if(l.trim()&&!/^(#|\/\/)/.test(l.trim())){lines.push(l);lineNo.push(i+1)}});
+  if(!lines.length)return{err:'Empty input.'};
+  const sep=detectDelimiter(lines,minCols||2);
+  const split=l=>sep==='ws'?l.trim().split(/\s+/).map(s=>s.replace(/^"|"$/g,'')):splitQ(l,sep).map(s=>s.trim());
+  let rows=lines.map(split),ln=lineNo.slice();const nc=Math.max(...rows.map(r=>r.length));if(nc<(minCols||2))return{err:`At least ${minCols||2} columns are needed.`};
+  // decimal mark of the table: comma if the delimiter is ';' or some cell uses a comma followed by a number of digits other than three
+  let dc=sep===';';const cells=[].concat(...rows);
+  if(!dc)dc=cells.some(s=>/^[-+−]?\d*,\d+$/.test(s)&&!/^[-+−]?\d{1,3},\d{3}$/.test(s)&&!/^[-+−]?\d{1,3}(,\d{3})+$/.test(s))||cells.some(s=>/^[-+−]?\d{1,3}(\.\d{3})+,\d+$/.test(s));
+  const numFrac=r=>r.filter(s=>s!==''&&parseNumber(s,{decimalComma:dc}).kind!=='text').length/Math.max(1,r.filter(s=>s!=='').length);
+  let head=null,units=null;
+  if(rows[0].some(s=>s!==''&&parseNumber(s,{decimalComma:dc}).kind==='text')&&numFrac(rows[0])<0.5){head=rows.shift();ln.shift();
+    if(rows.length>1&&rows[0].every(s=>s===''||parseNumber(s,{decimalComma:dc}).kind==='text')){units=rows.shift();ln.shift()}}
+  if(!head)head=Array.from({length:nc},(_,i)=>'col '+(i+1));while(head.length<nc)head.push('col '+(head.length+1));
+  rows=rows.map(r=>{while(r.length<nc)r.push('');return r});
+  const amb=cells.filter(s=>/^[-+−]?\d{1,3},\d{3}$/.test(s)).length;
+  return{head,units,rows,lineNo:ln,nc,sep:sep==='ws'?' ':sep,decimalComma:dc,ambiguous:amb}}
+// ---------------- scoring ------------------------------------------------------------------------------------------------
+const isWin=r=>r==='hp'||r==='lp'||r==='bp';
+function trap(x,a,b,c,d){ // trapezoid: 0 below a, ramp to 1 at b, 1 on [b,c], ramp down to 0 at d; a==b or c==d give steps
+  if(x<a)return 0;if(x<b)return(x-a)/(b-a);if(x<=c)return 1;if(x<d)return(d-x)/(d-c);return 0}
+function winPts(c){ // sorted window corners; open sides become +-Infinity
+  const n=v=>(v==null||!isFinite(v))?null:+v;let a=n(c.a),b=n(c.b),cc=n(c.c),d=n(c.d);
+  if(c.rule==='hp'){a=a==null?-Infinity:a;b=b==null?a:b;[a,b]=[Math.min(a,b),Math.max(a,b)];return[a,b,Infinity,Infinity]}
+  if(c.rule==='lp'){cc=cc==null?Infinity:cc;d=d==null?cc:d;[cc,d]=[Math.min(cc,d),Math.max(cc,d)];return[-Infinity,-Infinity,cc,d]}
+  const v=[a,b,cc,d].map(t=>t==null?NaN:t);if(v.some(isNaN))return null;v.sort((p,q)=>p-q);return v}
+function winScore(x,c){const w=winPts(c);return w?trap(x,w[0],w[1],w[2],w[3]):NaN}
+function colStats(vals){const n=vals.length;let lo=Infinity,hi=-Infinity,s=0,s2=0;for(const v of vals){if(v<lo)lo=v;if(v>hi)hi=v;s+=v;s2+=v*v}
+  const mean=s/n,sd=n>1?Math.sqrt(Math.max(0,(s2-n*mean*mean)/(n-1))):0;return{lo,hi,mean,sd,vn:Math.sqrt(s2)}}
+function cScore(x,c,st,norm){
+  if(isWin(c.rule))return winScore(x,c);
+  let v;
+  if(norm==='minmax')v=st.hi>st.lo?(x-st.lo)/(st.hi-st.lo):0;
+  else if(norm==='vector')v=st.vn>0?x/st.vn:0;
+  else if(norm==='z')v=st.sd>0?(x-st.mean)/st.sd:0;
+  else v=x;
+  if(c.rule==='min')return(norm==='minmax'||norm==='vector')?1-v:-v;
+  return v}
+function scoreMatrix(raw,crit,idx,norm,frozen){
+  const st=frozen||crit.map((c,k)=>colStats(idx.map(i=>raw[i][k])));
+  return{sc:idx.map(i=>crit.map((c,k)=>cScore(raw[i][k],c,st[k],norm))),st}}
+/* Two matrices: sc = standardised scores (display, weighted sum); pm = scale on which PROMETHEE differences and thresholds act.
+   thr 'units': pm = raw criterion units (sign-flipped for 'lower is better'; windows stay 0..1), so q, p, sigma do not depend on the set of alternatives.
+   thr 'std'  : pm = sc (thresholds in the standardised unit; min-max bounds move when alternatives are added or removed). */
+function prefMatrix(raw,crit,idx,norm,thr,frozen){
+  const a=scoreMatrix(raw,crit,idx,norm,frozen);if(thr!=='units')return{sc:a.sc,pm:a.sc,st:a.st};
+  return{sc:a.sc,pm:scoreMatrix(raw,crit,idx,'none').sc,st:a.st}}
+// ---------------- PROMETHEE ----------------------------------------------------------------------------------------------
+function prefP(d,c){
+  if(d<=0)return 0;
+  switch(+c.pf){
+    case 1:return 1;
+    case 2:return d>c.q?1:0;
+    case 3:return c.p>0?(d>=c.p?1:d/c.p):1;
+    case 4:return d<=c.q?0:(d<=c.p?.5:1);
+    case 5:return d<=c.q?0:(c.p>c.q?(d>=c.p?1:(d-c.q)/(c.p-c.q)):1);
+    case 6:return c.s>0?1-Math.exp(-d*d/(2*c.s*c.s)):1}
+  return 0}
+function unic(sc,crit){
+  const n=sc.length,m=crit.length,Up=[],Um=[];
+  for(let a=0;a<n;a++){Up.push(new Array(m).fill(0));Um.push(new Array(m).fill(0))}
+  for(let k=0;k<m;k++)for(let a=0;a<n;a++)for(let b=0;b<n;b++){if(a===b)continue;const p=prefP(sc[a][k]-sc[b][k],crit[k]);Up[a][k]+=p;Um[b][k]+=p}
+  const f=n>1?1/(n-1):0;for(let a=0;a<n;a++)for(let k=0;k<m;k++){Up[a][k]*=f;Um[a][k]*=f}
+  return{Up,Um}}
+const dot=(row,w)=>{let s=0;for(let k=0;k<w.length;k++)s+=row[k]*w[k];return s};
+function flows(sc,w,crit){const{Up,Um}=unic(sc,crit);const pp=Up.map(r=>dot(r,w)),pm=Um.map(r=>dot(r,w));return{Up,Um,pp,pm,phi:pp.map((v,i)=>v-pm[i])}}
+function ranksOf(v){return v.map(x=>1+v.filter(y=>y>x+EPS).length)}
+function rel(pp,pm,a,b){
+  const sp=Math.abs(pp[a]-pp[b])<EPS?0:(pp[a]>pp[b]?1:-1),sm=Math.abs(pm[a]-pm[b])<EPS?0:(pm[a]<pm[b]?1:-1);
+  if(sp===0&&sm===0)return'I';if(sp>=0&&sm>=0)return'P';if(sp<=0&&sm<=0)return'M';return'R'}
+// ---------------- AHP weights file (written by the MCDA AHP page) ------------------------------------------------------------
+const normName=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
+const stripUnit=s=>normName(String(s).replace(/\s*\([^)]*\)\s*$/,''));
+function ahpWeightsRead(o){ // validates the interchange file, weights renormalized to sum 1
+  if(!o||o.format!=='mcda-ahp-weights')throw new Error('the file is not an MCDA AHP weights file');
+  if(!Array.isArray(o.criteria)||!o.criteria.length)throw new Error('the file holds no criteria');
+  const cr=o.criteria.map(c=>({name:String(c&&c.name!=null?c.name:''),weight:c&&typeof c.weight==='number'?c.weight:NaN}));
+  if(cr.some(c=>!c.name||!isFinite(c.weight)||c.weight<0))throw new Error('a criterion has no name or no valid weight');
+  const s=cr.reduce((p,c)=>p+c.weight,0);if(!(s>0))throw new Error('the weights add up to zero');
+  const CR=typeof o.CR==='number'&&isFinite(o.CR)?o.CR:null;
+  return{format:'mcda-ahp-weights',version:1,name:o.name?String(o.name):'AHP weights',criteria:cr.map(c=>({name:c.name,weight:c.weight/s})),CR,computedBy:o.computedBy?String(o.computedBy):''}}
+function matchWeights(file,names){ // weights of the file for the given criterion names: exact name first, then name without its trailing (unit)
+  const used=new Set(),w=[],missing=[];
+  names.forEach(nm=>{
+    let i=file.criteria.findIndex((c,j)=>!used.has(j)&&normName(c.name)===normName(nm));
+    if(i<0){const t=stripUnit(nm);if(t)i=file.criteria.findIndex((c,j)=>!used.has(j)&&stripUnit(c.name)===t)}
+    if(i<0){w.push(0);missing.push(nm)}else{used.add(i);w.push(file.criteria[i].weight)}});
+  const unused=file.criteria.filter((c,j)=>!used.has(j)).map(c=>c.name),s=w.reduce((p,q)=>p+q,0);
+  return{w:s>0?w.map(x=>x/s):w,missing,unused}}
+W.MCDA_PRO={EPS,DEFAULT_NULLS,CAND,parseNumber,toN,parseNulls,isNull,detectDelimiter,parseTable,isWin,trap,winPts,winScore,colStats,cScore,scoreMatrix,prefMatrix,prefP,unic,dot,flows,ranksOf,rel,normName,ahpWeightsRead,matchWeights};
+})(window);
+</script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const {EPS,DEFAULT_NULLS,CAND,parseNumber,toN,parseNulls,isNull,parseTable,isWin,trap,winPts,winScore,colStats,cScore,prefP,unic,dot,flows,ranksOf,rel,normName,ahpWeightsRead,matchWeights}=window.MCDA_PRO;
+const fmt=v=>!isFinite(v)?'–':(Math.abs(v)>=1e5||(Math.abs(v)<1e-3&&v!==0))?v.toExponential(2):String(+v.toPrecision(5));
+const f3=v=>isFinite(v)?String(+v.toFixed(3)):'';
+function rng(seed){let s=seed>>>0;return()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+let banT=null;function banner(m,err){let b=$('banner');if(!b){b=document.createElement('div');b.id='banner';document.body.appendChild(b);b.style.cssText='position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:60;pointer-events:none;border-radius:6px;padding:7px 14px;font-size:.84rem;box-shadow:0 4px 14px rgba(0,0,0,.25);color:#f5f3ed;max-width:80%'}
+  b.textContent=m;b.style.background=err?'#a8623a':'#232220';b.style.display='block';clearTimeout(banT);banT=setTimeout(()=>{b.style.display='none'},err?9000:3500)}
+// download-begin
+function download(name,data,mime){const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type:mime||'text/plain;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+// download-end
+function copyText(t,ok){if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(()=>banner(ok||'Copied.'),()=>fallbackCopy(t,ok));else fallbackCopy(t,ok)}
+function fallbackCopy(t,ok){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');banner(ok||'Copied.')}catch(e){banner('Copy failed.',true)}a.remove()}
+const csvCell=(v,sep)=>{v=v==null?'':String(v);return(v.includes(sep)||v.includes('"')||v.includes('\n'))?'"'+v.replace(/"/g,'""')+'"':v};
+document.querySelectorAll('.panel>h2').forEach(h=>h.addEventListener('click',e=>{if(e.target.closest('.tt'))return;h.parentElement.classList.toggle('collapsed')}));
+// ---- plotting engine ----------------------------------------------------------------
+// colour scales (checked with a palette validator). Alternatives: validated categorical palette in a fixed order, the colour follows the
+// alternative (its row in the data), not its rank, so a knock-out never repaints the others; from the 9th alternative on: grey, read by hover/legend.
+// Signed values (net flow, contributions): blue = positive, red = negative (diverging, same lightness on both arms).
+const PAL=['#2a78d6','#eb6834','#1baf7a','#eda100','#e87ba4','#008300','#6250d6','#e34948'],OTHER='#9a968a',altCol=i=>i<PAL.length?PAL[i]:OTHER;
+const POS='#3d73b6',NEG='#b9473d';
+function niceStep(r,n){const raw=r/n,p=Math.pow(10,Math.floor(Math.log10(raw))),m=raw/p;return(m<1.5?1:m<2.25?2:m<3.5?2.5:m<7.5?5:10)*p}
+function lin(lo,hi,n){const st=niceStep(hi-lo,n),a=Math.ceil(lo/st-1e-9)*st,t=[];for(let v=a;v<=hi+st*1e-9;v+=st)t.push(+v.toPrecision(12));return t}
+function logt(lo,hi){const t=[];for(let e=Math.floor(Math.log10(lo));e<=Math.ceil(Math.log10(hi));e++)for(const m of[1,2,5]){const v=m*Math.pow(10,e);if(v>=lo*0.999&&v<=hi*1.001)t.push(v)}return t}
+const tickTxt=v=>(Math.abs(v)>=1e5||(Math.abs(v)<1e-2&&v!==0))?v.toExponential(0):String(+v.toPrecision(6));
+function tipEl(){let t=$('tip');if(!t){t=document.createElement('div');t.id='tip';document.body.appendChild(t)}return t}
+/* spec: {title, ylab, ylim, yrev, ylog, panels:[{xlab,xlim,xlog,pts:[{x,y,c,g(rey),info}],lines:[{x:[],y:[],c,w,dash,label}],vlines:[{v,c,label}],hlines:[{v,c,label}]}], sq(uare)} */
+function drawChart(cv,spec){
+  const dpr=window.devicePixelRatio||1,W=cv.clientWidth||600,H=cv.clientHeight||340;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.fillStyle='#fff';x.fillRect(0,0,W,H);
+  const P=spec.panels,np=P.length,L=58,R=10,T=spec.title?22:10,B=44,gap=np>1?10:0,pw=(W-L-R-gap*(np-1))/np,ph=H-T-B;
+  const fin=Number.isFinite;
+  // shared y range
+  let ys=[];for(const p of P){for(const q of p.pts)if(fin(q.y))ys.push(q.y);for(const l of p.lines||[])for(const v of l.y)if(fin(v))ys.push(v)}
+  let [y0,y1]=spec.ylim||[Math.min(...ys),Math.max(...ys)];if(!fin(y0)||!fin(y1)){y0=0;y1=1}if(y0===y1){y0-=1;y1+=1}
+  if(!spec.ylim){const pd=(y1-y0)*0.04;if(spec.ylog){y0/=1.15;y1*=1.15}else{y0-=pd;y1+=pd}}
+  const fy=spec.ylog?Math.log10:v=>v,ya=fy(y0),yb=fy(y1),py=v=>spec.yrev?T+(fy(v)-ya)/(yb-ya)*ph:T+ph-(fy(v)-ya)/(yb-ya)*ph;
+  x.font='11px Inter,sans-serif';x.textBaseline='middle';cv._hits=[];
+  if(spec.title){x.fillStyle='#232220';x.font='600 12px "Space Grotesk",Inter,sans-serif';x.textAlign='left';x.fillText(spec.title,L,10)}
+  P.forEach((p,k)=>{
+    const ox=L+k*(pw+gap);let xs=[];for(const q of p.pts)if(fin(q.x))xs.push(q.x);
+    let [x0,x1]=p.xlim||[Math.min(...xs),Math.max(...xs)];if(!fin(x0)||!fin(x1)){x0=0;x1=1}if(x0===x1){x0-=1;x1+=1}
+    if(!p.xlim){if(p.xlog){x0/=1.15;x1*=1.15}else{const pd=(x1-x0)*0.05;x0-=pd;x1+=pd}}
+    const fx=p.xlog?Math.log10:v=>v,xa=fx(x0),xb=fx(x1),px=v=>p.xrev?ox+pw-(fx(v)-xa)/(xb-xa)*pw:ox+(fx(v)-xa)/(xb-xa)*pw;
+    x.save();x.beginPath();x.rect(ox,T,pw,ph);x.clip();
+    // grid
+    const xt=p.xlog?logt(x0,x1):lin(x0,x1,Math.max(3,Math.floor(pw/70))),yt=spec.ylog?logt(y0,y1):lin(y0,y1,Math.max(3,Math.floor(ph/48)));
+    x.strokeStyle='#ece9df';x.lineWidth=1;x.beginPath();for(const t of xt){const u=Math.round(px(t))+.5;x.moveTo(u,T);x.lineTo(u,T+ph)}for(const t of yt){const u=Math.round(py(t))+.5;x.moveTo(ox,u);x.lineTo(ox+pw,u)}x.stroke();
+    for(const v of p.vlines||[]){const u=px(v.v);x.strokeStyle=v.c||'#a8623a';x.setLineDash([5,4]);x.beginPath();x.moveTo(u,T);x.lineTo(u,T+ph);x.stroke();x.setLineDash([]);if(v.label){x.fillStyle=v.c||'#a8623a';x.textAlign='left';x.fillText(v.label,u+3,T+9)}}
+    for(const v of p.hlines||[]){const u=py(v.v);x.strokeStyle=v.c||'#a8623a';x.setLineDash([5,4]);x.beginPath();x.moveTo(ox,u);x.lineTo(ox+pw,u);x.stroke();x.setLineDash([]);if(v.label){x.fillStyle=v.c||'#a8623a';x.textAlign='left';x.fillText(v.label,ox+3,u-7)}}
+    for(const l of p.lines||[]){x.strokeStyle=l.c||'#5c5a52';x.lineWidth=l.w||1.2;x.setLineDash(l.dash||[]);x.beginPath();let on=false,last=null,first=null;
+      for(let i=0;i<l.x.length;i++){if(!fin(l.x[i])||!fin(l.y[i])){on=false;continue}const a=px(l.x[i]),b=py(l.y[i]);if(on)x.lineTo(a,b);else x.moveTo(a,b);on=true;last=[a,b];if(!first)first=[a,b]}x.stroke();x.setLineDash([]);
+      if(l.label&&l.start&&first){x.fillStyle=l.c||'#5c5a52';x.textAlign='left';x.fillText(l.label,Math.max(first[0]+4,ox+4),Math.min(T+ph-8,first[1]-8))}else if(l.label&&last){x.fillStyle=l.c||'#5c5a52';x.textAlign='right';x.fillText(l.label,Math.min(last[0]-3,ox+pw-3),Math.max(T+8,last[1]-8))}}
+    // points: grey crosses first, then coloured
+    for(const q of p.pts){if(!q.g||!fin(q.x)||!fin(q.y))continue;const a=px(q.x),b=py(q.y);x.strokeStyle='#9a968a';x.lineWidth=1.3;x.beginPath();x.moveTo(a-3,b-3);x.lineTo(a+3,b+3);x.moveTo(a+3,b-3);x.lineTo(a-3,b+3);x.stroke();cv._hits.push({x:a,y:b,i:q.info})}
+    for(const q of p.pts){if(q.g||!fin(q.x)||!fin(q.y))continue;const a=px(q.x),b=py(q.y),r=q.r||4;x.beginPath();x.arc(a,b,r,0,7);x.fillStyle=q.c||'#4a5a4e';x.fill();x.lineWidth=q.ring?2:1;x.strokeStyle=q.ring||'#232220';x.stroke();cv._hits.push({x:a,y:b,i:q.info})}
+    x.restore();
+    x.strokeStyle='#8a8678';x.lineWidth=1;x.strokeRect(ox+.5,T+.5,pw,ph);
+    x.fillStyle='#5c5a52';x.textAlign='center';x.textBaseline='top';x.font='11px Inter,sans-serif';for(const t of xt){const u=px(t);if(u>=ox-1&&u<=ox+pw+1)x.fillText(tickTxt(t),u,T+ph+4)}
+    x.fillStyle='#232220';x.font='500 12px Inter,sans-serif';x.fillText(p.xlab||'',ox+pw/2,T+ph+22);
+    if(k===0){x.textAlign='right';x.textBaseline='middle';x.fillStyle='#5c5a52';x.font='11px Inter,sans-serif';for(const t of yt){const u=py(t);if(u>=T-1&&u<=T+ph+1)x.fillText(tickTxt(t),ox-5,u)}
+      x.save();x.translate(12,T+ph/2);x.rotate(-Math.PI/2);x.textAlign='center';x.fillStyle='#232220';x.font='500 12px Inter,sans-serif';x.fillText(spec.ylab||'',0,0);x.restore()}
+    x.textBaseline='middle'});
+  if(!cv._tip){cv._tip=true;cv.addEventListener('mousemove',e=>{const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;let best=null,bd=100;for(const h of cv._hits||[]){const d=(h.x-mx)**2+(h.y-my)**2;if(d<bd){bd=d;best=h}}
+      const t=tipEl();if(best&&best.i){t.innerHTML=best.i;t.style.display='block';t.style.left=Math.min(window.innerWidth-310,e.clientX+14)+'px';t.style.top=(e.clientY+14)+'px'}else t.style.display='none'});
+    cv.addEventListener('mouseleave',()=>{tipEl().style.display='none'})}}
+function pngOf(cv,name){cv.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)})}
+
+// ---- shared data-loading helpers (paste / open file / drag-and-drop) --------------------------------------------
+
+// ===== MCDA: PROMETHEE I/II =====================================================================
+// Conventions: every criterion is turned into a score s in which HIGHER IS BETTER, then PROMETHEE works on
+// differences d = s(a) - s(b). Phi is linear in the weights: Phi(a) = sum_k w_k * U[a][k], which makes the sweeps
+// and Monte Carlo draws cheap (no pairwise loop inside them).
+const PFN=['','1 Usual','2 U-shape','3 V-shape','4 Level','5 V-shape + indiff.','6 Gaussian'];
+const RULES=[['max','Higher is better'],['min','Lower is better'],['hp','High-pass (a→b)'],['lp','Low-pass (c→d)'],['bp','Band-pass (a,b,c,d)']];
+const f4=v=>isFinite(v)?v.toFixed(4):'';
+const S={names:[],raw:[],crit:[],impF:null,sel:0,thr:'units'}; // impF: imported AHP weights file (see ahpWeightsRead)
+ // thr: thresholds q/p/sigma in criterion units ('units', default) or in the standardized unit ('std')
+let R=null,TAB='crit';
+
+// ---------------- scoring ------------------------------------------------------------------------------------
+function koList(){ // alternatives eliminated by a knock-out criterion (score exactly 0 on a window rule)
+  const ko=S.names.map(()=>null);
+  S.crit.forEach((c,k)=>{if(!c.ko||!isWin(c.rule))return;S.raw.forEach((r,i)=>{if(!ko[i]&&winScore(r[k],c)===0)ko[i]=c.name})});return ko}
+const scoreMatrix=(idx,norm,frozen)=>window.MCDA_PRO.prefMatrix(S.raw,S.crit,idx,norm,S.thr,frozen);
+
+// ---------------- weights and full computation ----------------------------------------------------------------
+function impMatch(){return S.impF?matchWeights(S.impF,S.crit.map(c=>c.name)):null}
+function effW(src){
+  const m=S.crit.length;let w;
+  if(src==='file'){const q=impMatch();w=q&&!q.missing.length?q.w.slice():null}
+  else if(src==='manual')w=S.crit.map(c=>Math.max(0,+c.w||0));else w=new Array(m).fill(1);
+  let s=w?w.reduce((p,q)=>p+q,0):0;if(!(s>0)){w=new Array(m).fill(1);s=m}return w.map(x=>x/s)}
+function recalc(){
+  const n=S.names.length,m=S.crit.length;if(!n||!m){R=null;return}
+  const norm=$('norm').value,ko=koList(),idx=[];ko.forEach((x,i)=>{if(!x)idx.push(i)});
+  const w=effW($('wsrc').value);
+  R={norm,ko,idx,w};
+  if(idx.length<2){R.err='Fewer than two active alternatives.';return}
+  const{sc,pm,st}=scoreMatrix(idx,norm);R.sc=sc;R.pm=pm;R.st=st;
+  const F=flows(pm,w,S.crit);Object.assign(R,F);R.rk=ranksOf(F.phi);
+  R.ws=sc.map(r=>dot(r,w));const lo=Math.min(...R.ws),hi=Math.max(...R.ws);R.wsn=R.ws.map(v=>hi>lo?(v-lo)/(hi-lo):0);R.wr=ranksOf(R.ws);
+  R.U=F.Up.map((r,a)=>r.map((v,k)=>v-F.Um[a][k]))}
+
+// ---------------- data loading ----------------------------------------------------------------------------------
+function mkCrit(name){return{name,rule:'max',a:null,b:null,c:null,d:null,ko:false,w:1,pf:5,q:.05,p:.3,s:.15}}
+function msg(t,err){const e=$('dataMsg');e.textContent=t;e.className='msg'+(err?' err':'')}
+function clearData(){S.names=[];S.raw=[];S.crit=[];S.sel=0;R=null;structure()}
+function loadText(text){
+  const fail=m=>{clearData();msg(m+' Previous data cleared.',true);return false};
+  const t=parseTable(text,2);if(t.err)return fail(t.err);
+  const dc=t.decimalComma,nulls=parseNulls($('nulls').value);
+  const kinds=t.rows.map(r=>r.map(c=>{const p=parseNumber(c,{decimalComma:dc});if(p.kind==='ok'&&isNull(p.value,nulls))return{kind:'null',v:p.value};return p}));
+  const fr=c=>kinds.filter(k=>k[c].kind==='ok'||k[c].kind==='null').length/Math.max(1,t.rows.length);
+  const nameCol=fr(0)<.5?0:-1,cols=[];for(let c=0;c<t.nc;c++)if(c!==nameCol&&fr(c)>=.5)cols.push(c);
+  if(!cols.length)return fail('No numeric column found.');
+  const names=[],raw=[],drop=[],why={missing:[],below:[],text:[],sentinel:[]},nullVals={};
+  t.rows.forEach((r,i)=>{const nm=(nameCol>=0?r[nameCol]:'')||('A'+(i+1)),ks=cols.map(c=>kinds[i][c]);
+    const bad=ks.find(k=>k.kind!=='ok');
+    if(bad){drop.push(nm);const key=bad.kind==='null'?'sentinel':bad.kind;why[key].push(t.lineNo[i]);ks.forEach(k=>{if(k.kind==='null')nullVals[k.v]=(nullVals[k.v]||0)+1})}
+    else{names.push(nm);raw.push(ks.map(k=>k.value))}});
+  if(names.length<2)return fail(`${t.rows.length} rows read, ${drop.length} skipped: at least two complete alternatives are needed.`);
+  const seen={};names.forEach((n,i)=>{seen[n]=(seen[n]||0)+1;if(seen[n]>1)names[i]=n+' ('+seen[n]+')'});
+  S.names=names;S.raw=raw;S.sel=0;
+  S.crit=cols.map((c,k)=>mkCrit(t.head[c]+((t.units&&t.units[c])?' ('+t.units[c]+')':'')));
+  const lab={missing:'missing value',below:'below detection limit',text:'non-numeric text',sentinel:'null value'},parts=[];
+  for(const k in why)if(why[k].length)parts.push(`${why[k].length} ${lab[k]} (line${why[k].length>1?'s':''} ${why[k].slice(0,5).join(', ')}${why[k].length>5?'…':''})`);
+  let m=`${t.rows.length} rows read, ${drop.length} skipped${parts.length?': '+parts.join('; '):''}. ${names.length} alternatives × ${cols.length} criteria.`;
+  const nv=Object.keys(nullVals);if(nv.length)m+=' Null values excluded: '+nv.map(v=>`${nullVals[v]} equal to ${v}`).join(', ')+'.';
+  if(t.ambiguous)m+=` Decimal mark: ${dc?'comma':'point'} (values such as 1,234 read as ${dc?'1.234':'1234'}; ambiguous, check).`;
+  else if(dc)m+=' Decimal mark: comma.';
+  const cand=[];CAND.forEach(v=>{if(isNull(v,nulls))return;let c=0;cols.forEach(cc=>kinds.forEach(k=>{if(k[cc].kind==='ok'&&k[cc].value===v)c++}));if(c>=2)cand.push(v+' appears '+c+' times')});
+  if(cand.length)m+=' Warning, possible null value not in the list: '+cand.join('; ')+'.';
+  msg(m,drop.length>0&&names.length<t.rows.length*.5);
+  resetThr();structure();return true}
+function resetThr(){ // q = 5 %, p = 30 %, sigma = 15 % of the range of each criterion, in the unit of the thresholds (see S.thr); frozen numbers afterwards
+  const norm=$('norm').value,idx=S.names.map((_,i)=>i);if(!idx.length)return;
+  const{pm}=scoreMatrix(idx,norm);
+  S.crit.forEach((c,k)=>{const v=pm.map(r=>r[k]),rg=Math.max(...v)-Math.min(...v)||1;c.q=+(.05*rg).toPrecision(4);c.p=+(.3*rg).toPrecision(4);c.s=+(.15*rg).toPrecision(4)})}
+function prefill(c,k){ // placeholder window from the data range, to be edited
+  const v=S.raw.map(r=>r[k]),lo=Math.min(...v),hi=Math.max(...v),R_=hi-lo||1,g=x=>+(lo+x*R_).toPrecision(5);
+  if(c.rule==='hp'&&(c.a==null||c.b==null)){c.a=g(.25);c.b=g(.5)}
+  if(c.rule==='lp'&&(c.c==null||c.d==null)){c.c=g(.5);c.d=g(.75)}
+  if(c.rule==='bp'&&[c.a,c.b,c.c,c.d].some(x=>x==null)){c.a=g(.2);c.b=g(.4);c.c=g(.6);c.d=g(.8)}}
+
+const EXAMPLE='Prospect\tOil volume (MMbbl)\tGOR (scf/bbl)\tDrilling depth (m)\tOwnership (%)\tTax (USD/bbl)\nP1\t120\t450\t3200\t60\t8.5\nP2\t85\t900\t2100\t100\t5.0\nP3\t200\t300\t4500\t40\t12.0\nP4\t60\t1800\t1500\t80\t6.5\nP5\t150\t600\t3800\t55\t9.0\n';
+function example(band){
+  $('paste').value=EXAMPLE;if(!loadText(EXAMPLE))return;
+  const cfg=[['max',.35,5],['min',.15,5],['min',.2,5],['max',.1,1],['min',.2,5]];
+  S.crit.forEach((c,k)=>{c.rule=cfg[k][0];c.w=cfg[k][1];c.pf=cfg[k][2]});resetThr();S.crit.forEach(c=>{if(c.pf===1){c.q=0;c.p=0}});
+  if(band){const g=S.crit[1];g.rule='bp';g.a=300;g.b=500;g.c=900;g.d=1200;g.ko=false;g.name='GOR (scf/bbl), window'}
+  $('wsrc').value='manual';structure()}
+
+// ---------------- UI: criteria table ----------------------------------------------------------------------------------
+function opt(list,val){return list.map(([v,l])=>`<option value="${v}"${String(v)===String(val)?' selected':''}>${esc(l)}</option>`).join('')}
+function numIn(k,f,v,dis){return`<input type="number" step="any" data-k="${k}" data-f="${f}" value="${v==null||!isFinite(v)?'':v}"${dis?' disabled':''}>`}
+function renderCrit(){
+  if(!S.crit.length){$('critT').innerHTML='<div class="empty">Paste a decision matrix or load the example.</div>';return}
+  let h='<table class="ct"><thead><tr><th>#</th><th>Criterion</th><th>Rule</th><th>a</th><th>b</th><th>c</th><th>d</th><th>Knock-out</th><th>Weight</th><th>Eff. %</th><th>Pref. fn</th><th>q</th><th>p</th><th>σ</th></tr></thead><tbody>';
+  S.crit.forEach((c,k)=>{const win=isWin(c.rule),pf=+c.pf;
+    const need=r=>({a:c.rule==='hp'||c.rule==='bp',b:c.rule==='hp'||c.rule==='bp',c:c.rule==='lp'||c.rule==='bp',d:c.rule==='lp'||c.rule==='bp'}[r]);
+    h+=`<tr data-r="${k}" class="${k===S.sel?'sel':''}"><td>${k+1}</td><td><input type="text" data-k="${k}" data-f="name" value="${esc(c.name)}"></td>
+    <td><select data-k="${k}" data-f="rule">${opt(RULES,c.rule)}</select></td>
+    <td>${numIn(k,'a',c.a,!need('a'))}</td><td>${numIn(k,'b',c.b,!need('b'))}</td><td>${numIn(k,'c',c.c,!need('c'))}</td><td>${numIn(k,'d',c.d,!need('d'))}</td>
+    <td style="text-align:center"><input type="checkbox" data-k="${k}" data-f="ko"${c.ko?' checked':''}${win?'':' disabled'}></td>
+    <td>${numIn(k,'w',c.w,false)}</td><td id="ew${k}" style="text-align:right"></td>
+    <td><select data-k="${k}" data-f="pf">${PFN.slice(1).map((n,i)=>`<option value="${i+1}"${pf===i+1?' selected':''}>${n}</option>`).join('')}</select></td>
+    <td>${numIn(k,'q',c.q,!(pf===2||pf===4||pf===5))}</td><td>${numIn(k,'p',c.p,!(pf===3||pf===4||pf===5))}</td><td>${numIn(k,'s',c.s,pf!==6)}</td></tr>`});
+  $('critT').innerHTML=h+'</tbody></table>'}
+function onCrit(e){
+  const el=e.target,f=el.dataset.f;if(f==null)return;const k=+el.dataset.k,c=S.crit[k];
+  if(el.type==='checkbox')c[f]=el.checked;
+  else if(f==='name')c[f]=el.value;
+  else if(f==='rule'||f==='pf')c[f]=el.value;
+  else c[f]=el.value.trim()===''?null:toN(el.value);
+  if(f==='rule'){prefill(c,k);renderCrit()}
+  if(f==='pf')renderCrit();
+  S.sel=k;refresh()}
+
+// ---------------- UI: weights and AHP weights file --------------------------------------------------------------------------
+function updWeights(){
+  const q=impMatch(),ok=q&&!q.missing.length,im=$('impMsg');
+  if(!S.impF)im.textContent='';
+  else{let t=`“${S.impF.name}”: ${S.impF.criteria.length} criteria`+(S.impF.CR!=null?`, CR ${S.impF.CR.toFixed(3)}`:'')+(S.impF.computedBy?` (${S.impF.computedBy})`:'')+'.';
+    if(S.crit.length&&!ok)t+=' No match for: '+q.missing.join(', ')+'. Equal weights are used while "AHP weights file" is selected.';
+    else if(S.crit.length&&q.unused.length)t+=' Not used: '+q.unused.join(', ')+'; the others are renormalized.';
+    im.textContent=t;im.className='msg'+(S.crit.length&&(!ok||q.unused.length)?' err':'')}
+  if(!R){$('gwT').innerHTML='<div class="empty">Paste a decision matrix or load the example.</div>';return}
+  const m=S.crit.length,ms=S.crit.reduce((p,c)=>p+Math.max(0,+c.w||0),0)||1;
+  let h='<table><thead><tr><th class="l">Criterion</th><th>AHP file</th><th>Manual (norm.)</th><th>Equal</th><th>Used</th></tr></thead><tbody>';
+  S.crit.forEach((c,k)=>{h+=`<tr><td class="l">${esc(c.name)}</td><td>${ok?f4(q.w[k]):'–'}</td><td>${f4(Math.max(0,+c.w||0)/ms)}</td><td>${f4(1/m)}</td><td><b>${f4(R.w[k])}</b></td></tr>`});
+  $('gwT').innerHTML=h+'</tbody></table>'}
+function importWeights(o){
+  try{S.impF=ahpWeightsRead(o);$('wsrc').value='file';refresh();banner('AHP weights imported.')}
+  catch(e){banner('Cannot import: '+e.message+'.',true)}}
+
+// ---------------- UI: PROMETHEE ----------------------------------------------------------------------------------------
+function shade(v,mx){const a=mx>0?Math.min(1,Math.abs(v)/mx)*.4:0;return v>=0?`rgba(61,115,182,${a})`:`rgba(185,71,61,${a})`}
+function updPro(){
+  const e=!R||R.err;
+  $('sumBox').innerHTML=e?'':`<div><b>${R.idx.length}</b>active alternatives</div><div><b>${S.crit.length}</b>criteria</div><div><b>${esc(S.names[R.idx[R.phi.indexOf(Math.max(...R.phi))]])}</b>first by Φ (PROMETHEE II)</div><div><b>${esc(S.names[R.idx[R.ws.indexOf(Math.max(...R.ws))]])}</b>first by weighted sum</div>`;
+  if(e){['rankT','relT','contT'].forEach(i=>$(i).innerHTML=`<div class="empty">${R&&R.err?esc(R.err):'No data.'}</div>`);return}
+  const n=R.idx.length,ord=R.idx.map((_,a)=>a).sort((a,b)=>R.phi[b]-R.phi[a]||a-b);
+  const nm=a=>esc(S.names[R.idx[a]]);
+  let h='<table><thead><tr><th>Rank</th><th class="l">Alternative</th><th>Φ+</th><th>Φ−</th><th>Φ</th><th>WS (0–1)</th><th>WS rank</th><th>Outranks</th><th>Outranked by</th><th>R</th></tr></thead><tbody>';
+  ord.forEach(a=>{let o=0,ob=0,r_=0;for(let b=0;b<n;b++){if(b===a)continue;const q=rel(R.pp,R.pm,a,b);if(q==='P')o++;else if(q==='M')ob++;else if(q==='R')r_++}
+    h+=`<tr><td>${R.rk[a]}</td><td class="l">${nm(a)}</td><td>${f4(R.pp[a])}</td><td>${f4(R.pm[a])}</td><td><b>${f4(R.phi[a])}</b></td><td>${f4(R.wsn[a])}</td><td>${R.wr[a]}</td><td>${o}</td><td>${ob}</td><td>${r_}</td></tr>`});
+  const kos=S.names.map((x,i)=>R.ko[i]?`${esc(x)} (knocked out on ${esc(R.ko[i])})`:null).filter(Boolean);
+  $('rankT').innerHTML=h+'</tbody></table>'+(kos.length?`<div class="hint" style="margin:6px">Excluded: ${kos.join('; ')}.</div>`:'');
+  // relations
+  h='<table class="rel"><thead><tr><th>Alternative</th>'+ord.map(a=>`<th>${nm(a)}</th>`).join('')+'</tr></thead><tbody>';
+  ord.forEach(a=>{h+=`<tr><th class="l" style="text-align:left">${nm(a)}</th>`+ord.map(b=>{if(a===b)return'<td>·</td>';const q=rel(R.pp,R.pm,a,b);return`<td class="${q}">${{P:'▶',M:'◀',I:'=',R:'R'}[q]}</td>`}).join('')+'</tr>'});
+  $('relT').innerHTML=h+'</tbody></table>';
+  // contributions
+  let mx=0;const C=R.U.map(r=>r.map((v,k)=>v*R.w[k]));C.forEach(r=>r.forEach(v=>mx=Math.max(mx,Math.abs(v))));
+  h='<table><thead><tr><th class="l">Alternative</th>'+S.crit.map(c=>`<th>${esc(c.name)}</th>`).join('')+'<th>Φ</th></tr></thead><tbody>';
+  ord.forEach(a=>{h+=`<tr><td class="l">${nm(a)}</td>`+C[a].map(v=>`<td class="heat" style="background:${shade(v,mx)}">${f4(v)}</td>`).join('')+`<td><b>${f4(R.phi[a])}</b></td></tr>`});
+  $('contT').innerHTML=h+'</tbody></table>'}
+function setupCv(cv,hpx){if(hpx)cv.style.height=hpx+'px';const dpr=window.devicePixelRatio||1,W=cv.clientWidth||600,H=cv.clientHeight||300;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.fillStyle='#fff';x.fillRect(0,0,W,H);return{x,W,H}}
+function drawBar(){
+  const cv=$('cvBar');if(!R||R.err){setupCv(cv);return}
+  const n=R.idx.length,ord=R.idx.map((_,a)=>a).sort((a,b)=>R.phi[b]-R.phi[a]||a-b),{x,W,H}=setupCv(cv,Math.max(220,50+26*n));
+  const L=Math.min(150,W*.3),Rm=60,T=12,rh=(H-T-24)/n,mx=Math.max(...R.phi.map(Math.abs),1e-9),zero=L+(W-L-Rm)/2,sc=(W-L-Rm)/2*.72/mx;
+  x.font='12px Inter,sans-serif';x.textBaseline='middle';
+  x.strokeStyle='#8a8678';x.beginPath();x.moveTo(zero+.5,T);x.lineTo(zero+.5,H-20);x.stroke();
+  ord.forEach((a,i)=>{const y=T+i*rh+rh/2,v=R.phi[a];x.fillStyle=v>=0?POS:NEG;x.fillRect(Math.min(zero,zero+v*sc),y-rh*.3,Math.abs(v*sc),rh*.6);
+    x.fillStyle='#232220';x.textAlign='right';let t=S.names[R.idx[a]];while(x.measureText(t).width>L-8&&t.length>3)t=t.slice(0,-2);x.fillText(t,L-6,y);
+    x.textAlign=v>=0?'left':'right';x.fillStyle='#5c5a52';x.fillText(f4(v),v>=0?zero+v*sc+5:zero+v*sc-5,y)});
+  x.fillStyle='#5c5a52';x.textAlign='center';x.fillText('Φ (net flow)',zero,H-8)}
+function drawPM(){
+  const cv=$('cvPM');if(!R||R.err){setupCv(cv);return}
+  const{x,W,H}=setupCv(cv),L=52,Rr=14,T=14,B=40,pw=W-L-Rr,ph=H-T-B,all=R.pp.concat(R.pm),lo=Math.min(...all),hi=Math.max(...all),pd=(hi-lo||1)*.08,x0=lo-pd,x1=hi+pd;
+  const px=v=>L+(v-x0)/(x1-x0)*pw,py=v=>T+(v-x0)/(x1-x0)*ph; // Phi- axis reversed: low (good) at the top
+  x.font='11px Inter,sans-serif';x.strokeStyle='#ece9df';const tk=lin(x0,x1,5);
+  tk.forEach(t=>{x.beginPath();x.moveTo(px(t),T);x.lineTo(px(t),T+ph);x.moveTo(L,py(t));x.lineTo(L+pw,py(t));x.stroke();x.fillStyle='#5c5a52';x.textAlign='center';x.textBaseline='top';x.fillText(tickTxt(t),px(t),T+ph+4);x.textAlign='right';x.textBaseline='middle';x.fillText(tickTxt(t),L-5,py(t))});
+  x.strokeStyle='#8a8678';x.strokeRect(L+.5,T+.5,pw,ph);x.setLineDash([4,4]);x.beginPath();x.moveTo(px(x0),py(x0));x.lineTo(px(x1),py(x1));x.stroke();x.setLineDash([]);
+  x.fillStyle='#232220';x.font='500 12px Inter,sans-serif';x.textAlign='center';x.textBaseline='top';x.fillText('Φ+ (higher is better) →',L+pw/2,T+ph+22);
+  x.save();x.translate(12,T+ph/2);x.rotate(-Math.PI/2);x.textBaseline='middle';x.fillText('Φ− (lower is better, axis reversed) →',0,0);x.restore();
+  R.idx.forEach((_,a)=>{const X=px(R.pp[a]),Y=py(R.pm[a]);x.beginPath();x.arc(X,Y,4.5,0,7);x.fillStyle=altCol(R.idx[a]);x.fill();x.strokeStyle='#232220';x.stroke();
+    x.fillStyle='#232220';x.font='11px Inter,sans-serif';x.textAlign=X>L+pw-60?'right':'left';x.textBaseline='middle';x.fillText(S.names[R.idx[a]],X+(X>L+pw-60?-8:8),Y-7)})}
+
+// ---------------- UI: preview and scores -------------------------------------------------------------------------------
+function updScores(){
+  if(!R||R.err){$('scoreT').innerHTML='<div class="empty">'+(R&&R.err?esc(R.err):'No data.')+'</div>';return}
+  let h='<table><thead><tr><th class="l">Alternative</th>'+S.crit.map(c=>`<th>${esc(c.name)}</th>`).join('')+'</tr></thead><tbody>';
+  S.names.forEach((nmz,i)=>{const p=R.idx.indexOf(i);
+    h+=`<tr${p<0?' style="opacity:.5"':''}><td class="l">${esc(nmz)}${p<0?` <span class="chip excluded">out: ${esc(R.ko[i])}</span>`:''}</td>`+S.crit.map((c,k)=>`<td title="raw ${esc(S.raw[i][k])}">${p<0?'–':f4(R.sc[p][k])}</td>`).join('')+'</tr>'});
+  $('scoreT').innerHTML=h+'</tbody></table>';
+  // effective weights column
+  S.crit.forEach((c,k)=>{const e=$('ew'+k);if(e)e.textContent=(100*R.w[k]).toFixed(1)})}
+function drawPrev(){
+  const cv=$('cvPrev');if(!R||R.err||!S.crit.length){setupCv(cv);return}
+  const k=Math.min(S.sel,S.crit.length-1),c=S.crit[k],st=R.st[k],vs=S.raw.map(r=>r[k]),lo=Math.min(...vs),hi=Math.max(...vs),pad=(hi-lo||1)*.12;
+  $('prevTitle').textContent='Selected criterion: '+c.name;
+  const xs=[],ys=[];for(let i=0;i<=200;i++){const v=lo-pad+(hi-lo+2*pad)*i/200;xs.push(v);ys.push(cScore(v,c,st,R.norm))}
+  const pts=S.raw.map((r,i)=>{const p=R.idx.indexOf(i);return{x:r[k],y:p<0?winScore(r[k],c):R.sc[p][k],c:p<0?'#c9c4b6':'#4a5a4e',info:`<b>${esc(S.names[i])}</b><br>raw ${esc(r[k])} → score ${f4(p<0?winScore(r[k],c):R.sc[p][k])}`}});
+  const sv=R.pm.map(r=>r[k]),srg=Math.max(...sv)-Math.min(...sv)||1,dm=srg*1.05,dd=[],pp=[];for(let i=0;i<=200;i++){const d=dm*i/200;dd.push(d);pp.push(prefP(d,c))}
+  const vl=[];if(isWin(c.rule)){const w=winPts(c);if(w)['a','b','c','d'].forEach((l,i)=>{if(isFinite(w[i]))vl.push({v:w[i],label:l})})}
+  const inside=S.thr!=='units'&&sv.every(v=>v>=-1e-9&&v<=1+1e-9)&&ys.every(v=>v>=-1e-9&&v<=1+1e-9);
+  const pq=[];if([2,4,5].includes(+c.pf))pq.push({v:c.q,label:'q',c:'#3b6ea5'});if([3,4,5].includes(+c.pf))pq.push({v:c.p,label:'p',c:'#3b6ea5'});if(+c.pf===6)pq.push({v:c.s,label:'σ',c:'#3b6ea5'});
+  drawChart(cv,{ylab:'score  |  preference P(d)',ylim:inside?[-.04,1.06]:undefined,panels:[
+    {xlab:'raw value → standardized score',xlim:[lo-pad,hi+pad],pts,lines:[{x:xs,y:ys,c:'#a8623a',w:1.6}],vlines:vl},
+    {xlab:'difference d between two alternatives ('+(S.thr==='units'?'criterion units':'standardized')+') → P(d)',xlim:[0,dm],pts:[],lines:[{x:dd,y:pp,c:'#4a5a4e',w:1.8}],vlines:pq}]})}
+
+// ---------------- UI: sensitivity ---------------------------------------------------------------------------------------
+const ordKey=phi=>phi.map((v,i)=>[v,i]).sort((a,b)=>b[0]-a[0]||a[1]-b[1]).map(q=>q[1]).join(',');
+function wWith(k,x){const w0=R.w,m=w0.length,w=new Array(m);const rest=1-w0[k];for(let j=0;j<m;j++)w[j]=j===k?x:(rest>1e-12?w0[j]*(1-x)/rest:(1-x)/(m-1));return w}
+function phiW(w){return R.U.map(r=>dot(r,w))}
+function updSens(){
+  const ok=R&&!R.err;
+  const sel=$('swK');if(S.crit.length&&sel.options.length!==S.crit.length){sel.innerHTML=S.crit.map((c,k)=>`<option value="${k}">${esc(c.name)}</option>`).join('')}
+  else Array.from(sel.options).forEach((o,k)=>{if(S.crit[k])o.textContent=S.crit[k].name});
+  if(!ok){['mcT','rrT'].forEach(i=>$(i).innerHTML='<div class="empty">'+(R&&R.err?esc(R.err):'No data.')+'</div>');setupCv($('cvSweep'));$('swLeg').innerHTML='';$('swMsg').textContent='';return}
+  const k=+sel.value||0,n=R.idx.length,m=S.crit.length;
+  const xs=[],Ys=R.idx.map(()=>[]);for(let i=0;i<=100;i++){const x=i/100,p=phiW(wWith(k,x));xs.push(x);p.forEach((v,a)=>Ys[a].push(v))}
+  drawChart($('cvSweep'),{ylab:'Net flow Φ',panels:[{xlab:'weight of “'+S.crit[k].name+'” (other weights rescaled proportionally)',xlim:[0,1],pts:[],lines:R.idx.map((i,a)=>({x:xs,y:Ys[a],c:altCol(i),w:1.6})),vlines:[{v:R.w[k],label:'current',c:'#232220'}]}]});
+  $('swLeg').innerHTML=R.idx.map((i,a)=>`<span><i style="background:${altCol(i)}"></i>${esc(S.names[i])}</span>`).join('');
+  // stability range
+  const base=ordKey(R.phi),top=base.split(',')[0],step=.0025;let lo1=R.w[k],hi1=R.w[k],lo2=R.w[k],hi2=R.w[k];
+  const keyAt=x=>ordKey(phiW(wWith(k,x)));
+  for(let x=R.w[k];x<=1+1e-9;x+=step){const q=keyAt(Math.min(1,x));if(q.split(',')[0]!==top)break;hi1=Math.min(1,x)}
+  for(let x=R.w[k];x>=-1e-9;x-=step){const q=keyAt(Math.max(0,x));if(q.split(',')[0]!==top)break;lo1=Math.max(0,x)}
+  for(let x=R.w[k];x<=1+1e-9;x+=step){if(keyAt(Math.min(1,x))!==base)break;hi2=Math.min(1,x)}
+  for(let x=R.w[k];x>=-1e-9;x-=step){if(keyAt(Math.max(0,x))!==base)break;lo2=Math.max(0,x)}
+  $('swMsg').innerHTML=`Current weight ${R.w[k].toFixed(3)}. First place (${esc(S.names[R.idx[+top]])}) holds for w in [${lo1.toFixed(3)}, ${hi1.toFixed(3)}]; the whole order holds for [${lo2.toFixed(3)}, ${hi2.toFixed(3)}] (resolution ${step}).`;
+  runMc();runRr()}
+function runMc(){
+  if(!R||R.err)return;const n=R.idx.length,m=S.crit.length,N=+$('mcN').value,dl=Math.max(0,Math.min(.99,(+$('mcD').value||0)/100));
+  const rnd=rng(20261012),cnt=Array.from({length:n},()=>new Array(n).fill(0));
+  for(let it=0;it<N;it++){const w=R.w.map(v=>v*(1+dl*(2*rnd()-1))),s=w.reduce((p,q)=>p+q,0),ww=w.map(v=>v/s),r=ranksOf(phiW(ww));r.forEach((q,a)=>{cnt[a][q-1]++})}
+  const ord=R.idx.map((_,a)=>a).sort((a,b)=>R.phi[b]-R.phi[a]||a-b),cols=Math.min(n,8);
+  let h='<table><thead><tr><th class="l">Alternative</th><th>Base rank</th>'+Array.from({length:cols},(_,r)=>`<th>P(rank ${r+1})</th>`).join('')+'<th>Mean rank</th></tr></thead><tbody>';
+  ord.forEach(a=>{let mr=0;cnt[a].forEach((c,r)=>mr+=c*(r+1));mr/=N;
+    h+=`<tr><td class="l">${esc(S.names[R.idx[a]])}</td><td>${R.rk[a]}</td>`+Array.from({length:cols},(_,r)=>{const p=cnt[a][r]/N;return`<td class="heat" style="background:rgba(74,90,78,${(p*.55).toFixed(3)})">${(100*p).toFixed(1)} %</td>`}).join('')+`<td>${mr.toFixed(2)}</td></tr>`});
+  $('mcT').innerHTML=h+'</tbody></table>';$('mcMsg').textContent=`${N} draws, δ = ±${(100*dl).toFixed(0)} % of each weight, seed fixed.`}
+function runRr(){
+  if(!R||R.err)return;const n=R.idx.length;if(n<3){$('rrT').innerHTML='<div class="empty">Needs at least three active alternatives.</div>';return}
+  const fz=$('rrFreeze').checked;let h='<table><thead><tr><th class="l">Removed</th><th class="l">New order (Φ)</th><th>Reversed pairs</th></tr></thead><tbody>';
+  for(let r=0;r<n;r++){
+    const keep=R.idx.map((_,a)=>a).filter(a=>a!==r),idx=keep.map(a=>R.idx[a]);
+    const{pm}=scoreMatrix(idx,R.norm,fz?R.st:null),F=flows(pm,R.w,S.crit),pairs=[];
+    for(let i=0;i<keep.length;i++)for(let j=i+1;j<keep.length;j++){const s1=Math.sign(R.phi[keep[i]]-R.phi[keep[j]]),s2=Math.sign(F.phi[i]-F.phi[j]);if(s1!==0&&s2!==0&&s1!==s2)pairs.push(S.names[idx[i]]+'/'+S.names[idx[j]])}
+    const ord=keep.map((_,i)=>i).sort((a,b)=>F.phi[b]-F.phi[a]||a-b).map(i=>S.names[idx[i]]).join(' > ');
+    h+=`<tr><td class="l">${esc(S.names[R.idx[r]])}</td><td class="l">${esc(ord)}</td><td class="l${pairs.length?' bad':''}">${pairs.length?pairs.length+': '+esc(pairs.slice(0,4).join(', '))+(pairs.length>4?'…':''):'none'}</td></tr>`}
+  $('rrT').innerHTML=h+'</tbody></table>'}
+
+// ---------------- export / save -------------------------------------------------------------------------------------------
+function exportCsv(){
+  if(!R||R.err){banner('Nothing to export.',true);return}
+  const hd=['Alternative'].concat(S.crit.map(c=>c.name),S.crit.map(c=>'score: '+c.name),['Phi+','Phi-','Phi','Rank (PROMETHEE II)','WS (0-1)','Rank (WS)']);
+  const rows=[hd.map(v=>csvCell(v,',')).join(',')];
+  R.ord=R.idx.map((_,a)=>a).sort((a,b)=>R.phi[b]-R.phi[a]||a-b);
+  R.ord.forEach(a=>{const i=R.idx[a];rows.push([S.names[i]].concat(S.raw[i],R.sc[a],[R.pp[a],R.pm[a],R.phi[a],R.rk[a],R.wsn[a],R.wr[a]]).map(v=>csvCell(typeof v==='number'?+v.toPrecision(10):v,',')).join(','))});
+  S.names.forEach((nm,i)=>{if(R.ko[i])rows.push(csvCell(nm,',')+',knocked out on '+csvCell(R.ko[i],','))});
+  download('mcda_results.csv',rows.join('\n')+'\n');$('exportMsg').textContent='CSV saved.'}
+function saveJson(){download('mcda_session.json',JSON.stringify({v:1,names:S.names,raw:S.raw,crit:S.crit,impF:S.impF,norm:$('norm').value,wsrc:$('wsrc').value,thr:S.thr},null,1),'application/json');$('exportMsg').textContent='JSON saved.'}
+function loadJson(txt){
+  try{const o=JSON.parse(txt);if(o&&o.format==='mcda-ahp-weights'){importWeights(o);return}
+    if(!o||!Array.isArray(o.names)||!Array.isArray(o.raw)||!Array.isArray(o.crit))throw 0;
+    if(o.raw.length!==o.names.length||o.raw.some(r=>!Array.isArray(r)||r.length!==o.crit.length||r.some(v=>typeof v!=='number'||!isFinite(v))))throw 0;
+    S.names=o.names.map(String);S.raw=o.raw;S.crit=o.crit.map(c=>Object.assign(mkCrit(String(c.name)),c));S.impF=null;if(o.impF){try{S.impF=ahpWeightsRead(o.impF)}catch(e){}}S.sel=0;
+    S.thr=o.thr==='units'?'units':'std';$('thrm').value=S.thr;if(['minmax','vector','z','none'].includes(o.norm))$('norm').value=o.norm;if(['equal','manual','file'].includes(o.wsrc))$('wsrc').value=o.wsrc;else if(o.wsrc==='ahp')$('wsrc').value=S.impF?'file':'equal';
+    msg(`Loaded session: ${S.names.length} alternatives × ${S.crit.length} criteria.`,false);structure()}
+  catch(e){banner('Not a valid MCDA session file.',true)}}
+
+// ---------------- orchestration ---------------------------------------------------------------------------------------------
+function structure(){renderCrit();refresh()}
+function refresh(){
+  try{recalc()}catch(e){R=null;$('runMsg').textContent='Error: '+e.message;$('runMsg').className='msg err';return}
+  const warn=[];
+  S.crit.forEach(c=>{if(isWin(c.rule)&&!winPts(c))warn.push(c.name+': window incomplete')});
+  if($('wsrc').value==='file'){if(!S.impF)warn.push('no AHP weights file imported: equal weights used');else if(S.impF.CR!=null&&S.impF.CR>=.1)warn.push('imported AHP weights: CR '+S.impF.CR.toFixed(2)+' ≥ 0.10')}
+  if(R&&!R.err)S.crit.forEach((c,k)=>{if(!isWin(c.rule)&&R.st[k].hi===R.st[k].lo)warn.push(c.name+': constant over the active alternatives, no discrimination (score 0 for all)')});
+  if(R&&R.err)warn.push(R.err);
+  const rm=$('runMsg');rm.textContent=warn.join(' · ');rm.className='msg'+(warn.length?' err':'');
+  updScores();updWeights();updPro();redraw()}
+function redraw(){
+  if(TAB==='crit'){drawPrev()}
+  if(TAB==='pro'){drawBar();drawPM()}
+  if(TAB==='sens'){updSens()}}
+function init(){
+  let pt;$('paste').addEventListener('input',()=>{clearTimeout(pt);pt=setTimeout(()=>{if($('paste').value.trim())loadText($('paste').value);else{clearData();msg('No data yet.',false)}},350)});
+  $('bOpen').onclick=()=>$('file').click();
+  $('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$('paste').value=r.result.slice(0,3e6);loadText(r.result)};r.readAsText(f);e.target.value=''};
+  document.addEventListener('dragover',e=>e.preventDefault());
+  document.addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{if(/\.json$/i.test(f.name))loadJson(r.result);else{$('paste').value=r.result.slice(0,3e6);loadText(r.result)}};r.readAsText(f)});
+  $('bEx1').onclick=()=>example(false);$('bEx2').onclick=()=>example(true);
+  $('norm').onchange=()=>{resetThr();structure()};$('thrm').onchange=()=>{S.thr=$('thrm').value;resetThr();structure()};$('nulls').onchange=()=>{if($('paste').value.trim())loadText($('paste').value)};$('wsrc').onchange=()=>{refresh()};
+  $('bThr').onclick=()=>{resetThr();renderCrit();refresh()};
+  const ct=$('critT');ct.addEventListener('change',onCrit);
+  ct.addEventListener('click',e=>{const tr=e.target.closest('tr[data-r]');if(!tr||e.target.closest('input,select'))return;S.sel=+tr.dataset.r;ct.querySelectorAll('tr[data-r]').forEach(r=>r.classList.toggle('sel',r===tr));drawPrev()});
+  ct.addEventListener('focusin',e=>{const tr=e.target.closest('tr[data-r]');if(!tr)return;const k=+tr.dataset.r;if(k!==S.sel){S.sel=k;ct.querySelectorAll('tr[data-r]').forEach(r=>r.classList.toggle('sel',r===tr));drawPrev()}});
+  $('bImpW').onclick=()=>$('impfile').click();
+  $('impfile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{importWeights(JSON.parse(r.result))}catch(err){banner('Cannot import: not a JSON file.',true)}};r.readAsText(f);e.target.value=''};
+  $('tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-t]');if(!b)return;TAB=b.dataset.t;
+    $('tabs').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='p-'+TAB));redraw()});
+  $('swK').onchange=updSens;$('bMc').onclick=runMc;$('rrFreeze').onchange=runRr;
+  $('bCsv').onclick=exportCsv;$('bSave').onclick=saveJson;$('bLoad').onclick=()=>$('jfile').click();
+  $('jfile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>loadJson(r.result);r.readAsText(f);e.target.value=''};
+  document.querySelectorAll('[data-png]').forEach(b=>b.onclick=()=>pngOf($(b.dataset.png),b.dataset.png+'.png'));
+  $('bRankPng').onclick=()=>{if(!R||R.err)return;let rows=['Rank,Alternative,Phi+,Phi-,Phi,WS,WS rank'];R.idx.map((_,a)=>a).sort((a,b)=>R.phi[b]-R.phi[a]||a-b).forEach(a=>rows.push([R.rk[a],S.names[R.idx[a]],f4(R.pp[a]),f4(R.pm[a]),f4(R.phi[a]),f4(R.wsn[a]),R.wr[a]].map(v=>csvCell(v,',')).join(',')));copyText(rows.join('\n'),'Ranking copied (CSV).')};
+  window.addEventListener('resize',()=>{clearTimeout(init.t);init.t=setTimeout(redraw,150)});
+  structure()}
+init();
+
+</script><script id="start-cfg">
+RGM.start({title:'Which prospect ranks first on all the criteria?',
+  lead:'Paste or drop a decision matrix (alternatives in rows, criteria in columns). PROMETHEE ranks the alternatives from pairwise preference, with weights, thresholds and a sensitivity analysis.',
+  drop:'Drop a decision matrix here',note:'CSV or tab separated, one row per alternative — nothing is uploaded',choose:'file',chooseLabel:'Choose file…',sideExample:'bEx1',
+  examples:[{label:'Five prospects',desc:'Five fictitious prospects, five criteria, GOR minimized (the case of the MCDA note)',run:document.getElementById('bEx1').onclick},{label:'Five prospects, GOR band',desc:'Same data, GOR scored with a band-pass window (illustrative numbers)',run:document.getElementById('bEx2').onclick}],
+  has:()=>document.getElementById('paste').value.trim()!=='',
+  blocks:[['Criteria','Direction (maximize or minimize), weight, and preference function with its thresholds per criterion.'],['PROMETHEE','Net flows and the resulting ranking.'],['Sensitivity','How the ranking moves when the weights change; AHP weights can be imported.']]});
+</script>
+<script id="tt-fix">
+// Hints ("?"): placed below (or above, when the window is too short below) their "?", inside the window, never cut by the scrolling sidebar.
+(function(){
+  function place(t){
+    var r=t.getBoundingClientRect(),vw=document.documentElement.clientWidth,vh=window.innerHeight,cs=getComputedStyle(t,'::after');
+    var px=(parseFloat(cs.paddingLeft)||0)+(parseFloat(cs.paddingRight)||0),py=(parseFloat(cs.paddingTop)||0)+(parseFloat(cs.paddingBottom)||0);
+    var w=Math.min(300,vw-16),x=r.right+6-w;if(x<8)x=Math.max(8,r.left-6);if(x+w>vw-8)x=Math.max(8,vw-8-w);
+    var s=t.style;s.setProperty('--ttx',x+'px');s.setProperty('--ttw',(w-px)+'px');s.setProperty('--tty',(r.bottom+6)+'px');t.classList.add('ttfix');
+    var h=parseFloat(getComputedStyle(t,'::after').height)+py;if(!(h>0))h=vh*0.4;
+    if(r.bottom+6+h>vh-8){var y=r.top-6-h;if(y<8)y=Math.max(8,vh-8-h);s.setProperty('--tty',y+'px')}
+  }
+  function on(e){var t=e.target&&e.target.closest?e.target.closest('.tt'):null;if(t)place(t)}
+  document.addEventListener('mouseover',on);document.addEventListener('focusin',on);
+  document.addEventListener('scroll',function(){var a=document.querySelectorAll('.tt.ttfix');for(var i=0;i<a.length;i++)if(a[i].matches(':hover,:focus'))place(a[i])},true);
+})();
+</script>
+<script id="rgm-js">
+/* rgm: shared "Method & sources" panel for the tool pages. Data object D = {what, method:[html], sources:[[item,source,status]], validation:[html], limits:[html]} */
+(function(D){
+  const css=`
+.rgm-btn{font:inherit;font-size:.8rem;border:1px solid rgba(245,243,237,.55);background:transparent;color:#f5f3ed;border-radius:4px;padding:.2rem .6rem;cursor:pointer;margin-left:8px}
+.rgm-btn:hover,.rgm-btn.on{background:#f5f3ed;color:#4a5a4e;border-color:#f5f3ed}
+#rgm{position:fixed;left:0;right:0;bottom:0;top:56px;overflow:auto;background:var(--bg,#eeece6);color:var(--fg,#232220);z-index:40;display:none;font:14px/1.5 Inter,system-ui,sans-serif}
+#rgm.on{display:block}
+#rgm .rgdoc{max-width:1000px;margin:0 auto;padding:18px 18px 70px}
+#rgm h2{font:600 1.15rem "Space Grotesk",Inter,sans-serif;margin:26px 0 8px}
+#rgm h2:first-child{margin-top:4px}
+#rgm p{max-width:82ch;margin:6px 0}
+#rgm ul{max-width:82ch;margin:6px 0 6px 20px;padding:0}
+#rgm li{margin:4px 0}
+#rgm table{width:100%;border-collapse:collapse;background:var(--card,#f5f3ed);border:1px solid var(--line,#c9c4b6);font-size:.84rem;margin:8px 0 14px}
+#rgm th,#rgm td{text-align:left;vertical-align:top;padding:6px 9px;white-space:normal;border-bottom:1px solid var(--line,#c9c4b6)}
+#rgm th{background:var(--alt,#e2ded3);position:static}
+#rgm td.rgst{white-space:normal;width:12em;min-width:9em}
+#rgm .rgchip{display:inline-block;padding:0 7px;border-radius:9px;font-size:.72rem;font-weight:600;background:#e3dfd2;color:#5c5a52}
+#rgm .rgchip.ok{background:rgba(74,90,78,.2);color:#3a4a3e}
+#rgm .rgchip.warn{background:rgba(168,98,58,.2);color:#8a4e2c}
+#rgm .rgleg{color:var(--mut,#5c5a52);font-size:.78rem;max-width:90ch}
+@media(max-width:700px){#rgm table{display:block;overflow-x:auto}}`;
+  const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
+  const chip=s=>{const l=String(s).toLowerCase(),c=l.startsWith('published')?'ok':(/^(supplied|memory)|not retrieved|to add|to complete|to verify/.test(l)?'warn':'');return `<span class="rgchip ${c}">${s}</span>`};
+  let h='<div class="rgdoc">';
+  h+=`<h2>What it does</h2><p>${D.what}</p>`;
+  if(D.method&&D.method.length)h+='<h2>Method</h2><ul>'+D.method.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  if(D.sources&&D.sources.length){h+='<h2>Sources and status</h2><table><thead><tr><th>Item</th><th>Source</th><th>Status</th></tr></thead><tbody>'+D.sources.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td class="rgst">${chip(r[2])}</td></tr>`).join('')+'</tbody></table>';
+    h+='<p class="rgleg">Status tags: <b>published (read)</b> the content for the number or method concerned was read in the publication or standard; <b>published (metadata verified)</b> the reference exists and its citation (authors, year, title, journal, volume, pages) was checked in Crossref or another scholarly metadata service, but its content was not re-read; <b>to verify</b> a citation that could not be verified, with what is missing; <b>published (second hand)</b> as reported by a secondary page; <b>figure</b> values read off a published figure, not from a table; <b>supplied</b> numbers supplied by the site author, not checked against the paper; <b>derived</b> own derivation from a mass balance or first principles; <b>memory</b> written from memory, not checked; <b>existence confirmed</b> the reference exists (title, year), its content was not read; <b>classical</b> standard method, reference still to add; <b>on the page</b> the rule or default is shown and editable in the tool itself. A reference is listed only when its existence was confirmed; when only the record is known, the details are left out rather than guessed.</p>'}
+  if(D.validation&&D.validation.length)h+='<h2>Validation</h2><ul>'+D.validation.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  if(D.limits&&D.limits.length)h+='<h2>Limits and not implemented</h2><ul>'+D.limits.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  h+=`<p class="rgleg">Last updated ${D.date||'12 October 2026'}.</p></div>`;
+  const box=document.createElement('div');box.id='rgm';box.innerHTML=h;document.body.appendChild(box);
+  const top=document.querySelector('.top'),btn=document.createElement('button');btn.type='button';btn.className='rgm-btn';btn.textContent='Method & sources';
+  const bar=top&&top.querySelector('.bar'),back=top&&Array.from(top.children).find(e=>e.tagName==='A');
+  if(bar)bar.appendChild(btn);else if(top)top.insertBefore(btn,back||null);else{btn.style.cssText='position:fixed;right:10px;top:10px;z-index:50;background:#4a5a4e';document.body.appendChild(btn)}
+  function set(on){box.classList.toggle('on',on);btn.classList.toggle('on',on);btn.textContent=on?'← Back to the tool':'Method & sources';
+    if(on){const r=top?top.getBoundingClientRect():{bottom:0};box.style.top=Math.max(0,Math.round(r.bottom))+'px';box.scrollTop=0}}
+  btn.onclick=()=>set(!box.classList.contains('on'));
+  // ---- Tools menu: switch between the tool pages without going back to the site
+  (function(){
+    const CAT=[['Workflow canvas',[['Workflow canvas','workflow']]],['0 · Prepare the data',[['LAS checker','las-checker'],['LAS merge','las-merge'],['Log predictor','logpred'],['ZMAP checker','zmap-checker'],['Plot digitizer','digitizer'],['Continuous map digitizer','mapdigitizer'],['Discrete map digitizer','discretemap'],['Well-log digitizer','logdigitizer']]],['1 · Stratigraphic and depositional framework',[['Log correlation (DTW)','logcorr'],['Lithology from well logs','lithology'],['Multimineral solver','multimineral'],['TR cycles','tr-cycles'],['GDE map generator','gdemap3']]],['2 · Map the play',[['Map interpolation','gridding'],['Facies mapping','facies'],['Variogram','variogram'],['Grid attributes','gridattr']]],['3 · Source rock and charge',[['Rock-Eval QC','rockeval'],['Source rock potential','source'],['TOC from well logs','toclog'],['Biomarkers','biomarkers'],['Chromatogram','chromatogram'],['Ternary diagram','ternary'],['PVT fluid behaviour','pvt']]],['4 · Burial, heat and timing',[['BHT correction','bht'],['Compaction fit','compaction'],['Burial history (1D)','burial'],['Source rock kinetics','kinetics'],['Thermal maturity','maturity'],['Petroleum system events','psec']]],['5 · Prospect: volumes and risk',[['Distribution fitting','distfit'],['Contact and well POS','wellpos'],['Gas volumetrics','gasvol'],['CO2 storage capacity','co2'],['Prospect risking','risking'],['POS map','posmap'],['Traps and drainage areas','drainage']]],['6 · Portfolio and decision',[['Portfolio consolidation','portfolio'],['Decision tree & VOI','voi'],['Fiscal regimes','fiscal'],['MCDA AHP','mcda-ahp'],['MCDA PROMETHEE','mcda-promethee'],['Field development screening','fdp'],['Decline curve analysis','dca']]],['7 · Utilities',[['Colour-blind check','cvd'],['Convex & concave hulls','hull'],['Clustering','clustering']]]];
+    const top=document.querySelector('.top');if(!top)return;
+    const cur=(location.pathname.replace(/\/index\.html$/,'/').split('/').filter(Boolean).pop()||'');
+    const st=document.createElement('style');st.textContent=`
+.rgnav{position:relative;display:inline-block}
+.rgnav>button{font:inherit;font-size:.8rem;border:1px solid rgba(245,243,237,.55);background:transparent;color:#f5f3ed;border-radius:4px;padding:.2rem .6rem;cursor:pointer}
+.rgnav>button:hover,.rgnav>button[aria-expanded=true]{background:#f5f3ed;color:#4a5a4e;border-color:#f5f3ed}
+.rgnav .rgmenu{display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:80;background:#f5f3ed;color:#232220;border:1px solid #c9c4b6;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.22);padding:12px 14px;width:max-content;max-width:min(92vw,760px);font:13px/1.4 Inter,system-ui,sans-serif;columns:2 230px;column-gap:22px}
+.rgnav.on .rgmenu{display:block}
+.rgnav .rgmenu h3{font:600 .72rem Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:#5c5a52;margin:0 0 4px;break-after:avoid}
+.rgnav .rgmenu div{break-inside:avoid;margin-bottom:12px}
+.rgnav .rgmenu a{display:block;color:#232220;text-decoration:none;border:0;opacity:1;font-size:.84rem;padding:3px 6px;border-radius:4px}
+.rgnav .rgmenu a:hover{background:#e2ded3}
+.rgnav .rgmenu a.cur{background:rgba(74,90,78,.18);font-weight:600}
+.rgnav .rgmenu a.home{margin-bottom:10px;border-bottom:1px solid #c9c4b6;border-radius:0;column-span:all}
+@media(max-width:700px){.rgnav{position:static}.rgnav .rgmenu{position:fixed;left:8px;right:8px;top:56px;width:auto;max-width:none;columns:1;max-height:calc(100vh - 70px);overflow:auto}}`;
+    document.head.appendChild(st);
+    const w=document.createElement('span');w.className='rgnav';
+    const b=document.createElement('button');b.type='button';b.textContent='Tools ▾';b.setAttribute('aria-haspopup','true');b.setAttribute('aria-expanded','false');
+    const m=document.createElement('nav');m.className='rgmenu';m.setAttribute('aria-label','Tools');
+    m.innerHTML='<a class="home" href="../">← Back to the site</a>'+CAT.map(([c,l])=>'<div><h3>'+c+'</h3>'+l.map(([n,s])=>'<a href="../'+s+'/"'+(s===cur?' class="cur" aria-current="page"':'')+'>'+n+'</a>').join('')+'</div>').join('');
+    w.appendChild(b);w.appendChild(m);
+    const h1=top.querySelector('h1');if(h1&&h1.nextSibling)top.insertBefore(w,h1.nextSibling);else top.appendChild(w);
+    const set=on=>{w.classList.toggle('on',on);b.setAttribute('aria-expanded',on?'true':'false')};
+    b.onclick=e=>{e.stopPropagation();set(!w.classList.contains('on'))};
+    document.addEventListener('click',e=>{if(!w.contains(e.target))set(false)});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&w.classList.contains('on')){set(false);b.focus()}});
+  })();
+
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&box.classList.contains('on'))set(false)});
+  window.addEventListener('resize',()=>{if(box.classList.contains('on'))set(true)});
+})
+({"what":"Runs entirely in your browser: nothing you load leaves your machine. PROMETHEE I and II with six preference functions, high-pass / low-pass / band-pass scoring, thresholds in criterion units or on the standardized scale, weight sensitivity and rank reversal. Weights are equal, manual, or imported from the JSON file of the MCDA AHP page.","method":["<b>Standardization.</b> Min–max s = (x − min)/(max − min), inverted for ‘lower is better’; vector and z-score are also offered. Windows use a trapezoid a, b, c, d: high-pass, low-pass or band-pass. Bounds are taken over the active alternatives only (after knock-out). Thresholds q, p, σ are in <b>criterion units</b> by default: PROMETHEE then works on raw differences (sign-flipped for ‘lower is better’), so adding or removing an alternative does not move the thresholds; the older choice, thresholds as fractions of the standardized (min–max) range, is still offered and then depends on the set of alternatives. Windows are scored 0 to 1 and their thresholds stay on that scale. Weighted sum and displayed scores always use the standardization chosen.","<b>PROMETHEE.</b> d = s(a) − s(b) on each criterion; P<sub>k</sub>(d) is the chosen preference function (usual, U-shape, V-shape, level, V-shape with indifference, Gaussian); π(a,b) = Σ w<sub>k</sub> P<sub>k</sub>(d<sub>k</sub>); Φ+(a) = Σ<sub>b</sub> π(a,b)/(n − 1), Φ−(a) = Σ<sub>b</sub> π(b,a)/(n − 1), Φ = Φ+ − Φ−.","<b>Reading numbers.</b> Decimal point or comma, thousands separators (1,234.5, 1 234,5, 1.234,5), exponents and unicode minus are decoded; a lone 1,234 is read as 1234 unless the table uses a decimal comma elsewhere (or is ‘;’ separated), and the ambiguity is reported. Empty, ‘-’, n.d., NA, ‘&lt;0.1’ and text values make the alternative skipped; so do values equal to a null value (default list -999, -999.25, -9999, 9999, 1e30, 1.70141e38, editable). Each load reports the rows read and skipped with the reasons and first line numbers; a failed load clears the previous data.","<b>Weighted sum.</b> WS = Σ w<sub>k</sub> s<sub>k</sub>, rescaled to 0–1: the fully compensatory counterpart, shown for comparison with Φ.","<b>Weights.</b> Equal, manual (relative, normalized) or imported from the weights file written by the <a href=\"../mcda-ahp/\">MCDA AHP</a> page (format mcda-ahp-weights, global weights adding up to 1). Criteria are matched to the file by name (case, accents and punctuation ignored; a trailing unit in brackets is ignored when the exact name is not found). If a criterion has no match, equal weights are used and the page says which names are missing; criteria of the file that match nothing are listed and the others are renormalized."],"sources":[["PROMETHEE I and II: pairwise preference degrees, flows Φ+, Φ−, Φ","Brans, J.P. &amp; Vincke, P. (1985), Note—A Preference Ranking Organisation Method, Management Science 31(6), 647–656, <a href=\"https://doi.org/10.1287/mnsc.31.6.647\" target=\"_blank\" rel=\"noopener\">doi:10.1287/mnsc.31.6.647</a>; Brans, J.P., Vincke, P. &amp; Mareschal, B. (1986), How to select and how to rank projects: the PROMETHEE method, European Journal of Operational Research 24(2), 228–238, <a href=\"https://doi.org/10.1016/0377-2217(86)90044-5\" target=\"_blank\" rel=\"noopener\">doi:10.1016/0377-2217(86)90044-5</a>","published (metadata verified)"],["The six preference functions (usual, U-shape, V-shape, level, V-shape with indifference, Gaussian)","Same two papers (the six generalised criteria are the ones defined by the PROMETHEE authors; the content of the papers was not re-read here)","published (metadata verified)"],["Rank reversal (shown as a check on the ranking)","PROMETHEE II: Mareschal, B., De Smet, Y. &amp; Nemery, P. (2008), Rank reversal in the PROMETHEE II method: some new results, 2008 IEEE International Conference on Industrial Engineering and Engineering Management, 959–963, <a href=\"https://doi.org/10.1109/ieem.2008.4738012\" target=\"_blank\" rel=\"noopener\">doi:10.1109/ieem.2008.4738012</a>","published (metadata verified)"],["Standardization of the criterion values (min–max, z-score)","Effect of standardization choices on multivariate results: Milligan, G.W. &amp; Cooper, M.C. (1988), A study of standardization of variables in cluster analysis, Journal of Classification 5(2), 181–204, <a href=\"https://doi.org/10.1007/bf01897163\" target=\"_blank\" rel=\"noopener\">doi:10.1007/bf01897163</a>. The formulas themselves are elementary; vector normalization is offered as a site choice, no publication is cited for it","published (metadata verified)"],["Weighted sum WS = Σ w s (fully compensatory counterpart)","Keeney, R.L. &amp; Raiffa, H. (1976), Decisions with Multiple Objectives: Preferences and Value Trade-offs, Wiley, New York (additive value function; existence confirmed in Open Library, content not read)","published (metadata verified, Open Library)"],["High-pass / low-pass / band-pass trapezoid scoring (a, b, c, d)","Site construction. The shape is that of a trapezoidal membership function (Zadeh, L.A. (1965), Fuzzy sets, Information and Control 8(3), 338–353, <a href=\"https://doi.org/10.1016/s0019-9958(65)90241-x\" target=\"_blank\" rel=\"noopener\">doi:10.1016/s0019-9958(65)90241-x</a>), but no fuzzy calculus is used","derived"],["Thresholds q, p, σ, perturbation δ, window of the band example","User settings, not sourced values","on the page (no publication)"],["Numerical check of the flows","Independent recomputation with numpy and with a public Python implementation of PROMETHEE, on the five-prospect case of the MCDA note (see Validation); a software check, not a source of the method","on the page (no publication)"],["Weights file imported from the MCDA AHP page","Site construction: JSON file with format mcda-ahp-weights, written by the MCDA AHP page and read here","on the page (no publication)"]],"validation":["Regression test scripts/mcda_promethee_test.mjs: a V-shape example (4 alternatives, 2 criteria, weights 0.6/0.4, p = 2) gives Φ 0.3667/0.3000/0.1667/−0.8333 summing to 0; the weights file written by the AHP page is read back, matched to the criteria by name and gives the same weights (round trip AHP to PROMETHEE).","Measured on 3 alternatives [10,5], [8,9], [6,10] (min–max thresholds q 5 %, p 30 %): A is ahead of C; adding a dominated alternative [0,0] makes A = C when thresholds are on the standardized scale, whereas A stays ahead of C in criterion units. This is why criterion units are now the default; <b>numbers of a session saved before this change keep the standardized scale</b> (the file has no threshold mode), new sessions and the examples use criterion units, so rankings of the examples can differ slightly from earlier versions.","Number decoding (1,234 / 1,234.5 / 0,55 / 100 0,55 / ‘;’ files) and null values are covered by the same test script. Previously 1,234 was read as 1.234 and 1,234.5 as NaN.","Flows Φ+, Φ−, Φ identical to numpy and to pyDecision (4 decimals) on the five-prospect case of the MCDA note, which also gives its ranking P2 &gt; P1 &gt; P5 &gt; P3 &gt; P4."],"limits":["A criterion that is constant over the alternatives gives the same score to all of them and a warning is shown; it has no effect on the ranking.","Ambiguous 1,234 (thousands or decimal comma) is decided by the rest of the table, which cannot be right for a table containing only such values.","Not implemented: GAIA plane, PROMETHEE III–VI, propagation of P10/P50/P90 ranges on the criterion values. AHP weights are not computed here: use the MCDA AHP page."],"date":"27 November 2026"});
+</script>
+<p id="build-stamp" style="margin:0;padding:14px 12px 18px;text-align:center;font:11px/1.4 system-ui,sans-serif;color:#8a867b;letter-spacing:.02em">Last updated <time datetime="2026-12-17T18:47:41Z">2026-12-17 18:47 UTC</time><span id="build-size"></span> · <a href="../privacy/" style="color:inherit">Privacy</a></p><style>@media print{#build-stamp{display:none}}</style><script>(function(){var t=document.querySelector('#build-stamp time');if(!t)return;var d=new Date(t.getAttribute('datetime'));if(isNaN(d))return;try{t.textContent=d.toLocaleString(undefined,{year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}catch(e){}})();(function(){var s=document.getElementById('build-size');if(!s||!window.fetch)return;fetch('../' + 'site-size.json').then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.bytes>0)s.textContent=' \u00b7 '+(j.bytes/1e6).toFixed(1)+' MB'}).catch(function(){})})()</script></body></html>
