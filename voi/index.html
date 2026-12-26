@@ -1,0 +1,1113 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-Nf7Ukgj/IqFf3IGPaAHAmyI2/Xjgj8akRRha4EX8T54=' 'sha256-lYZKYCc5IuCIVzB1O3V7u056HQ/3kFsoN181v88ztJo=' 'sha256-Zf/IGQzdTNGW3R7TJ/jDtvlk1+WaOxb349nARooCzBU=' 'sha256-x/fP+HlpuccFKeY3Lqmc78M4DEeM5IHi46NND287Ggc=' 'sha256-YvPaicJ5q0kfdYUkSHTfDE7wcbRa1jjneKdRmrQ/I6c=' 'sha256-jeFi25BDrxk4CGE+g8KX8uDojlrrHrMe52fb990xVjc=' 'sha256-iROn1noZ1XlRflpj1cnMLITQL70mO1L02e02oKB+uU4=' 'sha256-YoQ2oS4UXyKhR//pZuUGFzoSrQLKOwIrr45NTW6hxuc='; worker-src 'self' blob:; object-src 'none'; base-uri 'self'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Decision tree & value of information</title>
+<link rel="canonical" href="https://RomainGiboreau.github.io/My_Website/voi/">
+<meta name="description" content="Value of information of a test before drilling (sensitivity, specificity, likelihood ratios, analogue counts) and general decision trees with rollback, risk attitude, policy, risk profiles and tornado. Runs entirely in your browser.">
+<link rel="stylesheet" href="../stylesheets/fonts.css">
+<link rel="stylesheet" href="../stylesheets/tool.css">
+<script src="../javascripts/toolmenu.js" defer></script>
+<style>
+
+:root{--bg:#eeece6;--card:#f5f3ed;--alt:#e2ded3;--fg:#232220;--mut:#5c5a52;--line:#c9c4b6;--acc:#4a5a4e;--acc2:#a8623a}
+html{color-scheme:light only}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,sans-serif}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;margin:0}
+.top{background:var(--acc);color:#f5f3ed;display:flex;gap:6px 24px;flex-wrap:wrap;align-items:baseline;justify-content:space-between;padding:12px 18px}
+.top h1{font-size:1.15rem;font-weight:700}
+.top a{color:#f5f3ed;opacity:.88;font-size:.85rem;text-decoration:none;border-bottom:1px solid rgba(245,243,237,.45)}
+.layout{display:grid;grid-template-columns:21.25rem minmax(0,1fr);gap:16px;padding:14px 16px 32px}
+.side{display:flex;flex-direction:column;gap:12px;min-width:0}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.panel h2{font-size:.95rem;font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:8px}
+.panel h2 .n{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--acc);color:#f5f3ed;font-size:.72rem}
+.hint{color:var(--mut);font-size:.78rem;margin:2px 0 8px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
+button,select,input[type=text],input[type=number]{font:inherit;font-size:.85rem;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:4px;padding:.3rem .55rem}
+button{cursor:pointer;background:var(--card)}
+button:hover{border-color:var(--acc)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#f5f3ed}
+button.on{background:var(--alt);border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+button:disabled{opacity:.5;cursor:default}
+.grid2{display:grid;grid-template-columns:auto 1fr 90px;gap:4px 8px;align-items:center;font-size:.82rem}
+.grid2 input{width:100%}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--line)}
+.dot.ok{background:var(--acc)}
+.stage{position:relative;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;height:max(430px,64vh);touch-action:none}
+canvas#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tools{position:absolute;left:8px;top:8px;display:flex;gap:6px;z-index:2}
+.tools button{background:rgba(245,243,237,.94)}
+#loupe{position:absolute;right:8px;top:8px;width:150px;height:150px;border:2px solid var(--acc);border-radius:6px;background:#fff;z-index:2;display:none;image-rendering:pixelated}
+.ro{position:absolute;left:8px;bottom:8px;background:rgba(245,243,237,.94);border:1px solid var(--line);border-radius:4px;padding:2px 8px;font-size:.78rem;color:var(--mut);z-index:2;font-variant-numeric:tabular-nums}
+.drop{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--mut);pointer-events:none;padding:24px}
+.drop b{font-family:"Space Grotesk",Inter,sans-serif;font-size:1.1rem;color:var(--fg)}
+.msg{font-size:.8rem;color:var(--mut);min-height:1.2em}
+.msg.err{color:var(--acc2)}
+.dpanel{margin-top:12px}
+.tw{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:6px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:.8rem;font-variant-numeric:tabular-nums}
+th,td{padding:3px 8px;text-align:right;border-bottom:1px solid var(--line)}
+th{position:sticky;top:0;background:#d6d1c2;font-family:"Space Grotesk",Inter,sans-serif;font-weight:600}
+tbody tr{cursor:pointer}tbody tr.sel{background:rgba(74,90,78,.16)}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.sw{display:inline-block;width:22px;height:22px;border-radius:4px;border:1px solid var(--line);vertical-align:middle;background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/8px 8px}
+label.inl{display:flex;gap:6px;align-items:center;font-size:.82rem}
+.note{color:var(--mut);font-size:.74rem;line-height:1.4;margin-top:10px}
+.panel h2{cursor:pointer;user-select:none;margin-bottom:0}
+.panel h2 .tt{margin-left:auto}
+.panel h2 .chev{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--mut);transition:transform .15s}
+.panel.collapsed h2 .chev{transform:rotate(-90deg)}
+.panel .body{margin-top:6px}
+.panel.collapsed .body{display:none}
+.tt{position:relative;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--mut);font:600 .68rem Inter,sans-serif;cursor:help;flex:none}
+.tt:hover,.tt:focus{border-color:var(--acc);color:var(--acc);outline:none}
+.tt::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);right:-6px;width:260px;padding:8px 10px;background:var(--fg);color:#f5f3ed;border-radius:6px;font:400 .76rem/1.4 Inter,sans-serif;text-align:left;white-space:normal;box-shadow:0 4px 14px rgba(0,0,0,.22);z-index:20;opacity:0;visibility:hidden;transition:opacity .12s;pointer-events:none}
+.tt:hover::after,.tt:focus::after{opacity:1;visibility:visible}
+.top .tt{background:transparent;border-color:rgba(245,243,237,.55);color:#f5f3ed}
+.top .tt:hover,.top .tt:focus{border-color:#fff;color:#fff}
+.top .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.top .bar select,.top .bar button{padding:.2rem .5rem;font-size:.8rem}
+.top .bar button.pri{background:#f5f3ed;color:var(--acc);border-color:#f5f3ed}
+.top .bar label{display:flex;gap:4px;align-items:center;font-size:.8rem}
+.top .bar .msg{color:#f5f3ed;opacity:.9;min-height:0;font-size:.78rem}
+.top{align-items:center}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+
+.stage{position:relative;height:max(520px,76vh)}
+.banner{pointer-events:none;position:absolute;left:50%;top:10px;transform:translateX(-50%);max-width:80%;z-index:3;background:var(--fg);color:#f5f3ed;border-radius:6px;padding:7px 14px;font-size:.84rem;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.banner.err{background:var(--acc2)}
+.panel h2{cursor:pointer;user-select:none;margin-bottom:0}
+.panel h2 .tt{margin-left:auto}
+.panel h2 .chev{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--mut);transition:transform .15s}
+.panel.collapsed h2 .chev{transform:rotate(-90deg)}
+.panel .body{margin-top:6px}.panel.collapsed .body{display:none}
+.tt{position:relative;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--mut);font:600 .68rem Inter,sans-serif;cursor:help;flex:none}
+.tt:hover,.tt:focus{border-color:var(--acc);color:var(--acc);outline:none}
+.tt::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);right:-6px;width:280px;padding:8px 10px;background:var(--fg);color:#f5f3ed;border-radius:6px;font:400 .76rem/1.4 Inter,sans-serif;text-align:left;white-space:normal;box-shadow:0 4px 14px rgba(0,0,0,.22);z-index:20;opacity:0;visibility:hidden;transition:opacity .12s;pointer-events:none}
+.tt:hover::after,.tt:focus::after{opacity:1;visibility:visible}
+.top .tt{background:transparent;border-color:rgba(245,243,237,.55);color:#f5f3ed}
+.top .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.top .bar button{padding:.2rem .5rem;font-size:.8rem}
+.top .bar button.pri{background:#f5f3ed;color:var(--acc);border-color:#f5f3ed}
+.top .bar label{display:flex;gap:4px;align-items:center;font-size:.8rem}
+.top .bar .msg{color:#f5f3ed;opacity:.9;min-height:0;font-size:.78rem}
+.top{align-items:center}
+.side{position:sticky;top:8px;align-self:start;max-height:calc(100vh - 16px);overflow-y:auto;padding-right:2px}
+textarea{width:100%;font:12px/1.35 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:4px;padding:6px;resize:vertical;white-space:pre}
+.pg{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:center;font-size:.82rem;margin:4px 0}.pg input,.pg select{width:100%}
+.g3{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:4px 8px;align-items:center;font-size:.82rem}.g3 input{width:100%}
+canvas.v{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:4px;margin-top:6px}
+table.cvt{width:100%;font-size:.76rem;margin-top:6px}table.cvt th,table.cvt td{padding:2px 5px;text-align:right}table.cvt th:first-child,table.cvt td:first-child{text-align:left}
+table.cvt tr.best td{background:rgba(74,90,78,.18);font-weight:600}table.cvt .err{color:var(--acc2);text-align:left}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}.side{position:static;max-height:none}}
+
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tabs button{padding:.35rem .9rem}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:12px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px 8px 8px;position:relative;min-width:0}
+.card h3{font:600 .86rem "Space Grotesk",Inter,sans-serif;margin:2px 4px 2px;display:flex;align-items:center;gap:6px}
+.card h3 .sp{margin-left:auto}
+.card h3 button{padding:.05rem .4rem;font-size:.72rem}
+.card canvas{width:100%;height:340px;display:block}
+.card.wide{grid-column:1/-1}.card.wide canvas{height:460px}
+.legend{display:flex;gap:4px 14px;flex-wrap:wrap;font-size:.8rem;margin:0 0 10px;color:var(--mut)}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;border:1px solid #232220;vertical-align:-1px;margin-right:4px}
+.legend i.x{border:none;background:none;width:auto;height:auto;font-style:normal;color:#9a968a;font-weight:700;margin-right:3px}
+#tip{position:fixed;z-index:50;pointer-events:none;background:var(--fg);color:#f5f3ed;border-radius:6px;padding:5px 9px;font-size:.76rem;line-height:1.35;display:none;max-width:300px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.chip{display:inline-block;padding:0 7px;border-radius:9px;font-size:.72rem;font-weight:600}
+.chip.ok{background:rgba(74,90,78,.2);color:#3a4a3e}.chip.warn{background:rgba(168,98,58,.2);color:#8a4e2c}.chip.masked{background:#e3dfd2;color:#5c5a52}.chip.excluded{background:#d8c9c2;color:#7a3a2a}
+.rules{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:start;font-size:.8rem}
+.rules .r{display:contents}.rules input[type=number]{width:3.875rem;padding:.1rem .3rem}.rules select{padding:.1rem .2rem;font-size:.76rem}
+.rules .act{display:block;margin-top:2px}
+.sum{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 10px}.sum div{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:.8rem}.sum b{font:700 1.2rem "Space Grotesk",Inter,sans-serif;display:block}
+.tw.tall{max-height:62vh}
+td.l,th.l{text-align:left}
+.pane{display:none}.pane.on{display:block}
+.empty{padding:40px 16px;text-align:center;color:var(--mut)}
+
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:0 0 12px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-width:0}
+.tile small{display:block;color:var(--mut);font-size:.74rem}
+.tile b{font:700 1.5rem "Space Grotesk",Inter,sans-serif;font-variant-numeric:tabular-nums}
+.tile.key{border-left:6px solid var(--acc)}.tile.key2{border-left:6px solid var(--acc2)}
+.seg{display:inline-flex;border:1px solid rgba(245,243,237,.55);border-radius:5px;overflow:hidden}
+.top .bar .seg button{border:0;border-radius:0;background:transparent;color:#f5f3ed;padding:.2rem .7rem}
+.top .bar .seg button.on{background:#f5f3ed;color:var(--acc)}
+.top .bar>button{background:transparent;color:#f5f3ed;border-color:rgba(245,243,237,.55)}
+.top .bar>button:hover{background:#f5f3ed;color:var(--acc)}
+.banner-err{background:var(--acc2);color:#f5f3ed;border-radius:8px;padding:8px 12px;margin:0 0 12px;font-size:.84rem}
+.banner-err ul{margin:4px 0 0 18px;padding:0}
+.cards{grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr))}
+.card canvas{height:300px}
+.svgw{overflow:auto;max-height:960px;padding:4px}
+.svgw svg{display:block}
+.svgw svg .nd{cursor:pointer}
+table.cm{width:auto;margin:6px 0}table.cm th,table.cm td{padding:2px 4px;border:0;text-align:center;background:none;position:static;font:500 .8rem Inter,sans-serif}
+table.cm th{color:var(--mut)}table.cm input{width:4rem}
+table.ed{font-size:.8rem}table.ed th,table.ed td{padding:2px 4px;text-align:left;white-space:nowrap}
+table.ed td input,table.ed td select{font-size:.8rem;padding:.12rem .3rem}
+table.ed td input.nm{width:9.375rem}table.ed td input.fx{width:6.875rem}table.ed td input.sm{width:4rem}
+table.ed td.num{text-align:right;font-variant-numeric:tabular-nums;color:var(--mut)}
+table.ed td.act button{padding:0 .35rem;font-size:.74rem;margin-left:1px}
+table.ed tr.sel td{background:rgba(42,120,214,.12)}
+table.ed tbody tr{cursor:default}
+table.ed td.bad input{border-color:var(--acc2);box-shadow:inset 0 0 0 1px var(--acc2)}
+.ind{display:inline-block}
+.tsym{display:inline-block;width:14px;text-align:center;color:var(--mut)}
+.mut{color:var(--mut);font-size:.76rem;font-weight:400}
+.pol{font-size:.84rem}.pol ol{margin:4px 0 4px 18px;padding:0}.pol li{margin:3px 0}.pol .alt{color:var(--mut);font-size:.78rem}
+.vt td,.vt th{text-align:right}.vt td:first-child,.vt th:first-child{text-align:left}
+.ok{color:#3a4a3e}.warn{color:#8a4e2c}
+.hint .tt::after,.pg .tt::after{right:auto;left:-6px}
+.pg>span{display:flex;align-items:center;gap:4px}
+main{min-width:0}
+.layout[hidden],[hidden]{display:none!important}
+/* Hints: the sticky sidebar scrolls (overflow-y:auto also clips x) and some "?" sit near the window edges, so the tt-fix script places every hint in fixed position inside the window */
+.tt.ttfix::after{position:fixed!important;left:var(--ttx)!important;right:auto!important;top:var(--tty)!important;bottom:auto!important;width:var(--ttw)!important;margin:0!important;z-index:60}
+</style><script data-goatcounter="https://romaingiboreau.goatcounter.com/count" async src="../javascripts/count.js"></script>
+<script id="rgm-exchange">
+// SPDX-License-Identifier: MIT
+/* Exchange format between the tool pages: window.RGMX. Source of truth for the <script id="rgm-exchange"> block copied into every page by scripts/sync_exchange.mjs.
+   File = JSON object {format:'rgm-exchange', version:1, source:{tool, created}, name, blocks:[{type, ...}]}. Every number that has a unit is {value, unit}.
+   Documented in docs/exchange.md. Tested by scripts/exchange_test.mjs. No DOM access except in mount(), save() and the hand-off to another page. */
+(function(){
+const VERSION=1,FORMAT='rgm-exchange';
+// ---- units: name -> {dim, f: factor to the canonical unit of the dimension (value in canonical = value x f), off: offset added after the factor (temperature only)}
+// Standard conditions of the gas units: 15 degC and 1.01325 bar for the metric ones, 60 degF and 14.696 psia for the field ones (as in Gas volumetrics): 1 Gsm3 = 35.383 Bcf.
+const SM3_PER_STB=0.158987294928,SCF_PER_SM3=35.383,
+U={MMstb:['liq',1],Msm3:['liq',1],Bcf:['gas',1],Gsm3:['gas',SCF_PER_SM3],MMboe:['eq',1],
+ bar:['p',1],MPa:['p',10],kPa:['p',.01],psia:['p',1/14.503773773],
+ degC:['T',1,0],degF:['T',5/9,-32*5/9],K:['T',1,-273.15],
+ 'rm3/sm3':['fvf',1],'rb/STB':['fvf',1],'sm3/sm3':['gor',1],'scf/STB':['gor',1/5.614583],'rb/scf':['fvf',5.614583],
+ '%':['pct',1],fraction:['pct',100],'Mt/km2':['mass',1],'%wt':['wt',1],'mg/gTOC':['hi',1],degAPI:['api',1],'1':['num',1],
+ MMUSD:['usd',1],'USD/bbl':['price',1],'USD/boe':['price',1],yr:['time',1],'kboe/d':['rate',1],
+ // oil in barrels (bbl = STB here) and gas in scf, for Decline curve analysis whose volume unit is free text; M = thousand, MM = million, as in the oil field
+ bbl:['liq',1e-6],Mbbl:['liq',1e-3],Mstb:['liq',1e-3],MMbbl:['liq',1],scf:['gas',1e-9],Mscf:['gas',1e-6],MMscf:['gas',1e-3],Tcf:['gas',1000],
+ // activation energy (canonical kcal/mol; 1 kcal = 4.184 kJ) and frequency factor of the kinetics
+ m:['len',1],ft:['len',0.3048],
+ // rock volume (GRV), canonical 10^6 m3
+ Mm3:['rv',1],m3:['rv',1e-6],ft3:['rv',0.3048**3*1e-6],'acre-ft':['rv',1233.4818375e-6],
+ 'kcal/mol':['E',1],'kJ/mol':['E',1/4.184],'1/s':['freq',1]};
+// the liquid canonical unit is MMstb: 1 Msm3 (10^6 sm3) = 6.28981 MMstb. FVF canonical unit rm3/sm3 (= rb/STB); 1 rb/scf = 5.614583 rm3/sm3
+U.Msm3[1]=1/SM3_PER_STB;
+const UNITS={};for(const k in U)UNITS[k]={dim:U[k][0],f:U[k][1],off:U[k][2]||0};
+const VOLDIMS=['liq','gas','eq'];
+const isQ=q=>q&&typeof q==='object'&&typeof q.value==='number'&&isFinite(q.value)&&typeof q.unit==='string';
+const Q=(value,unit)=>({value:+(+value).toPrecision(8),unit});
+// conversion inside one dimension (volume units of different fluids are not interchangeable here: use toMMboe)
+function convert(q,to){const a=UNITS[q.unit],b=UNITS[to];if(!a||!b)throw new Error('unknown unit '+(a?to:q.unit));if(a.dim!==b.dim)throw new Error('cannot convert '+q.unit+' to '+to);
+  return((q.value*a.f+a.off)-b.off)/b.f}
+// any volume to MMboe: liquids 1 MMstb = 1 MMboe, gas at scfPerBoe (default 6000, i.e. 6 Bcf = 1 MMboe, same convention as Gas volumetrics and Prospect risking)
+function toMMboe(q,scfPerBoe){const u=UNITS[q.unit];if(!u||VOLDIMS.indexOf(u.dim)<0)throw new Error('not a volume unit: '+q.unit);const s=scfPerBoe>0?scfPerBoe:6000;
+  return u.dim==='gas'?q.value*u.f/(s/1000):q.value*u.f}
+// ---- schema: 'str' | 'num' | 'Q:<dim>[,<dim>]' | 'enum:a|b' | {object spec} | ['arr',itemSpec]; a trailing '?' makes a field optional
+const SCHEMA={
+ 'inplace-volumes':{fluid:'enum:oil|gas|oil+gas|unknown?',reservoirs:['arr',{name:'str',inPlace:'Q:liq,gas,eq',recoveryFactor:'Q:pct?',recoverable:'Q:liq,gas,eq?',note:'str?'}]},
+ 'recoverable-distribution':{fluid:'enum:oil|gas|oil+gas|unknown?',p90:'Q:liq,gas,eq',p50:'Q:liq,gas,eq',p10:'Q:liq,gas,eq',mean:'Q:liq,gas,eq?',basis:'enum:per-well|field?',note:'str?'},
+ 'grv-distribution':{name:'str?',trap:'str?',p90:'Q:rv',p50:'Q:rv',p10:'Q:rv',mean:'Q:rv?',basis:'str?',note:'str?'},
+ 'fluid-pvt':{fluid:'enum:oil|gas',reservoirPressure:'Q:p?',reservoirTemperature:'Q:T?',Bo:'Q:fvf?',Rs:'Q:gor?',CGR:'any?',bubblePoint:'Q:p?',Bg:'Q:fvf?',oilGravity:'Q:api?',gasGravity:'Q:num?',correlation:'str?',
+  // from the equation of state (PVT, Composition and Mixing tabs): fluid class, saturation, surface GOR and the range of Bo or Bg over the heavy-fraction sensitivity (Low <= value <= High)
+  fluidType:'str?',saturationType:'enum:bubble point|dew point?',saturationPressure:'Q:p?',saturationPressureLow:'Q:p?',saturationPressureHigh:'Q:p?',GOR:'Q:gor?',GORLow:'Q:gor?',GORHigh:'Q:gor?',BoLow:'Q:fvf?',BoHigh:'Q:fvf?',BgLow:'Q:fvf?',BgHigh:'Q:fvf?',heavySensitivity:'Q:pct?'},
+ // expelledOil + expelledGas = expelled, when the writer separates them; history: {age (Ma, older first, last 0), total, oil, gas (Mt/km2, cumulative)}, sum of the units, for the timing of the charge
+ // expelledLow / expelledHigh: P90 / P10 (P90 = low case); expelledQuantiles: numbers in Mt/km2 at evenly spaced cumulative probabilities 0..1 (written by the uncertainty page of Burial history)
+ 'charge-summary':{units:['arr',{name:'str',TOC:'Q:wt?',HI0:'Q:hi?',transformationRatio:'Q:num?',generated:'Q:mass?',expelled:'Q:mass?',expelledLow:'Q:mass?',expelledHigh:'Q:mass?',expelledQuantiles:'any?',expelledOil:'Q:mass?',expelledGas:'Q:mass?'}],history:'any?',trapAgeMa:'num?',note:'str?'},
+ // timingIncluded true: only the mass expelled after the trap formed is counted, so Prospect risking must not count the timing again; trappedOil / trappedGas {p90,p50,p10}: dissolved gas and condensate included
+ // charge-limited fill of one trap (Traps and drainage areas, charge budget): filled stock-tank volume P90/P50/P10, capacity to the spill point, fill fraction, chance that the fill reaches fillMin
+ // filled: over all the trials, those without enough charge included; filledSuccess {p90,p50,p10} (optional): over the trials whose fill reaches fillMin, the volume to use beside pCharge
+ 'charge-assessment':{trap:'str',fluid:'enum:oil|gas',filled:{p90:'Q:liq,gas',p50:'Q:liq,gas',p10:'Q:liq,gas'},filledSuccess:'any?',capacity:'Q:liq,gas',fillFractionP50:'Q:pct',fillMin:'Q:pct',pCharge:'Q:pct',recoveryP90:'Q:pct?',recoveryP50:'Q:pct?',recoveryP10:'Q:pct?',recoveryBasis:'str?',timingIncluded:'any?',trapAgeMa:'num?',chargeAfterTrap:'Q:pct?',trappedOil:'any?',trappedGas:'any?',trials:'num?',basis:'str?',note:'str?'},
+ 'production-profile':{oilPrice:'Q:price?',rows:['arr',{year:'num',oil:'Q:liq?',boe:'Q:eq?',gas:'Q:gas?',capex:'Q:usd?',opex:'Q:usd?',abex:'Q:usd?'}]},
+ 'economics-summary':{npv:'Q:usd',irr:'Q:pct?',payback:'Q:time?',breakevenPrice:'Q:price?',discountRate:'Q:pct?',governmentTake:'Q:pct?',regime:'str?'},
+ 'risk-summary':{name:'str?',gcos:'Q:pct',ecos:'Q:pct?',pPlay:'Q:pct?',pPros:'Q:pct?',pEconomic:'Q:pct?',mefv:'Q:eq?',emv:'Q:usd?',meanSuccess:'Q:eq?',riskedMean:'Q:eq?'},
+ 'portfolio-summary':{prospects:['arr',{name:'str',play:'str?',included:'str?',gcos:'Q:pct?',ecos:'Q:pct?',emv:'Q:usd?',wellCost:'Q:usd?',p50:'Q:eq?'}],sumEmv:'Q:usd?',capital:'Q:usd?',expectedNpv:'Q:usd?',note:'str?'},
+ // burial and temperature path of the middle point of each unit (Burial history, Forward stratigraphic model -> Sandstone diagenesis): times in Ma, older first, depth in m below the sediment surface, temperature in degC (all null when the writer has no thermal model), null before the unit exists;
+ // optional, written by the forward stratigraphic model: lithology = fractions of the solid {name: fraction}, thickness = present-day thickness (m)
+ 'burial-path':{times:'any',units:['arr',{name:'str',depth:'any',temperature:'any',lithology:'any?',thickness:'num?'}],note:'str?'},
+ // present-day column of a calibrated well (Forward stratigraphic model -> Burial history): depths in m below the sediment surface, youngest unit first, ages in Ma; a gap between two units is a hiatus
+ 'stratigraphic-column':{well:'str?',units:['arr',{name:'str',top:'num',base:'num',ageTop:'num',ageBase:'num',lithology:'str'}],note:'str?'},
+ // present-day porosity of each facies (Sandstone diagenesis -> Traps and drainage areas): fraction, permeability in mD as a plain number
+ // from logs (Petrophysics from LAS): one entry per zone, porosity and waterSaturation are those of the net pay (net 0: porosity 0, no waterSaturation), net and gross thickness
+ 'reservoir-quality':{unit:'str?',depth:'num?',facies:['arr',{name:'str',porosity:'Q:num',permeability_mD:'num?',waterSaturation:'Q:num?',net:'Q:len?',gross:'Q:len?'}],note:'str?'},
+ 'kinetic-model':{name:'str',A:'Q:freq?',reactions:['arr',{E:'Q:E',fraction:'num',A:'Q:freq?'}],lumps:'any?',composition:'any?',source:'str?'},
+ 'well-forecast':{model:'str',fluid:'enum:oil|gas',eur:'Q:liq,gas',remaining:'Q:liq,gas?',cumulative:'Q:liq,gas?',economicLimit:'str?',note:'str?'},
+ // monthly volume per well from first production (month 1, 2, ...), in the volume unit of the writer: one fitted well (p50 only) or the P90 / P50 / P10 type curves of several wells (P90 = low case); eur = cumulative of the rows
+ // regime fields (optional, one well split into regimes by the QC of the writer): the rows are the LAST regime only, row 1 is `startMonth` months after first production (0 or absent = rows start at first production), `regimes` = number of regimes found, `cumulativeBefore` = volume produced before the first row (eur counts the rows only)
+ 'well-profile':{fluid:'enum:oil|gas',basis:'enum:well|type-curve',model:'str',eur:'Q:liq,gas?',rows:['arr',{month:'num',p50:'Q:liq,gas',p90:'Q:liq,gas?',p10:'Q:liq,gas?'}],startMonth:'num?',regimes:'num?',cumulativeBefore:'Q:liq,gas?',note:'str?'},
+ 'decision-summary':{kind:'enum:voi|tree',name:'str?',chanceOfSuccess:'Q:pct?',valueWithoutTest:'Q:usd?',valueWithTest:'Q:usd?',voi:'Q:usd?',evpi:'Q:usd?',testCost:'Q:usd?',worthBuying:'str?',actionWithoutTest:'str?',treeValue:'Q:usd?',valueKind:'str?',firstChoice:'str?'},
+ // curves along depth (workflow page): depth in m or ft, one array per curve, null where there is no value; the unit of a curve is free text (LAS style: GAPI, G/CC, V/V)
+ 'well-logs':{well:'str?',depthUnit:'enum:m|ft',depth:'any',curves:['arr',{mnem:'str',unit:'str',v:'any'}],note:'str?'},
+ // samples along depth (Rock-Eval table of the geochemistry workflow): same layout as well-logs, one row per sample
+ 'core-data':{well:'str?',depthUnit:'enum:m|ft',depth:'any',curves:['arr',{mnem:'str',unit:'str',v:'any'}],note:'str?'},
+ 'log-interpretation':{well:'str?',depthUnit:'enum:m|ft',depth:'any',curves:['arr',{mnem:'str',unit:'str',v:'any'}],method:'str?',note:'str?'},
+ // one limit on the hydrocarbon contact (Fault seal -> Contact and well POS): presence = chance that it stops the contact above the spill point; depths m TVDSS in those cases, P90 = shallow; min, mode, max = triangle with the same P90 and P10
+ 'contact-limit':{name:'str',kind:'str',trap:'str?',presence:'Q:pct',p90:'Q:len',p50:'Q:len',p10:'Q:len',min:'Q:len',mode:'Q:len',max:'Q:len',crest:'Q:len?',spill:'Q:len?',basis:'str?',note:'str?'},
+ 'native':{tool:'str',format:'str',version:'num',data:'obj'}};
+function chk(spec,v,path,E){
+  if(typeof spec==='string'){const opt=spec.slice(-1)==='?',s=opt?spec.slice(0,-1):spec;
+    if(v===undefined||v===null){if(!opt)E.push(path+': missing');return}
+    if(s==='any'){}
+    else if(s==='str'){if(typeof v!=='string')E.push(path+': must be a string')}
+    else if(s==='num'){if(typeof v!=='number'||!isFinite(v))E.push(path+': must be a number')}
+    else if(s==='obj'){if(typeof v!=='object'||Array.isArray(v))E.push(path+': must be an object')}
+    else if(s.slice(0,5)==='enum:'){const o=s.slice(5).split('|');if(o.indexOf(v)<0)E.push(path+': "'+v+'" is not one of '+o.join(', '))}
+    else if(s.slice(0,2)==='Q:'){const dims=s.slice(2).split(',');
+      if(!isQ(v))E.push(path+': must be {"value": number, "unit": text}');
+      else if(!UNITS[v.unit])E.push(path+'.unit: unknown unit "'+v.unit+'"');
+      else if(dims.indexOf(UNITS[v.unit].dim)<0)E.push(path+'.unit: "'+v.unit+'" is a '+UNITS[v.unit].dim+' unit, expected '+dims.join(' / ')+' ('+Object.keys(UNITS).filter(k=>dims.indexOf(UNITS[k].dim)>=0).join(', ')+')')}
+    return}
+  if(Array.isArray(spec)){if(!Array.isArray(v)){E.push(path+': must be a list');return}if(!v.length)E.push(path+': the list is empty');v.forEach((x,i)=>chk(spec[1],x,path+'['+i+']',E));return}
+  if(!v||typeof v!=='object'||Array.isArray(v)){E.push(path+': must be an object');return}
+  for(const k in spec)chk(spec[k],v[k],path+'.'+k,E)}
+// depth and curves of a logs block: arrays of the same length, depth finite and increasing, curve values finite numbers or null
+function chkCurves(b,p,E){const d=b.depth;if(!Array.isArray(d)||d.length<2){E.push(p+'.depth: must be a list of at least 2 numbers');return}
+  for(let i=0;i<d.length;i++){if(typeof d[i]!=='number'||!isFinite(d[i])){E.push(p+'.depth['+i+']: not a finite number');return}if(i&&d[i]<=d[i-1]){E.push(p+'.depth['+i+']: depth must increase');return}}
+  b.curves.forEach((c,k)=>{const v=c.v;if(!Array.isArray(v)||v.length!==d.length){E.push(p+'.curves['+k+'].v: must be a list as long as depth ('+d.length+')');return}
+    for(let i=0;i<v.length;i++)if(v[i]!==null&&(typeof v[i]!=='number'||!isFinite(v[i]))){E.push(p+'.curves['+k+'].v['+i+']: must be a number or null');return}})}
+// times, depths and temperatures of a burial-path block: arrays of the same length, times finite and strictly decreasing, depth and temperature finite numbers or null (both null at the same index)
+function chkPath(b,p,E){const t=b.times;if(!Array.isArray(t)||t.length<2){E.push(p+'.times: must be a list of at least 2 ages (Ma)');return}
+  for(let i=0;i<t.length;i++){if(typeof t[i]!=='number'||!isFinite(t[i])){E.push(p+'.times['+i+']: not a finite number');return}if(i&&t[i]>=t[i-1]){E.push(p+'.times['+i+']: ages must decrease (older first)');return}}
+  b.units.forEach((u,k)=>['depth','temperature'].forEach(key=>{const v=u[key];if(!Array.isArray(v)||v.length!==t.length){E.push(p+'.units['+k+'].'+key+': must be a list as long as times ('+t.length+')');return}
+    for(let i=0;i<v.length;i++)if(v[i]!==null&&(typeof v[i]!=='number'||!isFinite(v[i]))){E.push(p+'.units['+k+'].'+key+'['+i+']: must be a number or null');return}
+    if(key==='depth')for(let i=0;i<v.length;i++)if(v[i]!==null&&v[i]<0){E.push(p+'.units['+k+'].depth['+i+']: negative depth');return}}))}
+// a block that says fluid oil or gas must carry its volumes in a unit of that fluid: Msm3 and MMstb are LIQUID units here, a gas volume of 10^6 sm3 written "Msm3" would be read 1067 times too large (6.29 MMboe instead of 0.0059)
+function chkFluid(b,p,E){const f=b.fluid;if(f!=='oil'&&f!=='gas')return;const bad=f==='gas'?'liq':'gas';let done=false;
+  (function walk(v,path){if(done||!v||typeof v!=='object')return;
+    if(isQ(v)){const u=UNITS[v.unit];if(u&&u.dim===bad){done=true;E.push(path+'.unit: "'+v.unit+'" is a '+(bad==='liq'?'liquid':'gas')+' volume unit, but the block says fluid "'+f+'"'+(f==='gas'&&v.unit==='Msm3'?' (Msm3 is 10^6 sm3 of liquid: write a gas volume in Gsm3, Bcf or Mscf)':''))}return}
+    for(const k in v)if(k!=='trappedOil'&&k!=='trappedGas')walk(v[k],path+(Array.isArray(v)?'['+k+']':'.'+k))})(b,p)}   // these two name their own phase
+const LEGACY={gasvol:'Gas volumetrics',pvt:'PVT',burial:'Burial history','fdp-case':'Field development screening','fdp-link':'Field development screening','fiscal-case':'Fiscal regimes','prospect-risk':'Prospect risking',kinetics:'Source rock kinetics','kinetics-page':'Source rock kinetics','portfolio-risk':'Portfolio consolidation','dca-case':'Decline curve analysis','decision-tree':'Decision tree & value of information'};
+// validate(obj) -> {errors:[...], warnings:[...]}; messages name the path of the faulty field
+function validate(o){const E=[],W=[];
+  if(!o||typeof o!=='object'||Array.isArray(o))return{errors:['The file is not a JSON object.'],warnings:W};
+  if(o.format!==FORMAT){E.push(o.format&&LEGACY[o.format]?'This is a "'+o.format+'" file of '+LEGACY[o.format]+', not an exchange file: open it with the Open button of that tool.':'Not an exchange file: "format" is '+(o.format===undefined?'missing':'"'+o.format+'"')+', expected "'+FORMAT+'".');return{errors:E,warnings:W}}
+  if(!Number.isInteger(o.version))E.push('version: missing or not an integer');else if(o.version>VERSION)E.push('version: '+o.version+' is newer than this page understands ('+VERSION+'): update the page or re-export from an older tool');
+  if(!o.source||typeof o.source.tool!=='string')E.push('source.tool: missing (name of the tool that wrote the file)');
+  else if(typeof o.source.created!=='string'||isNaN(Date.parse(o.source.created)))W.push('source.created: missing or not an ISO date');
+  if(!Array.isArray(o.blocks)||!o.blocks.length){E.push('blocks: must be a non-empty list');return{errors:E,warnings:W}}
+  o.blocks.forEach((b,i)=>{const p='blocks['+i+']';if(!b||typeof b.type!=='string'){E.push(p+'.type: missing');return}
+    if(!SCHEMA[b.type]){W.push(p+': block type "'+b.type+'" is unknown to this page and is ignored');return}
+    const e0=E.length;chk(SCHEMA[b.type],b,p,E);if(E.length===e0&&(b.type==='well-logs'||b.type==='log-interpretation'||b.type==='core-data'))chkCurves(b,p,E);if(E.length===e0&&b.type==='burial-path')chkPath(b,p,E);if(E.length===e0)chkFluid(b,p,E)});
+  return{errors:E,warnings:W}}
+function make(tool,name,blocks){return{format:FORMAT,version:VERSION,source:{tool,created:new Date().toISOString()},name:name||'',blocks:blocks.filter(Boolean)}}
+const block=(o,type)=>(o.blocks||[]).find(b=>b.type===type)||null;
+const nativeOf=(o,tool,format)=>{const b=(o.blocks||[]).find(b=>b.type==='native'&&b.tool===tool&&(!format||b.format===format));return b?b.data:null};
+const native=(tool,format,version,data)=>({type:'native',tool,format,version,data});
+// parse(text) -> {obj, errors, warnings}
+function parse(text){let o;try{o=JSON.parse(text)}catch(e){return{obj:null,errors:['Cannot read the file as JSON: '+e.message],warnings:[]}}
+  const r=validate(o);return{obj:o,errors:r.errors,warnings:r.warnings}}
+function blockTypes(o){return(o.blocks||[]).map(b=>b.type).filter((t,i,a)=>a.indexOf(t)===i)}
+// volumetric inputs carried by a reservoir-quality block from logs: {ntg, phi, sw}, each {lo, mode, hi} (lo and hi null when the zones give one value). null = the block has no net, gross and Sw (diagenesis).
+// The modes are thickness- and pore-volume-weighted, so ntg x phi x (1 - sw) = sum(net phi (1 - Sw)) / sum(gross): the hydrocarbon column of the well is kept exactly. lo and hi are the zone values, not an uncertainty.
+function rockInputs(b){const F=b.facies||[];if(!F.length||!F.every(f=>f.net&&f.gross))return null;let G=0,N=0,PV=0,WV=0;const v={ntg:[],phi:[],sw:[]};
+  for(const f of F){const g=convert(f.gross,'m'),n=convert(f.net,'m'),p=convert(f.porosity,'1');if(!(g>0&&n>=0&&n<=g*1.0001))throw new Error('zone '+f.name+': 0 <= net <= gross expected');G+=g;v.ntg.push(n/g);if(!(n>0))continue;
+    if(!f.waterSaturation)return null;const s=convert(f.waterSaturation,'1');if(!(p>0&&p<1&&s>=0&&s<=1))throw new Error('zone '+f.name+': porosity or water saturation outside 0 to 1');N+=n;PV+=n*p;WV+=n*p*s;v.phi.push(p);v.sw.push(s)}
+  if(!(N>0))throw new Error('no zone has net pay');const m={ntg:Math.min(1,N/G),phi:PV/N,sw:WV/PV},o={};
+  for(const k in m){const a=Math.min(...v[k]),c=Math.max(...v[k]),two=c-a>1e-4*c;o[k]={lo:two?+a.toPrecision(4):null,mode:+m[k].toPrecision(4),hi:two?+c.toPrecision(4):null}}
+  return o}
+// ---- hand-off to another page of the site (localStorage, same origin): the target takes it once when it opens; 10 minutes of life
+const KEY=t=>'rgm-exchange-to-'+t;
+function sendTo(target,obj){try{localStorage.setItem(KEY(target),JSON.stringify({t:Date.now(),obj}));return true}catch(e){return false}}
+function take(target,maxAge){try{const s=localStorage.getItem(KEY(target));if(!s)return null;localStorage.removeItem(KEY(target));const h=JSON.parse(s);return Date.now()-h.t<(maxAge||6e5)?h.obj:null}catch(e){return null}}
+function fileName(o){return((o.name||o.source.tool).replace(/[^\w.-]+/g,'_')||'rgm')+'_'+o.source.tool+'_exchange.json'}
+function save(o){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o,null,1)],{type:'application/json'}));a.download=fileName(o);document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+// ---- same three buttons on every page. cfg: {tool, build():obj|{error}, apply(obj,validation):message|{error}, legacy(text):message|null, sends:[{to (key of the target page: fdp, fiscal), name (shown), label, href, build?}], say(msg,isError)}
+// legacy(text) gets the raw text first and returns a message when the file is one of the page's own older save formats (then nothing else is done).
+function mount(host,cfg){
+  const mk=(t,title,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.title=title;b.className='rgmx-b';b.onclick=fn;host.appendChild(b);return b};
+  const say=(m,e)=>cfg.say?cfg.say(m,!!e):0;
+  mk('Export JSON','Exchange file (format rgm-exchange): values with units, readable by the other tools of the site',()=>{const o=cfg.build();if(o.error)return say(o.error,true);save(o);say('Exchange file written ('+blockTypes(o).join(', ')+').')});
+  const f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.hidden=true;host.appendChild(f);
+  mk('Import JSON','Open an exchange file written by any tool of the site (or one of this page\'s own save files)',()=>f.click());
+  f.onchange=()=>{const file=f.files[0];f.value='';if(file)file.text().then(t=>importText(cfg,t,say))};
+  for(const s of cfg.sends||[])mk(s.label,'Opens '+s.name+' with the values of this page (exchange format, through the browser local storage; if blocked, the file is saved instead)',()=>{const o=(s.build||cfg.build)();if(o.error)return say(o.error,true);
+    if(sendTo(s.to,o)){window.open(s.href,'_blank');say('Sent to '+s.name+'.')}else{save(o);say('The browser blocks local storage: the exchange file was saved, open it in '+s.name+' with Import JSON.',true)}})}
+function importText(cfg,text,say){let m=cfg.legacy?cfg.legacy(text):null;if(m)return say(m.error||m,!!m.error);
+  const r=parse(text);if(r.errors.length)return say(r.errors.slice(0,4).join(' · ')+(r.errors.length>4?' · … ('+r.errors.length+' problems)':''),true);
+  m=cfg.apply(r.obj,r);if(m&&m.error)return say(m.error,true);say((m||'File imported.')+(r.warnings.length?' Note: '+r.warnings.join(' · '):''))}
+// at page opening: takes what another page sent, applies it, reports it
+function intake(cfg,tool){const o=take(tool);if(!o)return false;const r=validate(o);if(r.errors.length){cfg.say('Hand-off refused: '+r.errors[0],true);return true}
+  const m=cfg.apply(o,{obj:o,errors:[],warnings:r.warnings});cfg.say(m&&m.error?m.error:'Received from '+o.source.tool+': '+(m||'ok'),!!(m&&m.error));return true}
+window.RGMX={VERSION,FORMAT,UNITS,SCHEMA,Q,isQ,rockInputs,convert,toMMboe,validate,make,block,nativeOf,native,parse,blockTypes,sendTo,take,save,mount,importText,intake,SM3_PER_STB,SCF_PER_SM3};
+})();
+</script><style id="rgm-fit-css">
+/* SPDX-License-Identifier: MIT */
+/* Window-fit layout: on a desktop window the page itself never scrolls vertically. The header keeps its height, .layout takes the rest of the window, and each column (left, centre, right) scrolls inside itself when its content is taller than the window. Below 901 px wide (phones) the normal stacked layout is kept. */
+@media (min-width:901px) and (min-height:460px){
+html{overflow-y:hidden}
+.layout{height:calc(100vh - var(--fitTop,60px));min-height:0;overflow:hidden;align-items:stretch;grid-template-rows:minmax(0,1fr)}
+.layout>.side,.layout>.rside{position:static;max-height:none;height:100%;align-self:stretch;overflow-y:auto}
+.layout>.rsz{position:static;align-self:stretch}
+.layout>main{height:100%;min-height:0;align-self:stretch;overflow-y:auto}
+}
+</style><script id="rgm-fit">
+// SPDX-License-Identifier: MIT
+/* --fitTop = distance from the top of the window to the top of the visible .layout (header height, which wraps on narrow windows) */
+(function(){var d=document.documentElement;function f(){var l=[].slice.call(document.querySelectorAll('.layout')).filter(function(e){return e.offsetParent!==null})[0];if(l)d.style.setProperty('--fitTop',Math.round(l.getBoundingClientRect().top+(window.pageYOffset||0))+'px')}
+addEventListener('resize',f);addEventListener('load',f);
+document.addEventListener('DOMContentLoaded',function(){f();var t=document.querySelector('.top');if(t&&window.ResizeObserver)new ResizeObserver(f).observe(t)})})();
+</script><script id="rgm-a11y">
+// SPDX-License-Identifier: MIT
+/* Accessible names for form controls. Source of truth for the <script id="rgm-a11y"> block copied into the tool pages by scripts/sync_a11y.mjs.
+   Every input / select / textarea that has no accessible name (no <label>, aria-label, aria-labelledby or title) gets an aria-label (data-a11y="auto"), taken from
+   its context: table column header + row label, else the text just before it, else the text of its container, else its placeholder, else its id.
+   Nothing visible changes. Controls created later by the page (tables rebuilt with innerHTML) are handled by a MutationObserver. */
+(function(){
+var SKIP={hidden:1,button:1,submit:1,reset:1,image:1};
+function clean(s){return(s||'').replace(/\s+/g,' ').replace(/[?:*]+\s*$/,'').trim()}
+function own(el){ // visible text of el without its controls, hints ("?"), scripts and styles
+  var c=el.cloneNode(true),k=c.querySelectorAll('select,textarea,input,button,script,style,.tt,svg,canvas,option');
+  for(var i=0;i<k.length;i++)k[i].parentNode.removeChild(k[i]);
+  return clean(c.textContent);
+}
+function named(e){
+  if((e.getAttribute('aria-label')||'').trim()||e.getAttribute('aria-labelledby')||(e.title||'').trim())return true;
+  return !!(e.labels&&e.labels.length&&[].some.call(e.labels,function(l){return clean(l.textContent)}));
+}
+function before(e){ // text of the previous siblings, nearest first, stopping at another control
+  var n=e.previousSibling,t='';
+  while(n){
+    if(n.nodeType===3)t=n.textContent+t;
+    else if(n.nodeType===1){
+      if(/^(INPUT|SELECT|TEXTAREA|BUTTON|BR|TABLE)$/.test(n.tagName)&&clean(t))break;
+      if(/^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(n.tagName)){n=n.previousSibling;continue}
+      t=own(n)+' '+t;
+    }
+    if(clean(t))break;
+    n=n.previousSibling;
+  }
+  return clean(t);
+}
+function cellName(e){
+  var td=e.closest('td,th'),tr=td&&td.parentNode,tb=tr&&tr.closest('table');
+  if(!td||!tb)return '';
+  var idx=0,c=td.previousElementSibling;while(c){idx+=c.colSpan||1;c=c.previousElementSibling}
+  var head='',rows=tb.tHead?tb.tHead.rows:[],hr=rows.length?rows[rows.length-1]:null;
+  if(!hr&&tb.rows.length&&tb.rows[0]!==tr&&tb.rows[0].querySelector('th'))hr=tb.rows[0];
+  if(hr){var p=0;for(var i=0;i<hr.cells.length;i++){var w=hr.cells[i].colSpan||1;if(idx>=p&&idx<p+w){head=own(hr.cells[i]);break}p+=w}}
+  var row='',f=tr.cells[0];
+  if(f&&f!==td){row=own(f);if(!row){var fi=f.querySelector('input[type=text],input:not([type]),select');if(fi)row=clean(fi.value||(fi.selectedOptions&&fi.selectedOptions[0]&&fi.selectedOptions[0].text))}}
+  var own1=td.children.length===1?'':before(e);
+  return clean([head,own1,row?'(row '+row+')':''].filter(Boolean).join(' '));
+}
+function nameOf(e){
+  var s=cellName(e);if(s)return s;
+  s=before(e);if(s)return s;
+  if(e.type==='checkbox'||e.type==='radio'){var a=e.nextSibling;s=a&&a.nodeType===3?clean(a.textContent):'';if(s)return s}
+  for(var p=e.parentElement,d=0;p&&d<3&&p!==document.body;p=p.parentElement,d++){s=own(p);if(s&&s.length<=70)return s}
+  if(e.placeholder)return clean(e.placeholder);
+  if(e.type==='file')return 'Open file';
+  return e.id||e.name||e.type||e.tagName.toLowerCase();
+}
+function run(root){
+  var a=(root||document).querySelectorAll('input,select,textarea');
+  for(var i=0;i<a.length;i++){var e=a[i];
+    if(SKIP[e.type]||named(e))continue;
+    var s=nameOf(e);if(s.length>90)s=s.slice(0,87)+'…';
+    e.setAttribute('aria-label',s);e.setAttribute('data-a11y','auto');
+  }
+}
+var tm=0;function later(){clearTimeout(tm);tm=setTimeout(function(){run()},120)}
+function start(){run();new MutationObserver(later).observe(document.body,{childList:true,subtree:true})}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+window.RGA11Y={run:run};
+})();
+</script><script src="../javascripts/figexport.js" defer></script>
+</head><body>
+<div class="top"><h1>Decision tree &amp; value of information</h1>
+ <div class="bar"><span class="seg" id="tabs"><button data-tab="voi" class="on">Value of information</button><button data-tab="tree">Decision tree</button></span>
+  <details class="rgm-menu"><summary>File</summary><div class="rgm-pop">
+   <h2>This page</h2><button id="bSave">Save<small>Both tabs: inputs, parameters and tree, to open again later</small></button><button id="bOpen">Open…<small>A file saved by this page, or a Prospect risking file</small></button><input type="file" id="fOpen" accept=".json,application/json" hidden>
+   <h2>Table for a spreadsheet</h2><button id="bCsv">Results CSV<small>The results of the tab shown</small></button>
+   <h2>Other tools of the site</h2><span id="rgmx-host" style="display:contents"></span></div></details>
+  <span class="msg" id="topMsg"></span>
+  <span class="tt" tabindex="0" data-tip="Everything runs locally in your browser. Value of information: should you buy a test (seismic attribute study, DHI analysis, appraisal, extra well) before deciding to drill? The test is described by its sensitivity P(positive | success) and specificity P(negative | dry), or by counts from analogue wells. Decision tree: any tree of decision, chance and end nodes, rolled back by expected value or, with a risk tolerance, by the certainty equivalent of an exponential utility.">?</span></div>
+ <a href="https://romaingiboreau.github.io/My_Website/tools/">← All tools</a></div>
+
+<div class="layout" id="pVoi">
+<aside class="side">
+ <section class="panel"><h2><span class="n">1</span>Prospect<span class="tt" tabindex="0" data-tip="The decision without any test: drill (with the chance Pg the well succeeds: payoff S − D, S being the value before the well cost and D the well cost; otherwise it is dry: payoff − the cost if dry, equal to D unless you give another value) or drop (0). Drilling pays when Pg × (S − D) − (1 − Pg) × cost if dry > 0.">?</span><i class="chev"></i></h2>
+  <div class="body"><div class="pg"><span>Name</span><input type="text" id="vName">
+   <span>Chance of success, Pg</span><input type="text" id="vPg" inputmode="decimal">
+   <span>Value if success, $MM<span class="tt" tabindex="0" data-tip="Net present value of the discovery at the decision date, BEFORE the exploration well cost. Read from a Prospect risking file it is E[max(u·V − F, 0)]: the value of the success-case volume, developed only when it is above the minimum economic field size.">?</span></span><input type="text" id="vS" inputmode="decimal">
+   <span>Well cost, $MM<span class="tt" tabindex="0" data-tip="Spent when the well succeeds (the well cost D of Prospect risking). Without the next field it is also the cost of a dry hole.">?</span></span><input type="text" id="vD" inputmode="decimal">
+   <span>Cost if dry, $MM<span class="tt" tabindex="0" data-tip="Optional. The cost of a geological failure when it differs from the well cost: drilling then costs the well cost when it succeeds (payoff S − D) and this amount when it is dry (payoff − cost if dry). Empty = same as the well cost (the usual case). Read from the failure cost Dfail of a Prospect risking file.">?</span></span><input type="text" id="vDf" inputmode="decimal" placeholder="empty: = well cost"></div>
+  <input type="file" id="fRisk" accept=".json,application/json" hidden>
+  <div class="row"><button class="pri" id="bRisk" title="Read Pg, the value if success, the well cost and the failure cost (if any) from a file saved by Prospect risking">Import Prospect risking file…</button><button id="bEx">Example</button></div>
+  <div class="msg" id="vMsg1"></div></div></section>
+ <section class="panel"><h2><span class="n">2</span>Test before drilling<span class="tt" tabindex="0" data-tip="The information you could buy before deciding. Its result is positive or negative. Sensitivity = P(positive | the prospect is a success); specificity = P(negative | the prospect is dry). Likelihood ratios: LR+ = sensitivity / (1 − specificity), LR− = (1 − sensitivity) / specificity; the odds of success are multiplied by LR+ after a positive result and by LR− after a negative one.">?</span><i class="chev"></i></h2>
+  <div class="body"><div class="pg"><span>Name</span><input type="text" id="vInfo">
+   <span>Cost, $MM</span><input type="text" id="vCost" inputmode="decimal">
+   <span>Reliability from</span><select id="vMode"><option value="rates">sensitivity and specificity</option><option value="counts">counts of analogue wells</option><option value="perfect">perfect test (EVPI)</option></select></div>
+  <div id="mRates" class="pg"><span>Sensitivity P(+ | success)</span><input type="text" id="vSe" inputmode="decimal"><span>Specificity P(− | dry)</span><input type="text" id="vSp" inputmode="decimal"></div>
+  <div id="mCounts"><table class="cm"><thead><tr><th>Analogue wells</th><th>test +</th><th>test −</th></tr></thead><tbody>
+   <tr><th>success</th><td><input type="text" id="vTP" title="true positives"></td><td><input type="text" id="vFN" title="false negatives"></td></tr>
+   <tr><th>dry</th><td><input type="text" id="vFP" title="false positives"></td><td><input type="text" id="vTN" title="true negatives"></td></tr></tbody></table>
+   <div class="pg"><span>Draws<span class="tt" tabindex="0" data-tip="Few analogues give uncertain rates. Sensitivity ~ Beta(TP + 1, FN + 1) and specificity ~ Beta(TN + 1, FP + 1) (uniform prior on each rate); each draw gives its own posterior chances and VOI. The central values shown above use the plain ratios TP / (TP + FN) and TN / (TN + FP).">?</span></span><input type="text" id="vN" inputmode="numeric"><span>Seed</span><input type="text" id="vSeed" inputmode="numeric"></div></div>
+  <div class="msg" id="vMsg2"></div></div></section>
+ <section class="panel"><h2><span class="n">3</span>Risk attitude<i class="chev"></i></h2>
+  <div class="body"><div class="pg"><span>Risk tolerance R, $MM<span class="tt" tabindex="0" data-tip="Empty: decisions on the expected value (risk neutral). A value R > 0: exponential utility u(x) = 1 − exp(−x / R), values become certainty equivalents CE = −R·ln E[exp(−x / R)], always below the expected value. R is roughly the largest stake you would accept on a 50 / 50 chance to win R or lose R / 2 (that gamble has a CE of about 0).">?</span></span><input type="text" id="vR" inputmode="decimal" placeholder="empty: expected value"></div>
+  <div class="msg" id="vMsg3"></div></div></section>
+</aside>
+<main>
+ <div class="banner-err" id="vErr" hidden></div>
+ <div class="tiles" id="vTiles"></div>
+ <div class="card"><h3>What the test result tells you<span class="tt" tabindex="0" data-tip="Posterior chance = Bayes' rule on the odds: odds after = odds before × likelihood ratio. The best action after each result is the one with the higher value; the test is worth something only when the two results lead to different actions.">?</span></h3><div class="tw" id="vTab"></div></div>
+ <div class="cards" style="margin-top:12px">
+  <div class="card"><h3>VOI against the chance of success<span class="tt" tabindex="0" data-tip="Value of the test (before its cost) and value of perfect information for every prior chance, the other inputs unchanged. The test is worth buying where its value is above its cost (shaded). The dot is your prospect.">?</span><span class="sp"></span><button data-png="cvPg">PNG</button></h3><canvas id="cvPg"></canvas></div>
+  <div class="card"><h3>VOI over sensitivity and specificity<span class="tt" tabindex="0" data-tip="Value of the test (before its cost) for every pair of sensitivity and specificity from 0.5 to 1, at your chance of success. The dashed line is VOI = cost: a test must lie above and to the right of it to be worth buying. The dot is your test.">?</span><span class="sp"></span><button data-png="cvGrid">PNG</button></h3><canvas id="cvGrid"></canvas></div>
+ </div>
+ <div class="card" id="vUnc" style="margin-top:12px" hidden><h3>Uncertainty from the analogue counts<span class="sp"></span><button data-png="cvPost">PNG</button></h3>
+  <div class="cards"><div class="tw" id="vUncT" style="max-height:none"></div><canvas id="cvPost" style="height:260px"></canvas></div><div class="msg" id="vUncMsg"></div></div>
+ <div class="card wide" style="margin-top:12px"><h3>Decision tree<span class="tt" tabindex="0" data-tip="Square: decision, circle: chance, triangle: end. Each branch shows its name, probability and cash flow; each node its rolled-back value. The chosen branch of each decision is drawn dark, the others are cut (‖).">?</span><span class="sp"></span><button id="bToTree" title="Copy this tree, with its parameters, to the Decision tree tab to edit it or run the sensitivity">Edit in the Decision tree tab</button><button data-svg="vSvg">PNG</button></h3><div class="svgw" id="vSvg"></div></div>
+</main></div>
+
+<div class="layout" id="pTree" hidden>
+<aside class="side">
+ <section class="panel"><h2><span class="n">1</span>Start from<i class="chev"></i></h2>
+  <div class="body"><div class="row"><select id="tTpl"><option value="drill">Drill or drop a prospect</option><option value="two">Two dependent prospects: which first?</option><option value="voi">The tree of the Value of information tab</option><option value="empty">Empty tree</option></select><button class="pri" id="bTpl">Load</button></div>
+  <div class="hint">Loading replaces the tree and the parameters.</div></div></section>
+ <section class="panel"><h2><span class="n">2</span>Parameters<span class="tt" tabindex="0" data-tip="Names used in the probabilities and cash flows of the tree. A value is a number or a formula of the parameters above it: + − × / ^, %, parentheses, min, max, abs, exp, ln, log10, sqrt, bayes(p, LR) (chance p updated by a likelihood ratio on the odds), odds(p), prob(odds), div(a, b) (0 when b = 0), if(c, a, b) (a when c > 0). Low and high drive the tornado chart.">?</span><i class="chev"></i></h2>
+  <div class="body"><div class="tw" style="max-height:none"><table class="ed" id="tPar"></table></div>
+  <div class="row"><button id="bAddPar">+ Parameter</button></div><div class="msg" id="tMsgP"></div></div></section>
+ <section class="panel"><h2><span class="n">3</span>Risk attitude<i class="chev"></i></h2>
+  <div class="body"><div class="pg"><span>Risk tolerance R, $MM<span class="tt" tabindex="0" data-tip="Empty: expected value. R > 0: certainty equivalent of the exponential utility u(x) = 1 − exp(−x / R); the decisions maximise it. May be a formula of the parameters.">?</span></span><input type="text" id="tR" placeholder="empty: expected value"></div></div></section>
+ <section class="panel"><h2><span class="n">4</span>One-way sensitivity<i class="chev"></i></h2>
+  <div class="body"><div class="pg"><span>Parameter</span><select id="tOw"></select><span>From</span><input type="text" id="tFrom" inputmode="decimal"><span>To</span><input type="text" id="tTo" inputmode="decimal"></div>
+  <div class="hint">Empty from / to: the low and high of the parameter.</div></div></section>
+</aside>
+<main>
+ <div class="banner-err" id="tErr" hidden></div>
+ <div class="tiles" id="tTiles"></div>
+ <div class="card"><h3>Tree<span class="tt" tabindex="0" data-tip="Each row is a node and the branch that leads to it. Probability: on the branches of a chance node (one may be left empty: it takes the rest). Cash flow: earned (+) or spent (−) on the branch; the value of an end node is the sum of the cash flows on its path. Probabilities and cash flows are numbers or formulas of the parameters.">?</span><span class="sp"></span><span class="mut" id="tCount"></span></h3><div class="tw" style="max-height:420px"><table class="ed" id="tOut"></table></div></div>
+ <div class="card wide" style="margin-top:12px"><h3>Rolled-back tree<span class="sp"></span><button data-svg="tSvg">PNG</button></h3><div class="svgw" id="tSvg"></div></div>
+ <div class="card" style="margin-top:12px"><h3>Optimal policy<span class="tt" tabindex="0" data-tip="Every decision met with a chance above 0 when the best choices are followed, with the value of the best branch and of the others.">?</span></h3><div id="tPol" class="pol"></div></div>
+ <div class="cards" style="margin-top:12px">
+  <div class="card"><h3>Risk profiles<span class="tt" tabindex="0" data-tip="For each branch of the first decision, followed by the best later choices: the probability that the outcome is at most x. A curve to the right is better; a curve that starts further left has a worse downside.">?</span><span class="sp"></span><button data-png="cvProf">PNG</button></h3><canvas id="cvProf"></canvas></div>
+  <div class="card"><h3>Tornado<span class="tt" tabindex="0" data-tip="Value of the tree when one parameter at a time is set to its low and its high, the others at their base value (formulas follow). ⇄ marks a parameter whose low or high changes the first decision.">?</span><span class="sp"></span><button data-png="cvTor">PNG</button></h3><canvas id="cvTor"></canvas></div>
+  <div class="card"><h3>One-way sensitivity<span class="tt" tabindex="0" data-tip="Value of each branch of the first decision over the range of one parameter. The best branch is the upper envelope; the dotted lines mark where the best choice changes.">?</span><span class="sp"></span><button data-png="cvOne">PNG</button></h3><canvas id="cvOne"></canvas></div>
+ </div>
+</main></div>
+<div id="tip"></div>
+
+<script id="voi-core">
+// Pure core of the decision tree and value of information page: number decoding, formulas, trees, rollback (expected value or
+// exponential-utility certainty equivalent), risk profiles, policy, sensitivity, value of information of an imperfect test,
+// test reliability from analogue counts (Beta uncertainty), import of a Prospect risking file.
+window.VOI=(function(){
+'use strict';
+// ---- numbers (shared contract A, subset for typed fields): '0,3', '1 234,5', '1,234.5', '30 %'
+function parseNumber(text){
+  if(typeof text==='number')return isFinite(text)?{value:text,kind:'ok'}:{value:null,kind:'missing'};
+  let s=String(text==null?'':text).replace(/[−–]/g,'-').replace(/[  ]/g,' ').trim();
+  if(/^(|-+|n\.?d\.?|na|n\/a|nan|null)$/i.test(s))return{value:null,kind:'missing'};
+  s=s.replace(/\s+/g,'');let pct=false;if(/%$/.test(s)){pct=true;s=s.slice(0,-1)}
+  const k=v=>({value:pct?v/100:v,kind:'ok'});
+  if(/^[-+]?\d{1,3}(\.\d{3})+,\d+$/.test(s))return k(+s.replace(/\./g,'').replace(',','.'));
+  if(/^[-+]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)){if(/^[-+]?\d{1,3},\d{3}$/.test(s))return Object.assign(k(+s.replace(',','')),{ambiguous:true});return k(+s.replace(/,/g,''))}
+  if(/^[-+]?\d*,\d+$/.test(s))return k(+s.replace(',','.'));
+  return /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(s)?k(+s):{value:null,kind:'text'}}
+
+// ---- normal and Beta helpers, seeded generator
+function rng(seed){let a=(seed>>>0)||1;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296}}
+function normal(R){let u=0;while(u<=1e-300)u=R();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*R())}
+// Marsaglia & Tsang (2000) gamma sampler; shape < 1 by the boost Gamma(a) = Gamma(a + 1)·U^(1/a)
+function gamma(R,a){if(a<1){let u=0;while(u<=0)u=R();return gamma(R,a+1)*Math.pow(u,1/a)}
+  const d=a-1/3,c=1/Math.sqrt(9*d);for(;;){let x,v;do{x=normal(R);v=1+c*x}while(v<=0);v=v*v*v;const u=R();
+    if(u<1-.0331*x*x*x*x)return d*v;if(Math.log(u)<.5*x*x+d*(1-v+Math.log(v)))return d*v}}
+function beta(R,a,b){const x=gamma(R,a),y=gamma(R,b);return x/(x+y)}
+const quant=(sorted,p)=>{const n=sorted.length;if(!n)return NaN;const h=(n-1)*p,i=Math.floor(h);return i+1<n?sorted[i]+(h-i)*(sorted[i+1]-sorted[i]):sorted[n-1]};
+
+// ---- Bayes on the odds
+const odds=p=>p/(1-p),prob=o=>o===Infinity?1:o/(1+o);
+function bayes(p,lr){if(!(p>=0&&p<=1)||!(lr>=0))return NaN;if(p===0||p===1)return p;return prob(odds(p)*lr)}
+// test reliability: sensitivity = P(positive | success), specificity = P(negative | failure)
+function rates(se,sp){return{se,sp,lrPos:sp<1?se/(1-sp):(se>0?Infinity:NaN),lrNeg:sp>0?(1-se)/sp:(se<1?Infinity:NaN)}}
+function fromCounts(TP,FP,FN,TN){const e=[];for(const [k,v] of Object.entries({TP,FP,FN,TN}))if(!(v>=0)||Math.round(v)!==v)e.push(k+' must be a whole number ≥ 0');
+  if(e.length)return{err:e.join('; ')};if(TP+FN===0)return{err:'no analogue success (TP + FN = 0): sensitivity is undefined'};if(TN+FP===0)return{err:'no analogue failure (TN + FP = 0): specificity is undefined'};
+  return Object.assign(rates(TP/(TP+FN),TN/(TN+FP)),{n:TP+FP+FN+TN,TP,FP,FN,TN})}
+
+// ---- formulas: numbers, names, + - * / ^, unary minus, %, parentheses and functions
+const FN={min:Math.min,max:Math.max,abs:Math.abs,exp:Math.exp,ln:Math.log,log10:Math.log10,sqrt:Math.sqrt,
+  bayes,odds,prob,div:(a,b)=>b===0?0:a/b,if:(c,a,b)=>c>0?a:b};
+function compile(src){
+  const s=String(src);let i=0;
+  const err=m=>{throw new Error(m+' in “'+s+'”')};
+  const ws=()=>{while(i<s.length&&/\s/.test(s[i]))i++};
+  const peek=()=>{ws();return s[i]};
+  function expr(){let a=term();for(;;){const c=peek();if(c==='+'||c==='-'){i++;const b=term();a=c==='+'?['+',a,b]:['-',a,b]}else return a}}
+  function term(){let a=unary();for(;;){const c=peek();if(c==='*'||c==='/'){i++;const b=unary();a=[c,a,b]}else return a}}
+  function unary(){const c=peek();if(c==='-'){i++;return['neg',unary()]}if(c==='+'){i++;return unary()}return power()}
+  function power(){const a=postfix();if(peek()==='^'){i++;return['^',a,unary()]}return a}
+  function postfix(){let a=primary();while(peek()==='%'){i++;a=['/',a,['n',100]]}return a}
+  function primary(){const c=peek();if(c==null)err('unexpected end');
+    if(c==='('){i++;const a=expr();if(peek()!==')')err('missing )');i++;return a}
+    const m=/^(\d+\.?\d*|\.\d+)(e[-+]?\d+)?/i.exec(s.slice(i));if(m){i+=m[0].length;return['n',+m[0]]}
+    const v=/^[A-Za-z_][A-Za-z0-9_]*/.exec(s.slice(i));if(v){i+=v[0].length;const name=v[0];
+      if(peek()==='('){i++;const args=[];if(peek()!==')'){args.push(expr());while(peek()===','){i++;args.push(expr())}}if(peek()!==')')err('missing ) after the arguments of '+name);i++;
+        if(!FN[name.toLowerCase()])err('unknown function '+name);return['f',name.toLowerCase(),args]}
+      return['v',name]}
+    err('unexpected “'+c+'”')}
+  const ast=expr();if(peek()!=null)err('unexpected “'+s[i]+'”');return ast}
+function evalAst(a,env){switch(a[0]){case'n':return a[1];
+  case'v':{if(!Object.prototype.hasOwnProperty.call(env,a[1]))throw new Error('unknown name '+a[1]);return env[a[1]]}
+  case'neg':return-evalAst(a[1],env);case'+':return evalAst(a[1],env)+evalAst(a[2],env);case'-':return evalAst(a[1],env)-evalAst(a[2],env);
+  case'*':return evalAst(a[1],env)*evalAst(a[2],env);case'/':return evalAst(a[1],env)/evalAst(a[2],env);case'^':return Math.pow(evalAst(a[1],env),evalAst(a[2],env));
+  case'f':return FN[a[1]].apply(null,a[2].map(x=>evalAst(x,env)))}}
+const names=a=>a[0]==='v'?[a[1]]:a[0]==='f'?a[2].flatMap(names):a[0]==='n'?[]:a.slice(1).flatMap(names);
+// a field is a plain number (decimal comma allowed) or a formula; empty gives null
+function value(field,env){if(field==null||String(field).trim()==='')return null;const q=parseNumber(field);if(q.kind==='ok')return q.value;
+  const v=evalAst(compile(field),env||{});if(typeof v!=='number'||isNaN(v))throw new Error('“'+field+'” is not a number');return v}
+
+// ---- parameters: [{name, value (number or formula of earlier names), low, high}] -> env
+const NAME=/^[A-Za-z_][A-Za-z0-9_]*$/;
+function evalParams(params,over){const env={},errs=[],seen=new Set();
+  (params||[]).forEach((p,k)=>{const n=String(p.name||'').trim();if(!n)return;
+    if(!NAME.test(n)){errs.push('parameter '+(k+1)+': “'+n+'” is not a valid name (letters, digits, _; not starting with a digit)');return}
+    if(seen.has(n)){errs.push('parameter '+n+' is defined twice');return}if(FN[n.toLowerCase()]){errs.push('parameter '+n+' has the name of a function');return}seen.add(n);
+    if(over&&Object.prototype.hasOwnProperty.call(over,n)){env[n]=over[n];return}
+    try{const v=value(p.value,env);if(v==null)throw new Error('empty value');env[n]=v}catch(e){errs.push('parameter '+n+': '+e.message);env[n]=NaN}});
+  return{env,errs}}
+
+// ---- trees. node = {name, type:'decision'|'chance'|'end', p (formula, on a branch of a chance node), v (cash flow on the branch into this node), kids:[]}
+// A chance node may leave ONE branch probability empty: it takes the rest (1 − the others).
+const TOL=1e-6;
+function evalTree(root,env){const errs=[];let id=0;
+  function rec(n,path,parentType){const o={id:id++,name:String(n.name||''),type:n.type,path,src:n,kids:[]};const where=path.length?path.join(' → '):'the root';
+    try{o.v=value(n.v,env)||0}catch(e){errs.push(where+': cash flow: '+e.message);o.v=0}
+    if(parentType==='chance'){try{o.p=value(n.p,env)}catch(e){errs.push(where+': probability: '+e.message);o.p=NaN}}
+    const ks=n.kids||[];
+    if(n.type==='end'){if(ks.length)errs.push(where+': an end node cannot have branches')}
+    else if(n.type==='decision'||n.type==='chance'){if(!ks.length)errs.push(where+': a '+n.type+' node needs at least one branch')}
+    else errs.push(where+': unknown node type '+n.type);
+    if(n.type!=='end')o.kids=ks.map((k,j)=>rec(k,path.concat(String(k.name||'branch '+(j+1))),n.type));
+    if(n.type==='chance'&&o.kids.length){const empty=o.kids.filter(k=>k.p==null),known=o.kids.filter(k=>k.p!=null);
+      if(empty.length>1)errs.push(where+': '+empty.length+' branch probabilities are empty (only one may be left empty: it takes the rest)');
+      for(const k of known)if(!(k.p>=-TOL&&k.p<=1+TOL))errs.push((k.path.join(' → '))+': probability '+fmtN(k.p)+' is outside 0 to 1');
+      const s=known.reduce((a,k)=>a+k.p,0);
+      if(empty.length===1){const r=1-s;if(r<-TOL)errs.push(where+': the given probabilities sum to '+fmtN(s)+' (> 1), nothing is left for the empty one');empty[0].p=Math.max(0,r);empty[0].rest=true}
+      else if(empty.length===0&&Math.abs(s-1)>TOL)errs.push(where+': branch probabilities sum to '+fmtN(s)+', not 1')}
+    return o}
+  const t=rec(root,[],null);return{tree:t,errs}}
+const fmtN=x=>isFinite(x)?(+x.toPrecision(6)).toString():String(x);
+// rollback: ev = expected value of the future cash flows from the node (its own branch value excluded); with a risk tolerance R > 0,
+// ce = certainty equivalent under exponential utility u(x) = 1 − exp(−x/R) (the delta property makes it additive along the path).
+// Decisions take the branch with the highest ce (= ev when risk neutral). Ties: the first branch.
+function ceMix(ps,xs,R){let m=Infinity;for(const x of xs)m=Math.min(m,x);let s=0;for(let i=0;i<ps.length;i++)s+=ps[i]*Math.exp(-(xs[i]-m)/R);return m-R*Math.log(s)}
+function rollback(t,R){const ra=R>0&&isFinite(R);
+  (function rec(n){if(n.type==='end'){n.ev=0;n.ce=0;return}n.kids.forEach(rec);
+    if(n.type==='chance'){n.ev=n.kids.reduce((a,k)=>a+k.p*(k.v+k.ev),0);n.ce=ra?ceMix(n.kids.map(k=>k.p),n.kids.map(k=>k.v+k.ce),R):n.ev}
+    else{let b=0;for(let j=1;j<n.kids.length;j++){const k=n.kids[j],q=n.kids[b];if(k.v+k.ce>q.v+q.ce+1e-12)b=j}n.best=b;const k=n.kids[b];n.ev=k.v+k.ev;n.ce=k.v+k.ce}})(t);
+  t.total=t.v+t.ev;t.totalCE=t.v+t.ce;return t}
+// outcomes reachable under the optimal policy from node n: [{x (sum of the cash flows from n on, n's own value excluded), p, leaf}]
+function outcomes(n){if(n.type==='end')return[{x:0,p:1,leaf:n}];
+  if(n.type==='decision'){const k=n.kids[n.best];return outcomes(k).map(o=>({x:o.x+k.v,p:o.p,leaf:o.leaf}))}
+  return n.kids.flatMap(k=>k.p>0?outcomes(k).map(o=>({x:o.x+k.v,p:o.p*k.p,leaf:o.leaf})):[])}
+function profile(list){const m=new Map();for(const o of list){const k=+o.x.toPrecision(12);m.set(k,(m.get(k)||0)+o.p)}
+  const a=[...m.entries()].map(([x,p])=>({x,p})).sort((a,b)=>a.x-b.x);let c=0;for(const o of a){c+=o.p;o.cum=c}
+  const mean=a.reduce((s,o)=>s+o.x*o.p,0),pLoss=a.filter(o=>o.x<0).reduce((s,o)=>s+o.p,0);return{points:a,mean,pLoss,min:a.length?a[0].x:NaN,max:a.length?a[a.length-1].x:NaN}}
+// risk profile of each branch of the root (or of the root itself when it is not a decision)
+function rootProfiles(t){if(t.type==='decision')return t.kids.map((k,j)=>Object.assign(profile(outcomes(k).map(o=>({x:o.x+k.v+t.v,p:o.p}))),{name:k.name,best:j===t.best,ev:t.v+k.v+k.ev,ce:t.v+k.v+k.ce}));
+  return[Object.assign(profile(outcomes(t).map(o=>({x:o.x+t.v,p:o.p}))),{name:t.name||'root',best:true,ev:t.total,ce:t.totalCE})]}
+// the optimal policy: one line per decision node reached with a probability > 0
+function policy(t){const out=[];(function rec(n,pr){if(n.type==='end'||!(pr>0))return;
+  if(n.type==='decision'){const k=n.kids[n.best];out.push({path:n.path.slice(),node:n.name,choose:k.name,p:pr,ev:k.v+k.ev,ce:k.v+k.ce,others:n.kids.filter((_,j)=>j!==n.best).map(x=>({name:x.name,ev:x.v+x.ev,ce:x.v+x.ce}))});rec(k,pr)}
+  else n.kids.forEach(k=>rec(k,pr*k.p))})(t,1);return out}
+// one call: parameters + tree -> rolled-back tree
+function solve(model,over){const P=evalParams(model.params,over),E=evalTree(model.root,P.env),errs=P.errs.concat(E.errs);
+  let R=null;try{R=value(model.R,P.env)}catch(e){errs.push('risk tolerance: '+e.message)}if(R!=null&&!(R>0))errs.push('risk tolerance must be > 0 (leave it empty for expected value)');
+  if(errs.length)return{errs,env:P.env};const t=rollback(E.tree,R);return{errs:[],env:P.env,tree:t,R:R>0?R:null,value:R>0?t.totalCE:t.total}}
+// value of the root (ce or ev) and, when the root is a decision, of each of its branches
+function rootValues(model,over){const s=solve(model,over);if(s.errs.length)return null;const t=s.tree,ra=!!s.R;
+  return{value:s.value,best:t.type==='decision'?t.best:null,alts:t.type==='decision'?t.kids.map(k=>t.v+k.v+(ra?k.ce:k.ev)):null}}
+// tornado: every parameter with a low and a high value, one at a time, the others at their base value
+function tornado(model){const base=rootValues(model);if(!base)return null;const P=evalParams(model.params).env,rows=[];
+  for(const p of model.params||[]){const n=String(p.name||'').trim();if(!n)continue;let lo,hi;try{lo=value(p.low,P);hi=value(p.high,P)}catch(e){continue}if(lo==null||hi==null)continue;
+    const a=rootValues(model,{[n]:lo}),b=rootValues(model,{[n]:hi});if(!a||!b)continue;
+    rows.push({name:n,base:P[n],lo,hi,vLo:a.value,vHi:b.value,swing:Math.abs(b.value-a.value),switchLo:a.best!==base.best,switchHi:b.best!==base.best})}
+  rows.sort((x,y)=>y.swing-x.swing);return{base:base.value,rows}}
+// one-way sensitivity: value of each root branch over a range of one parameter
+function oneWay(model,name,from,to,n){const xs=[],alts=[],opt=[];n=Math.max(2,n|0);
+  for(let i=0;i<n;i++){const x=from+(to-from)*i/(n-1),r=rootValues(model,{[name]:x});xs.push(x);if(!r){alts.push(null);opt.push(NaN);continue}alts.push(r.alts);opt.push(r.value)}
+  return{xs,alts,opt}}
+
+// ---- the value-of-information template: drill or drop a prospect, with or without an imperfect test first
+// inputs: pg (chance of success), S (value if success, before the well cost), D (well cost of the success case), Dfail (cost of a dry hole; absent or null = D), se, sp (test reliability), cost (test), R (risk tolerance or empty)
+const VOI_PARAMS=o=>[
+  {name:'pg',value:o.pg,low:o.pgLo,high:o.pgHi},{name:'S',value:o.S,low:o.SLo,high:o.SHi},{name:'D',value:o.D,low:o.DLo,high:o.DHi},{name:'Dfail',value:o.Dfail!=null?o.Dfail:'D',low:o.Dfail!=null?o.DfailLo:undefined,high:o.Dfail!=null?o.DfailHi:undefined},
+  {name:'se',value:o.se,low:o.seLo,high:o.seHi},{name:'sp',value:o.sp,low:o.spLo,high:o.spHi},{name:'cost',value:o.cost,low:o.costLo,high:o.costHi},
+  {name:'pPos',value:'se*pg + (1-sp)*(1-pg)'},{name:'pgPos',value:'div(se*pg, pPos)'},{name:'pgNeg',value:'div((1-se)*pg, 1-pPos)'}];
+// success: S − D (value before the well cost, minus the well cost); dry: − Dfail (parameter Dfail, default = D)
+const drill=(pName,label)=>({name:label||'Drill',type:'chance',kids:[{name:'Success',type:'end',p:pName,v:'S-D'},{name:'Dry hole',type:'end',p:'',v:'-Dfail'}]});
+const drillOrDrop=(pName,label)=>({name:label||'Drill?',type:'decision',kids:[drill(pName),{name:'Drop',type:'end'}]});
+function voiModel(o){const info=String(o.info||'the information').trim()||'the information';
+  return{params:VOI_PARAMS(o),R:o.R==null?'':o.R,root:{name:'Buy '+info+'?',type:'decision',kids:[
+    Object.assign(drillOrDrop('pg'),{name:'Decide without it'}),
+    {name:'Buy '+info,type:'chance',v:'-cost',kids:[Object.assign(drillOrDrop('pgPos'),{name:'Positive',p:'pPos'}),Object.assign(drillOrDrop('pgNeg'),{name:'Negative',p:''})]}]}}}
+// closed form check and the numbers shown on the VOI tab. With R, values are certainty equivalents.
+function voi(o){const R=o.R>0?o.R:null,ra=!!R;const cv=(ps,xs)=>ra?ceMix(ps,xs,R):ps.reduce((a,p,i)=>a+p*xs[i],0);
+  const Df=o.Dfail!=null?o.Dfail:o.D,drillV=p=>cv([p,1-p],[o.S-o.D,-Df]),best=p=>{const d=drillV(p);return d>0?{v:d,act:'drill'}:{v:0,act:'drop'}};
+  const pg=o.pg,se=o.se,sp=o.sp,pPos=se*pg+(1-sp)*(1-pg),pNeg=1-pPos,pgPos=pPos>0?se*pg/pPos:0,pgNeg=pNeg>0?(1-se)*pg/pNeg:0;
+  const no=best(pg),pos=best(pgPos),neg=best(pgNeg),withInfo=cv([pPos,pNeg],[pos.v,neg.v]),perfect=cv([pg,1-pg],[Math.max(0,o.S-o.D),0]);
+  const vo=withInfo-no.v,evpi=perfect-no.v,r=rates(se,sp);
+  return{Dfail:Df,pg,pPos,pNeg,pgPos,pgNeg,lrPos:r.lrPos,lrNeg:r.lrNeg,noInfo:no,afterPos:pos,afterNeg:neg,withInfo,withInfoNet:ra?cv([pPos,pNeg],[pos.v-o.cost,neg.v-o.cost]):withInfo-o.cost,voi:vo,evpi,
+    buy:vo>o.cost+1e-12,changes:pos.act!==neg.act,ra}}
+// VOI against the prior chance, and over sensitivity x specificity
+function voiCurve(o,n){const xs=[],v=[],e=[],no=[];n=n||101;for(let i=0;i<n;i++){const pg=i/(n-1),r=voi(Object.assign({},o,{pg}));xs.push(pg);v.push(r.voi);e.push(r.evpi);no.push(r.noInfo.v)}return{xs,voi:v,evpi:e,noInfo:no}}
+function voiGrid(o,n,lo){n=n||41;lo=lo==null?.5:lo;const ax=[],z=[];for(let i=0;i<n;i++)ax.push(lo+(1-lo)*i/(n-1));
+  for(let j=0;j<n;j++){const row=[];for(let i=0;i<n;i++)row.push(voi(Object.assign({},o,{se:ax[i],sp:ax[j]})).voi);z.push(row)}return{ax,z}}
+// uncertainty of the test reliability from analogue counts: Se ~ Beta(TP + 1, FN + 1), Sp ~ Beta(TN + 1, FP + 1) (uniform prior)
+function countsMC(c,o,n,seed){const R=rng(seed||1);n=Math.max(100,n|0);const k={se:[],sp:[],lrPos:[],lrNeg:[],pgPos:[],pgNeg:[],voi:[]};let pay=0;
+  for(let i=0;i<n;i++){const se=beta(R,c.TP+1,c.FN+1),sp=beta(R,c.TN+1,c.FP+1),r=voi(Object.assign({},o,{se,sp}));
+    k.se.push(se);k.sp.push(sp);k.lrPos.push(r.lrPos);k.lrNeg.push(r.lrNeg);k.pgPos.push(r.pgPos);k.pgNeg.push(r.pgNeg);k.voi.push(r.voi);if(r.voi>o.cost)pay++}
+  const out={n,pBuy:pay/n,raw:{pgPos:k.pgPos.slice(),pgNeg:k.pgNeg.slice()}};
+  for(const key in k){const a=k[key].filter(x=>isFinite(x)).sort((x,y)=>x-y);out[key]={p10:quant(a,.1),p50:quant(a,.5),p90:quant(a,.9),mean:a.reduce((s,x)=>s+x,0)/a.length}}
+  return out}
+
+// ---- import of a Prospect risking file ({format:'prospect-risk'}): chance of success, value if success = E[max(u·V − F, 0)], well cost D, failure cost Dfail (optional).
+// Volume: the summary quantiles when present (P(V > x) interpolated linearly in ln x, truncated at the last point), else a lognormal through P90 / P50 / P10.
+const Z90=1.2815515655446004;
+function Phi(x){const t=1/(1+.2316419*Math.abs(x)),d=.3989422804014327*Math.exp(-x*x/2),p=d*t*(.31938153+t*(-.356563782+t*(1.781477937+t*(-1.821255978+t*1.330274429))));return x>0?1-p:p}
+function lognormalCall(p90,p50,p10,K){const mu=Math.log(p50),sg=Math.max(1e-9,(Math.log(p10)-Math.log(p90))/(2*Z90)),mean=Math.exp(mu+sg*sg/2);
+  if(K<=0)return mean-K;const d1=(mu+sg*sg-Math.log(K))/sg;return mean*Phi(d1)-K*Phi(d1-sg)}
+function quantCall(q,K){// q: [[pExceed, volume]] with volume rising as pExceed falls
+  const pts=q.map(r=>[+r[0],+r[1]]).filter(r=>r[0]>0&&r[0]<1&&r[1]>0).sort((a,b)=>a[1]-b[1]);if(pts.length<3)return null;
+  for(let i=1;i<pts.length;i++)if(!(pts[i][1]>pts[i-1][1]&&pts[i][0]<pts[i-1][0]))return null;
+  // same law as Portfolio consolidation: ln V linear in the normal score between two points (exact for a lognormal), truncated at the first and the last point
+  const n=pts.length,z=pts.map(r=>zOf(1-r[0])),k0=Math.max(0,K);let s=Phi(z[0])*Math.max(pts[0][1]-k0,0)+(1-Phi(z[n-1]))*Math.max(pts[n-1][1]-k0,0);
+  for(let i=1;i<n;i++){if(pts[i][1]<=k0)continue;const b=Math.log(pts[i][1]/pts[i-1][1])/(z[i]-z[i-1]),a=Math.log(pts[i][1])-b*z[i],zs=pts[i-1][1]>=k0?z[i-1]:(Math.log(k0)-a)/b;
+    s+=Math.exp(a+b*b/2)*(Phi(z[i]-b)-Phi(zs-b))-k0*(Phi(z[i])-Phi(zs))}
+  return K<0?s-K:s}
+// normal score of a cumulative probability, by bisection on Phi
+function zOf(p){let a=-9,b=9;for(let i=0;i<60;i++){const m=(a+b)/2;if(Phi(m)<p)a=m;else b=m}return(a+b)/2}
+// certainty equivalent of the value of a success Y = value read on the curve at the success volume, 0 below the MEFV: CE = -R ln E[exp(-Y / R)], Simpson on the normal score of the volume.
+// With exponential utility a chance node keeps its value when a branch is replaced by its certainty equivalent, so this number can stand for S in the tree, the formulas and the charts.
+// Taking the mean of Y instead would treat every success as the average one and leave the spread of the volumes out of the risk.
+// law = {p90, p50, p10} or {q: [[P(V > x), x], ...]}, with curve = [[MMboe, $MM], ...] from (MEFV, 0)
+function cleanLaw(l){if(!l||typeof l!=='object'||!Array.isArray(l.curve)||l.curve.length<2)return null;const ok=(a,up)=>a.every(r=>Array.isArray(r)&&r.length===2&&r.every(x=>typeof x==='number'&&isFinite(x)))&&a.every((r,i)=>!i||r[up]>a[i-1][up]);
+  if(!ok(l.curve,0))return null;if(Array.isArray(l.q))return l.q.length>2&&ok(l.q,1)&&l.q.every((r,i)=>r[0]>0&&r[0]<1&&r[1]>0&&(!i||r[0]<l.q[i-1][0]))?l:null;return l.p90>0&&l.p50>=l.p90&&l.p10>=l.p50&&isFinite(l.p10)?l:null}
+function ceSuccess(law,R){const L=cleanLaw(law);if(!L||!(R>0))return NaN;const C=L.curve,m=C.length,sl=C.slice(1).map((r,i)=>(r[1]-C[i][1])/(r[0]-C[i][0]));
+  const y=V=>{if(V<=C[0][0])return 0;let i=0;while(i<m-2&&C[i+1][0]<V)i++;return Math.max(0,C[i][1]+sl[i]*(V-C[i][0]))};let draw;
+  if(L.q){const z=L.q.map(r=>zOf(1-r[0])),lv=L.q.map(r=>Math.log(r[1])),n=z.length;let i=0;draw=x=>{if(x<=z[0])return L.q[0][1];if(x>=z[n-1])return L.q[n-1][1];if(x<z[i])i=0;while(z[i+1]<x)i++;return Math.exp(lv[i]+(lv[i+1]-lv[i])*(x-z[i])/(z[i+1]-z[i]))}}
+  else{const mu=Math.log(L.p50),sg=Math.log(L.p10/L.p90)/(2*Z90);draw=x=>Math.exp(mu+sg*x)}
+  const N=4000,h=17/N;let s=0,w=0;for(let i=0;i<=N;i++){const x=-8.5+i*h,g=(i===0||i===N?1:i%2?4:2)*Math.exp(-x*x/2);s+=g*Math.exp(-y(draw(x))/R);w+=g}return -R*Math.log(s/w)}
+function fromRisking(o){if(!o||o.format!=='prospect-risk')throw new Error('not a Prospect risking file');
+  const S=o.summary&&typeof o.summary==='object'?o.summary:null,v=o.vol||{},e=o.econ||{},notes=[];
+  const num=(x,l)=>{const q=parseNumber(x);if(q.kind==='ok')return q.value;if(q.kind!=='missing')notes.push(l+': “'+x+'” is not a number');return null};
+  let pg;if(S&&num(S.gcos,'gCOS')!=null)pg=num(S.gcos,'gCOS');else{pg=1;let k=0;for(const el of o.elements||[]){k++;const p=num(el.p,'element '+k);if(p==null||p<0||p>1)throw new Error('element '+k+' chance is not a number between 0 and 1');pg*=p}if(!k)throw new Error('the file has no chance elements')}
+  if(!(pg>=0&&pg<=1))throw new Error('gCOS '+pg+' is outside 0 to 1');
+  const u=num(e.u,'u ($/boe)'),D=num(e.D,'dry-hole cost')||0;
+  let Df=null;{const has=x=>x!=null&&x!==''&&parseNumber(x).kind==='ok';if(has(e.Dfail))Df=num(e.Dfail,'failure cost');else if(S&&has(S.Dfail))Df=num(S.Dfail,'failure cost');if(Df!=null&&!(Df>=0))throw new Error('the failure cost must be ≥ 0 $MM')}let F=num(e.F,'F')||0;
+  if(!(u>0))throw new Error('the file has no positive net value per boe (u): the value if success cannot be computed');
+  let mefv=num(e.mefv,'MEFV override');if(S&&num(S.mefv,'summary MEFV')>0)mefv=num(S.mefv,'summary MEFV');if(mefv>0)F=mefv*u;const K=F/u;
+  // NPV curve of a development case (econ.curve = [[MMboe, $MM], ...], used by Prospect risking with the MEFV): value if success = sum of (slope change at Vk) x E[max(V - Vk, 0)] from (MEFV, 0), instead of u x E[max(V - MEFV, 0)]
+  let C=null;if(Array.isArray(e.curve)&&mefv>0){const a=e.curve.filter(r=>Array.isArray(r)&&isFinite(+r[0])&&isFinite(+r[1])&&+r[0]>mefv*1.001).map(r=>[+r[0],+r[1]]).sort((x,y)=>x[0]-y[0]);if(a.length&&a.every((r,i)=>!i||r[0]>a[i-1][0]))C=[[mefv,0],...a];else notes.push('NPV curve of the file unusable: constant value per barrel used')}
+  const mean=f=>{if(!C)return u*f(K);let s0=0,v=0;for(let i=0;i+1<C.length;i++){const s=(C[i+1][1]-C[i][1])/(C[i+1][0]-C[i][0]),c=f(C[i][0]);if(c==null)return null;v+=(s-s0)*c;s0=s}return Math.max(0,v)};
+  // delay between the well and the investment decision (econ.lag): the file carries the mean discount factor, which multiplies the value of every success. The MEFV does not move
+  let kLag=1;if(e.lag){const k=num(e.lagFactor,'delay factor');if(k>0&&k<=1)kLag=k;else notes.push('the delay before the investment decision could not be read: not counted. Open the prospect in Prospect risking and save it again')}
+  let val=null,how;
+  if(S&&Array.isArray(S.quantiles)){val=quantCall(S.quantiles,K)==null?null:mean(k=>quantCall(S.quantiles,k));how='volume from the 21 quantiles of the file summary (truncated at the last point, P = 0.001)';if(val==null)notes.push('summary quantiles unusable: lognormal from P90 / P50 / P10 used')}
+  if(val==null){let p90=num(S?S.p90:v.p90,'P90'),p50=num(S?S.p50:v.p50,'P50'),p10=num(S?S.p10:v.p10,'P10');
+    if(!(p90>0&&p50>=p90&&p10>=p50)){if(v.mode==='vol'&&!S)throw new Error('a volumetric file without a summary: open it in Prospect risking and save it again');throw new Error('P90 / P50 / P10 must be positive and in order')}
+    val=mean(k=>lognormalCall(p90,p50,p10,k));how='lognormal through P90 '+p90+' / P50 '+p50+' / P10 '+p10+' MMboe'}
+  const law=cleanLaw(Object.assign(/quantiles/.test(how)?{q:S.quantiles.map(r=>[+r[0],+r[1]]).sort((a,b)=>a[1]-b[1])}:{p90:num(S?S.p90:v.p90,'P90'),p50:num(S?S.p50:v.p50,'P50'),p10:num(S?S.p10:v.p10,'P10')},{curve:(C||[[K,0],[K+1,u]]).map(r=>[r[0],kLag*r[1]])}));val*=kLag;
+  if(C)how+='; value read on the NPV curve of the development case';if(kLag<1)how+='; multiplied by '+kLag.toPrecision(3)+' for the delay before the investment decision';
+  return{name:String(o.name||'Prospect').trim()||'Prospect',pg,S:val,D,Dfail:Df,u,F,mefv:K,curve:!!C,law,lagFactor:kLag,wait:+e.wait>0?+e.wait:0,how,notes,emv:Df==null?pg*val-D:pg*(val-D)-(1-pg)*Df}}
+
+
+// ---- templates of the tree tab
+function tplDrill(){return{params:[{name:"pg",value:0.3,low:0.2,high:0.4},{name:"S",value:250,low:150,high:400},{name:"D",value:45,low:35,high:60},{name:"Dfail",value:"D"}],R:"",
+  root:drillOrDrop("pg","Drill or drop?")}}
+function tplTwo(){const P=[{name:"pA",value:0.3,low:0.2,high:0.4},{name:"pBgAs",value:0.6,low:0.45,high:0.75},{name:"pBgAf",value:0.15,low:0.08,high:0.25},
+  {name:"SA",value:300,low:180,high:450},{name:"SB",value:200,low:120,high:300},{name:"DA",value:40,low:30,high:55},{name:"DB",value:35,low:25,high:50},
+  {name:"pB",value:"pA*pBgAs + (1-pA)*pBgAf"},{name:"pAgBs",value:"div(pA*pBgAs, pB)"},{name:"pAgBf",value:"div(pA*(1-pBgAs), 1-pB)"}];
+  const then=(x,p,S,D)=>({name:"Then "+x+"?",type:"decision",kids:[{name:"Drill "+x,type:"chance",v:"-"+D,kids:[{name:x+" success",type:"end",p,v:S},{name:x+" dry",type:"end",p:""}]},{name:"Drop "+x,type:"end"}]});
+  const first=(a,b,pa,pbs,pbf,Sa,Da,Sb,Db)=>({name:"Drill "+a+" first",type:"chance",v:"-"+Da,kids:[Object.assign(then(b,pbs,Sb,Db),{name:a+" success",p:pa,v:Sa}),Object.assign(then(b,pbf,Sb,Db),{name:a+" dry",p:""})]});
+  return{params:P,R:"",root:{name:"Which prospect first?",type:"decision",kids:[
+    first("A","B","pA","pBgAs","pBgAf","SA","DA","SB","DB"),first("B","A","pB","pAgBs","pAgBf","SB","DB","SA","DA"),
+    {name:"Drill both now",type:"chance",v:"-DA-DB",kids:[{name:"Both succeed",type:"end",p:"pA*pBgAs",v:"SA+SB"},{name:"A only",type:"end",p:"pA*(1-pBgAs)",v:"SA"},{name:"B only",type:"end",p:"(1-pA)*pBgAf",v:"SB"},{name:"Both dry",type:"end",p:""}]},
+    {name:"Drop both",type:"end"}]}}}
+
+// ---- the page's own file
+function toFile(st){return Object.assign({format:'decision-tree',version:1,computedBy:'Decision tree & VOI, '+new Date().toISOString().slice(0,10)},JSON.parse(JSON.stringify(st)))}
+function checkModel(m){if(!m||typeof m!=='object'||!m.root)throw new Error('no tree in the file');
+  (function rec(n,d){if(d>40)throw new Error('the tree is deeper than 40 levels');if(!n||typeof n!=='object')throw new Error('a node is not an object');
+    if(!['decision','chance','end'].includes(n.type))throw new Error('unknown node type '+n.type);if(n.kids!=null&&!Array.isArray(n.kids))throw new Error('kids must be a list');(n.kids||[]).forEach(k=>rec(k,d+1))})(m.root,0);
+  if(m.params!=null&&!Array.isArray(m.params))throw new Error('params must be a list');return m}
+function fromFile(o){if(!o||o.format!=='decision-tree')throw new Error('not a Decision tree & VOI file');if(+o.version>1)throw new Error('file version '+o.version+' is newer than this page');
+  if(o.tree)checkModel(o.tree);return o}
+
+return{parseNumber,rng,beta,gamma,quant,bayes,odds,prob,rates,fromCounts,compile,evalAst,names,value,evalParams,evalTree,rollback,ceMix,outcomes,profile,rootProfiles,policy,solve,rootValues,tornado,oneWay,
+  voiModel,voi,voiCurve,voiGrid,countsMC,drillOrDrop,Phi,lognormalCall,quantCall,ceSuccess,cleanLaw,fromRisking,toFile,fromFile,checkModel,FN,tplDrill,tplTwo}
+})();
+</script>
+<script>
+(function(){
+'use strict';
+const V=window.VOI,$=id=>document.getElementById(id);
+const PAL=['#2a78d6','#eb6834','#1baf7a','#eda100','#e87ba4','#008300','#6250d6','#e34948'],INK='#232220',MUT='#5c5a52',GRID='#e4e0d6';
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const f1=x=>isFinite(x)?(Math.abs(x)>=1000?x.toFixed(0):x.toFixed(1)):(x===Infinity?'∞':'—');
+const fp=x=>isFinite(x)?(x*100).toFixed(Math.abs(x)<.1&&x!==0?2:1)+' %':'—';
+const fg=x=>x===Infinity?'∞':isFinite(x)?(+x.toPrecision(3)).toString():'—';
+function oklch(L,C,h){const f=c=>{const a=c*Math.cos(h*Math.PI/180),b=c*Math.sin(h*Math.PI/180),l=(L+.3963377774*a+.2158037573*b)**3,m=(L-.1055613458*a-.0638541728*b)**3,q=(L-.0894841775*a-1.291485548*b)**3;
+  return[4.0767416621*l-3.3077115913*m+.2309699292*q,-1.2684380046*l+2.6097574011*m-.3413193965*q,-.0041960863*l-.7034186147*m+1.707614701*q]};
+  let c=C,v=f(c);for(let i=0;i<40&&!v.every(x=>x>=-1e-4&&x<=1+1e-4);i++){c*=.95;v=f(c)}
+  return'#'+v.map(x=>{x=Math.min(1,Math.max(0,x));x=x<=.0031308?12.92*x:1.055*x**(1/2.4)-.055;return Math.round(x*255).toString(16).padStart(2,'0')}).join('')}
+const RAMP=Array.from({length:64},(_,i)=>oklch(.77-.52*i/63,.11,250)),ramp=t=>RAMP[Math.max(0,Math.min(63,Math.round(t*63)))];
+const rgba=(hex,a)=>`rgba(${parseInt(hex.slice(1,3),16)},${parseInt(hex.slice(3,5),16)},${parseInt(hex.slice(5,7),16)},${a})`;
+
+// ---------------- state
+const EX={name:'Prospect A',pg:'0.3',S:'200',D:'50',Dfail:'',info:'AVO / DHI study',cost:'4',mode:'rates',se:'0.8',sp:'0.85',TP:'25',FP:'2',FN:'15',TN:'30',n:'10000',seed:'1',R:''};
+const S={tab:'voi',voi:Object.assign({},EX),tree:V.tplTwo()};
+const VF={name:'vName',pg:'vPg',S:'vS',D:'vD',Dfail:'vDf',info:'vInfo',cost:'vCost',mode:'vMode',se:'vSe',sp:'vSp',TP:'vTP',FP:'vFP',FN:'vFN',TN:'vTN',n:'vN',seed:'vSeed',R:'vR'};
+function putVoi(){for(const k in VF)$(VF[k]).value=S.voi[k]==null?'':S.voi[k];modeShow()}
+function modeShow(){const m=$('vMode').value;$('mRates').hidden=m!=='rates';$('mCounts').hidden=m!=='counts'}
+
+// ---------------- canvas helpers
+function prep(cv){const dpr=window.devicePixelRatio||1,W=cv.clientWidth||600,H=cv.clientHeight||300;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);c.fillStyle='#fff';c.fillRect(0,0,W,H);c.font='12px Inter,system-ui,sans-serif';return{c,W,H}}
+function ticks(a,b,n){if(!(b>a)){const d=Math.abs(a)||1;a-=d*.5;b+=d*.5}const raw=(b-a)/(n||5),p=Math.pow(10,Math.floor(Math.log10(raw))),s=[1,2,2.5,5,10].map(x=>x*p).find(x=>x>=raw)||10*p;
+  const out=[];for(let v=Math.ceil(a/s-1e-9)*s;v<=b+s*1e-9&&v+s>v;v+=s)out.push(+v.toPrecision(12));return{a,b,t:out,s}}
+function frame(c,W,H,o){const m=Object.assign({l:58,r:16,t:14,b:42},o.m||{}),pw=W-m.l-m.r,ph=H-m.t-m.b;
+  const xt=o.xt||ticks(o.x0,o.x1,6),yt=o.yt||ticks(o.y0,o.y1,5),X=v=>m.l+(v-xt.a)/(xt.b-xt.a)*pw,Y=v=>m.t+ph-(v-yt.a)/(yt.b-yt.a)*ph;
+  c.strokeStyle=GRID;c.lineWidth=1;c.fillStyle=MUT;c.textAlign='center';c.textBaseline='top';
+  for(const v of xt.t){const x=Math.round(X(v))+.5;c.beginPath();c.moveTo(x,m.t);c.lineTo(x,m.t+ph);c.stroke();c.fillText((o.xf||fg)(v),x,m.t+ph+5)}
+  c.textAlign='right';c.textBaseline='middle';for(const v of yt.t){const y=Math.round(Y(v))+.5;c.beginPath();c.moveTo(m.l,y);c.lineTo(m.l+pw,y);c.stroke();c.fillText((o.yf||fg)(v),m.l-6,y)}
+  c.strokeStyle='#9a968a';c.strokeRect(m.l+.5,m.t+.5,pw,ph);c.fillStyle=INK;c.textAlign='center';c.textBaseline='bottom';c.fillText(o.xl||'',m.l+pw/2,H-4);
+  c.save();c.translate(13,m.t+ph/2);c.rotate(-Math.PI/2);c.textBaseline='middle';c.fillText(o.yl||'',0,0);c.restore();return{X,Y,m,pw,ph,xt,yt}}
+function line(c,xs,ys,X,Y,col,w,dash){c.strokeStyle=col;c.lineWidth=w||1.8;c.setLineDash(dash||[]);c.beginPath();let on=false;for(let i=0;i<xs.length;i++){if(!isFinite(ys[i])){on=false;continue}const x=X(xs[i]),y=Y(ys[i]);on?c.lineTo(x,y):c.moveTo(x,y);on=true}c.stroke();c.setLineDash([])}
+function legend(c,x,y,items){c.font='12px Inter,system-ui,sans-serif';const w=Math.max(...items.map(i=>c.measureText(i[0]).width))+40;c.fillStyle='rgba(255,255,255,.9)';c.fillRect(x-4,y-4,w,items.length*17+6);
+  items.forEach(([t,col,dash],i)=>{const yy=y+8+i*17;c.strokeStyle=col;c.lineWidth=2.2;c.setLineDash(dash||[]);c.beginPath();c.moveTo(x+2,yy);c.lineTo(x+24,yy);c.stroke();c.setLineDash([]);c.fillStyle=INK;c.textAlign='left';c.textBaseline='middle';c.fillText(t,x+30,yy)})}
+function empty(cv,msg){const{c,W,H}=prep(cv);c.fillStyle=MUT;c.textAlign='center';c.textBaseline='middle';c.fillText(msg,W/2,H/2)}
+function pngOf(cv,name){cv.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)})}
+// download-begin
+function download(name,data,mime){const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type:mime||'text/plain;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+// download-end
+const tip=$('tip');function showTip(e,h){tip.innerHTML=h;tip.style.display='block';const r=tip.getBoundingClientRect();tip.style.left=Math.min(innerWidth-r.width-8,e.clientX+14)+'px';tip.style.top=Math.min(innerHeight-r.height-8,e.clientY+14)+'px'}
+const hideTip=()=>{tip.style.display='none'};
+
+// ---------------- tree drawing (SVG)
+function treeSvg(host,t,o){o=o||{};const DX=o.dx||190,DY=40,PADL=58,PADT=24;let leaf=0,maxD=0;
+  (function lay(n,d){n.d=d;maxD=Math.max(maxD,d);if(!n.kids.length){n.y=leaf++*DY;return}n.kids.forEach(k=>lay(k,d+1));n.y=(n.kids[0].y+n.kids[n.kids.length-1].y)/2})(t,0);
+  const W=PADL+maxD*DX+150,H=PADT+Math.max(1,leaf)*DY+8,ra=!!o.ra,val=n=>ra?n.ce:n.ev,X=n=>PADL+8+n.d*DX,Y=n=>PADT+n.y;
+  let s=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="Inter,system-ui,sans-serif" font-size="11.5"><rect width="${W}" height="${H}" fill="#fff"/>`;
+  const reach=new Set();(function rr(n,p){if(!(p>0))return;reach.add(n.id);if(n.type==='decision')rr(n.kids[n.best],p);else n.kids.forEach(k=>rr(k,p*k.p))})(t,1);
+  (function draw(n){const x=X(n),y=Y(n);
+    n.kids.forEach((k,j)=>{const kx=X(k),ky=Y(k),chosen=n.type!=='decision'||j===n.best,on=reach.has(k.id)&&chosen,col=on?INK:'#a9a598',w=on?2:1.2,bx=x+34;
+      s+=`<path d="M${x+9},${y} L${bx},${ky} L${kx-9},${ky}" fill="none" stroke="${col}" stroke-width="${w}"/>`;
+      if(n.type==='decision'&&j!==n.best)s+=`<path d="M${kx-30},${ky-6} l-3,12 M${kx-25},${ky-6} l-3,12" stroke="${MUT}" stroke-width="1.4"/>`;
+      s+=`<text x="${bx+4}" y="${ky-5}" fill="${INK}">${esc(k.name)}</text>`;
+      const sub=(n.type==='chance'?(k.rest?'(rest) ':'')+fg(k.p):'')+(k.v?(n.type==='chance'?' · ':'')+(k.v>0?'+':'')+f1(k.v):'');
+      if(sub)s+=`<text x="${bx+4}" y="${ky+13}" fill="${MUT}" font-size="12">${esc(sub)}</text>`;
+      draw(k)});
+    const sel=o.sel===n.id?` stroke="${PAL[0]}" stroke-width="3"`:` stroke="${INK}" stroke-width="1.3"`;const dc=reach.has(n.id)?'#fff':'#f0efec';
+    if(n.type==='decision')s+=`<rect class="nd" data-id="${n.id}" x="${x-8}" y="${y-8}" width="16" height="16" fill="${dc}"${sel}/>`;
+    else if(n.type==='chance')s+=`<circle class="nd" data-id="${n.id}" cx="${x}" cy="${y}" r="8.5" fill="${dc}"${sel}/>`;
+    else s+=`<path class="nd" data-id="${n.id}" d="M${x-8},${y} L${x+6},${y-7} L${x+6},${y+7} Z" fill="${dc}"${sel}/>`;
+    if(n.type==='end'){const tot=n.cum;s+=`<text x="${x+11}" y="${y+4}" fill="${INK}" font-weight="600">${f1(tot)}</text>`}
+    else s+=`<text x="${x+5}" y="${y-12}" text-anchor="end" fill="${INK}" font-weight="600" font-size="12">${(ra?'CE ':'EV ')+f1(n.v+val(n))}</text>`})(t);
+  s+='</svg>';host.innerHTML=s;
+  if(o.onPick)host.querySelectorAll('.nd').forEach(e=>e.addEventListener('click',()=>o.onPick(+e.dataset.id)))}
+function cumulate(t){(function r(n,a){n.cum=a+n.v;n.kids.forEach(k=>r(k,n.cum))})(t,0)}
+function svgPng(host,name){const svg=host.querySelector('svg');if(!svg)return;const w=+svg.getAttribute('width'),h=+svg.getAttribute('height'),img=new Image(),cv=document.createElement('canvas');cv.width=w*2;cv.height=h*2;
+  img.onload=()=>{const c=cv.getContext('2d');c.scale(2,2);c.drawImage(img,0,0);pngOf(cv,name)};img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg.outerHTML)}
+
+// ---------------- Value of information tab
+let vRes=null;
+function readVoi(){const e=[],w=[],o={},q=S.voi;
+  const num=(k,l,lo,hi,opt)=>{const r=V.parseNumber(q[k]);if(r.kind==='missing'){if(!opt)e.push(l+' is empty');return null}if(r.kind!=='ok'){e.push(l+': “'+q[k]+'” is not a number');return null}
+    if(lo!=null&&r.value<lo||hi!=null&&r.value>hi){e.push(l+' '+r.value+' is outside '+lo+' to '+hi);return null}if(r.ambiguous)w.push(l+': “'+q[k]+'” read as '+r.value);return r.value};
+  o.pg=num('pg','Chance of success',0,1);o.S=num('S','Value if success');o.D=num('D','Well cost',0);o.Dfail=num('Dfail','Cost if dry',0,null,true);o.cost=num('cost','Test cost',0);
+  const R=num('R','Risk tolerance',null,null,true);if(R!=null&&!(R>0))e.push('Risk tolerance must be > 0 (empty: expected value)');o.R=R>0?R:null;
+  // imported prospect and risk tolerance: the success is worth its certainty equivalent over the volumes, not its mean; a value typed by hand has no spread
+  o.Smean=o.S;o.spread=false;if(o.R&&o.S!=null&&q.law&&q.lawS===q.S){const c=V.ceSuccess(q.law,o.R);if(isFinite(c)){o.S=c;o.spread=true}}
+  let counts=null;
+  if(q.mode==='perfect'){o.se=1;o.sp=1}
+  else if(q.mode==='counts'){const c={};for(const k of['TP','FP','FN','TN'])c[k]=num(k,k,0);
+    if(Object.values(c).every(x=>x!=null)){counts=V.fromCounts(c.TP,c.FP,c.FN,c.TN);if(counts.err){e.push(counts.err);counts=null}else{o.se=counts.se;o.sp=counts.sp}}}
+  else{o.se=num('se','Sensitivity',0,1);o.sp=num('sp','Specificity',0,1)}
+  if(o.se!=null&&o.sp!=null&&o.se+o.sp<=1)w.push('sensitivity + specificity ≤ 1: the test is no better than tossing a coin (LR+ ≤ 1), its value is 0');
+  if(o.S!=null&&o.D!=null&&o.S<=o.D)w.push('the value if success does not cover the well cost: drilling never pays, so no test is worth anything');
+  if(o.Dfail!=null&&o.D!=null&&o.Dfail!==o.D)w.push('the cost if dry ('+o.Dfail+' $MM) differs from the well cost ('+o.D+' $MM): a successful well costs the well cost, a dry one the cost if dry.');
+  o.info=q.info;return{o,e,w,counts}}
+function renderVoi(){const{o,e,w,counts}=readVoi();
+  $('vMsg1').textContent='';$('vMsg2').innerHTML='';$('vMsg3').textContent=o.R?'Values are certainty equivalents (R = '+f1(o.R)+' $MM). '+(o.spread?'The volume of a success is uncertain: a success worth '+f1(o.Smean)+' $MM on average counts as '+f1(o.S)+'.':'The value if success is taken as certain. If it is the mean of an uncertain volume, these values are too high: import the Prospect risking file to count its spread.'):'Values are expected values (risk neutral).';
+  if(o.se!=null&&o.sp!=null){const r=V.rates(o.se,o.sp);$('vMsg2').innerHTML=(counts?'Sensitivity '+fg(o.se)+' ('+counts.TP+' / '+(counts.TP+counts.FN)+'), specificity '+fg(o.sp)+' ('+counts.TN+' / '+(counts.TN+counts.FP)+'). ':'')+'LR+ = '+fg(r.lrPos)+', LR− = '+fg(r.lrNeg)+'.'}
+  const err=$('vErr');if(e.length){err.hidden=false;err.innerHTML='<b>Cannot compute:</b><ul>'+e.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>';vRes=null;
+    $('vTiles').innerHTML='';$('vTab').innerHTML='';$('vSvg').innerHTML='';$('vUnc').hidden=true;['cvPg','cvGrid'].forEach(id=>empty($(id),'Fix the inputs (red message above).'));return}
+  err.hidden=!w.length;err.innerHTML=w.length?'<b>Note:</b><ul>'+w.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'';err.style.background=w.length?'#8a6d3b':'';
+  const r=V.voi(o);vRes={o,r,counts};const act=a=>a==='drill'?'drill':'drop',lab=o.R?'CE':'EV';
+  const pol=r.changes?(r.afterPos.act==='drill'?'drill if positive, drop if negative':'drop if positive, drill if negative'):act(r.afterPos.act)+' whatever the result';
+  const tiles=[['Without the test, '+lab+' $MM',f1(r.noInfo.v),'',act(r.noInfo.act)+' (Pg '+fp(o.pg)+'; well cost '+f1(o.D)+' if success, '+f1(r.Dfail)+' if dry)'],
+    ['With the test, '+lab+' $MM',f1(r.withInfoNet),'','net of its cost '+f1(o.cost)+': '+pol],
+    ['Value of the test (VOI), $MM',f1(r.voi),r.buy?'key':'key2',r.buy?'✓ worth buying: VOI > cost '+f1(o.cost):'✗ not worth its cost '+f1(o.cost)+(r.changes?'':' (no result changes the decision)')],
+    ['Perfect information (EVPI), $MM',f1(r.evpi),'','the most any test of this prospect can be worth']];
+  $('vTiles').innerHTML=tiles.map(t=>`<div class="tile ${t[2]}"><small>${t[0]}</small><b>${t[1]}</b><small>${esc(t[3])}</small></div>`).join('');
+  const row=(n,p,lr,pg,a,v)=>`<tr><td>${n}</td><td>${p}</td><td>${lr}</td><td>${pg}</td><td>${a}</td><td>${v}</td></tr>`;
+  $('vTab').innerHTML='<table class="vt"><thead><tr><th></th><th>Chance of the result</th><th>Likelihood ratio</th><th>Chance of success</th><th>Best action</th><th>'+lab+' $MM</th></tr></thead><tbody>'+
+    row('Before the test','—','—',fp(o.pg),act(r.noInfo.act),f1(r.noInfo.v))+row('After a positive result',fp(r.pPos),fg(r.lrPos),fp(r.pgPos),act(r.afterPos.act),f1(r.afterPos.v))+
+    row('After a negative result',fp(r.pNeg),fg(r.lrNeg),fp(r.pgNeg),act(r.afterNeg.act),f1(r.afterNeg.v))+'</tbody></table><div class="note">Drilling pays S − D = '+f1(o.S-o.D)+' $MM if the well succeeds (well cost '+f1(o.D)+') and − '+f1(r.Dfail)+' $MM if it is dry ('+(o.Dfail!=null?'cost if dry as given':'cost if dry = well cost')+'); dropping pays 0.</div>';
+  drawPg(o,r);drawGrid(o);
+  const m=V.voiModel(voiInputs(o)),sv=V.solve(m);if(!sv.errs.length){cumulate(sv.tree);treeSvg($('vSvg'),sv.tree,{ra:!!o.R})}
+  renderUnc(o,counts)}
+function voiInputs(o){const q=S.voi,c=x=>Math.min(1,Math.max(0,x)),r=x=>+x.toPrecision(4);
+  return Object.assign({},o,{pgLo:r(c(o.pg-.1)),pgHi:r(c(o.pg+.1)),SLo:r(o.S*.6),SHi:r(o.S*1.4),DLo:r(o.D*.75),DHi:r(o.D*1.3),DfailLo:o.Dfail!=null?r(o.Dfail*.75):undefined,DfailHi:o.Dfail!=null?r(o.Dfail*1.3):undefined,seLo:r(c(o.se-.1)),seHi:r(c(o.se+.1)),spLo:r(c(o.sp-.1)),spHi:r(c(o.sp+.1)),costLo:r(o.cost*.5),costHi:r(o.cost*1.5),R:q.R||'',info:q.info})}
+function drawPg(o,r){const cv=$('cvPg'),{c,W,H}=prep(cv),k=V.voiCurve(o,201),ymax=Math.max(o.cost*1.3,...k.evpi,1e-9);
+  const F=frame(c,W,H,{x0:0,x1:1,y0:0,y1:ymax*1.4,xl:'Chance of success before the test, Pg',yl:'Value, $MM',xf:v=>Math.round(v*100)+' %',m:{t:10,r:26}});
+  c.fillStyle=rgba(PAL[0],.12);for(let i=0;i<k.xs.length;){if(!(k.voi[i]>o.cost)){i++;continue}let j=i;while(j+1<k.xs.length&&k.voi[j+1]>o.cost)j++;const x=F.X(k.xs[i]);c.fillRect(x,F.m.t,F.X(k.xs[j])-x,F.ph);i=j+1}
+  line(c,[0,1],[o.cost,o.cost],F.X,F.Y,'#9a968a',1.4,[5,4]);line(c,k.xs,k.evpi,F.X,F.Y,PAL[1],1.8,[6,3]);line(c,k.xs,k.voi,F.X,F.Y,PAL[0],2.2);
+  c.fillStyle=PAL[0];c.strokeStyle=INK;c.beginPath();c.arc(F.X(o.pg),F.Y(r.voi),5,0,7);c.fill();c.stroke();
+  legend(c,F.m.l+10,F.m.t+8,[['VOI of the test',PAL[0]],['Perfect information (EVPI)',PAL[1],[6,3]],['Cost of the test',"#9a968a",[5,4]]]);
+  cv.onmousemove=ev=>{const b=cv.getBoundingClientRect(),x=(ev.clientX-b.left-F.m.l)/F.pw;if(x<0||x>1)return hideTip();const i=Math.round(x*200);showTip(ev,`Pg ${fp(k.xs[i])}<br>VOI ${f1(k.voi[i])} · EVPI ${f1(k.evpi[i])} $MM<br>without the test ${f1(k.noInfo[i])}`)};cv.onmouseleave=hideTip}
+function drawGrid(o){const cv=$('cvGrid'),{c,W,H}=prep(cv),n=41,g=V.voiGrid(o,n,.5);let zmax=0;g.z.forEach(r=>r.forEach(v=>zmax=Math.max(zmax,v)));
+  const F=frame(c,W,H,{x0:.5,x1:1,y0:.5,y1:1,xt:ticks(.5,1,5),yt:ticks(.5,1,5),xl:'Sensitivity P(+ | success)',yl:'Specificity P(− | dry)',m:{r:70,t:22}});
+  const cw=F.pw/(n-1),ch=F.ph/(n-1);
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){c.fillStyle=ramp(zmax>0?g.z[j][i]/zmax:0);const x=F.X(g.ax[i])-cw/2,y=F.Y(g.ax[j])-ch/2;c.fillRect(Math.max(F.m.l,x),Math.max(F.m.t,y),Math.min(cw+1,F.m.l+F.pw-x),Math.min(ch+1,F.m.t+F.ph-y))}
+  // contour VOI = cost (marching squares, linear interpolation on the cell edges)
+  c.strokeStyle=INK;c.lineWidth=1.8;c.setLineDash([6,4]);c.beginPath();const L=o.cost,ip=(a,b)=>(L-a)/(b-a);
+  for(let j=0;j<n-1;j++)for(let i=0;i<n-1;i++){const z=[g.z[j][i],g.z[j][i+1],g.z[j+1][i+1],g.z[j+1][i]],P=[];
+    const ed=[[0,1,(t)=>[i+t,j]],[1,2,(t)=>[i+1,j+t]],[3,2,(t)=>[i+t,j+1]],[0,3,(t)=>[i,j+t]]];
+    for(const [a,b,f] of ed)if((z[a]>L)!==(z[b]>L)){const p=f(ip(z[a],z[b]));P.push(p)}
+    const pt=p=>[F.X(.5+.5*p[0]/(n-1)),F.Y(.5+.5*p[1]/(n-1))];
+    for(let k=0;k+1<P.length;k+=2){const a=pt(P[k]),b=pt(P[k+1]);c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1])}}
+  c.stroke();c.setLineDash([]);
+  if(o.se>=.5&&o.sp>=.5){c.fillStyle='#fff';c.strokeStyle=INK;c.lineWidth=2;c.beginPath();c.arc(F.X(o.se),F.Y(o.sp),5.5,0,7);c.fill();c.stroke()}
+  // colour bar
+  const bx=W-54,by=F.m.t,bh=F.ph;for(let i=0;i<bh;i++){c.fillStyle=ramp(1-i/bh);c.fillRect(bx,by+i,12,1.5)}c.strokeStyle='#9a968a';c.lineWidth=1;c.strokeRect(bx+.5,by+.5,12,bh);
+  c.fillStyle=INK;c.textAlign='left';c.textBaseline='middle';c.fillText(f1(zmax),bx+16,by+6);c.fillText('0',bx+16,by+bh-4);c.textAlign='center';c.textBaseline='bottom';c.fillText('VOI $MM',bx+14,by-3);c.textAlign='left';c.textBaseline='middle';
+  if(L>0&&L<zmax){const y=by+bh*(1-L/zmax);c.strokeStyle=INK;c.setLineDash([3,2]);c.beginPath();c.moveTo(bx-3,y);c.lineTo(bx+15,y);c.stroke();c.setLineDash([]);c.fillText('cost',bx+16,y)}
+  cv.onmousemove=ev=>{const b=cv.getBoundingClientRect(),x=.5+.5*(ev.clientX-b.left-F.m.l)/F.pw,y=.5+.5*(F.m.t+F.ph-(ev.clientY-b.top))/F.ph;if(x<.5||x>1||y<.5||y>1)return hideTip();
+    const v=V.voi(Object.assign({},o,{se:x,sp:y}));showTip(ev,`sensitivity ${fg(x)} · specificity ${fg(y)}<br>LR+ ${fg(v.lrPos)} · LR− ${fg(v.lrNeg)}<br>VOI ${f1(v.voi)} $MM ${v.voi>o.cost?'(> cost)':'(≤ cost)'}`)};cv.onmouseleave=hideTip}
+function renderUnc(o,counts){const box=$('vUnc');if(!counts){box.hidden=true;return}box.hidden=false;
+  const N=V.parseNumber(S.voi.n),sd=V.parseNumber(S.voi.seed),n=N.kind==='ok'?Math.min(200000,Math.max(100,Math.round(N.value))):10000,seed=sd.kind==='ok'?Math.round(sd.value):1;
+  const mc=V.countsMC(counts,o,n,seed),rw=(l,k,f)=>`<tr><td>${l}</td><td>${f(mc[k].p10)}</td><td>${f(mc[k].p50)}</td><td>${f(mc[k].p90)}</td></tr>`;
+  $('vUncT').innerHTML='<table class="vt"><thead><tr><th></th><th>P10</th><th>P50</th><th>P90</th></tr></thead><tbody>'+rw('Sensitivity','se',fg)+rw('Specificity','sp',fg)+rw('LR+','lrPos',fg)+rw('LR−','lrNeg',fg)+
+    rw('Chance after +','pgPos',fp)+rw('Chance after −','pgNeg',fp)+rw('VOI, $MM','voi',f1)+'</tbody></table>';
+  $('vUncMsg').innerHTML=`${n} draws (seed ${seed}). P10 / P50 / P90 are the 10th, 50th and 90th percentiles of the draws. The test is worth its cost in <b>${fp(mc.pBuy)}</b> of the draws.`+(counts.n<20?' Only '+counts.n+' analogues: the rates are very uncertain.':'');
+  const cv=$('cvPost'),{c,W,H}=prep(cv),bins=50,hist=a=>{const h=new Array(bins).fill(0);for(const x of a)h[Math.min(bins-1,Math.floor(x*bins))]++;return h.map(v=>v/a.length)};
+  const hp=hist(mc.raw.pgPos),hn=hist(mc.raw.pgNeg),ym=Math.max(...hp,...hn);
+  const F=frame(c,W,H,{x0:0,x1:1,y0:0,y1:ym*1.1,xt:ticks(0,1,5),xl:'Chance of success after the test',yl:'Share of the draws',xf:v=>Math.round(v*100)+' %',yf:v=>Math.round(v*100)+' %',m:{t:10}});
+  [[hn,PAL[1]],[hp,PAL[0]]].forEach(([h,col])=>{c.fillStyle=rgba(col,.55);c.strokeStyle=col;h.forEach((v,i)=>{if(!v)return;const x=F.X(i/bins),w=F.X((i+1)/bins)-x,y=F.Y(v);c.fillRect(x,y,w-.5,F.Y(0)-y)})});
+  line(c,[o.pg,o.pg],[0,ym*1.1],F.X,F.Y,INK,1.6,[5,3]);
+  legend(c,F.m.l+F.pw-170,F.m.t+8,[['after a positive result',PAL[0]],['after a negative result',PAL[1]],['before the test',INK,[5,3]]])}
+
+// ---------------- Decision tree tab
+let sel=null,tSol=null;
+function flat(){const out=[];(function r(n,d,par,idx){out.push({n,d,par,idx});(n.kids||[]).forEach((k,j)=>r(k,d+1,n,j))})(S.tree.root,0,null,0);return out}
+function renderPar(){const P=S.tree.params||(S.tree.params=[]),env=V.evalParams(P).env;
+  $('tPar').innerHTML='<thead><tr><th>Name</th><th>Value or formula</th><th>Low</th><th>High</th><th></th><th></th></tr></thead><tbody>'+P.map((p,i)=>`<tr data-i="${i}"><td><input class="sm" data-f="name" value="${esc(p.name)}" style="width:3.875rem"></td><td><input class="fx" data-f="value" value="${esc(p.value)}"></td><td><input class="sm" data-f="low" value="${esc(p.low==null?'':p.low)}" style="width:3.25rem"></td><td><input class="sm" data-f="high" value="${esc(p.high==null?'':p.high)}" style="width:3.25rem"></td><td class="num" data-c="${i}">${fg(env[String(p.name).trim()])}</td><td class="act"><button data-a="del" title="Remove">×</button></td></tr>`).join('')+'</tbody>';
+  const ow=$('tOw'),cur=ow.value;ow.innerHTML=P.filter(p=>String(p.name).trim()).map(p=>`<option>${esc(String(p.name).trim())}</option>`).join('');if([...ow.options].some(x=>x.value===cur))ow.value=cur}
+function renderOut(){const F=flat();$('tCount').textContent=F.length+' nodes';
+  $('tOut').innerHTML='<thead><tr><th>Node</th><th>Probability</th><th>Cash flow</th><th>p</th><th>Value</th><th></th></tr></thead><tbody>'+F.map((r,i)=>{const n=r.n,pc=r.par&&r.par.type==='chance';
+    return`<tr data-i="${i}"><td><span class="ind" style="width:${r.d*14}px"></span><select data-f="type" title="Node type">${['decision','chance','end'].map(t=>`<option value="${t}"${n.type===t?' selected':''}>${t==='decision'?'■ decision':t==='chance'?'● chance':'◀ end'}</option>`).join('')}</select> <input class="nm" data-f="name" value="${esc(n.name)}"></td>
+    <td><input class="fx" data-f="p" value="${esc(pc?(n.p==null?'':n.p):'')}"${pc?'':' disabled placeholder="—"'}${pc?' placeholder="rest"':''}></td><td><input class="fx" data-f="v" value="${esc(n.v==null?'':n.v)}" placeholder="0"></td>
+    <td class="num" data-p="${i}"></td><td class="num" data-v="${i}"></td>
+    <td class="act"><button data-a="add" title="Add a branch to this node">+</button>${r.par?'<button data-a="up" title="Move up">↑</button><button data-a="dn" title="Move down">↓</button><button data-a="dup" title="Duplicate with its branches">⧉</button><button data-a="del" title="Delete with its branches">×</button>':''}</td></tr>`}).join('')+'</tbody>'}
+function solveTree(){S.tree.R=$('tR').value;tSol=V.solve(S.tree);const s=tSol,err=$('tErr'),F=flat();
+  // parameter values
+  const env=V.evalParams(S.tree.params).env;document.querySelectorAll('#tPar td[data-c]').forEach(td=>{const p=S.tree.params[+td.dataset.c];td.textContent=fg(env[String(p.name).trim()])});
+  if(s.errs.length){err.hidden=false;err.innerHTML='<b>Cannot roll back the tree:</b><ul>'+s.errs.slice(0,12).map(x=>'<li>'+esc(x)+'</li>').join('')+(s.errs.length>12?'<li>… '+(s.errs.length-12)+' more</li>':'')+'</ul>';
+    $('tTiles').innerHTML='';$('tSvg').innerHTML='';$('tPol').innerHTML='';document.querySelectorAll('#tOut td[data-v],#tOut td[data-p]').forEach(td=>td.textContent='');['cvProf','cvTor','cvOne'].forEach(id=>empty($(id),'Fix the tree (red message above).'));return}
+  err.hidden=true;const t=s.tree,ra=!!s.R,lab=ra?'CE':'EV';cumulate(t);
+  const nodes=[];(function r(n){nodes.push(n);n.kids.forEach(r)})(t);
+  F.forEach((r,i)=>{const n=nodes[i],tp=document.querySelector(`#tOut td[data-p="${i}"]`),tv=document.querySelector(`#tOut td[data-v="${i}"]`);
+    if(tp)tp.textContent=n.p==null?'':(n.rest?'rest ':'')+fg(n.p);if(tv)tv.textContent=n.type==='end'?'= '+f1(n.cum):lab+' '+f1(n.v+(ra?n.ce:n.ev))+(n.type==='decision'?' → '+n.kids[n.best].name:'')});
+  const prof=V.rootProfiles(t),best=prof.find(p=>p.best)||prof[0];
+  $('tTiles').innerHTML=[[`Best first choice`,esc(t.type==='decision'?t.kids[t.best].name:'(the root is not a decision)'),'key',t.type==='decision'?esc(t.name):''],
+    [lab+' of the tree, $MM',f1(s.value),'',ra?'R = '+f1(s.R)+' $MM; EV '+f1(t.total):'expected value'],
+    ['Chance of a loss',fp(best.pLoss),best.pLoss>.5?'key2':'','outcome < 0 with the best choices'],
+    ['Range of outcomes, $MM',f1(best.min)+' to '+f1(best.max),'','with the best choices']].map(x=>`<div class="tile ${x[2]}"><small>${x[0]}</small><b style="font-size:${x[1].length>16?'1.05rem':'1.5rem'}">${x[1]}</b><small>${x[3]}</small></div>`).join('');
+  treeSvg($('tSvg'),t,{ra,sel,onPick:id=>{sel=id;highlight();solveTree()}});
+  const pol=V.policy(t);$('tPol').innerHTML=pol.length?'<ol>'+pol.map(p=>`<li><b>${esc(p.node||'decision')}</b>${p.path.length?' (after '+esc(p.path.join(' → '))+', reached with chance '+fp(p.p)+')':''}: <b>${esc(p.choose)}</b>, ${lab} ${f1(p.ce==null||!ra?p.ev:p.ce)} <span class="alt">${p.others.map(x=>esc(x.name)+' '+f1(ra?x.ce:x.ev)).join(' · ')}</span></li>`).join('')+'</ol>':'<span class="mut">No decision node in the tree.</span>';
+  drawProf(prof);drawTor();drawOne(t)}
+function highlight(){document.querySelectorAll('#tOut tr').forEach(tr=>tr.classList.toggle('sel',tr.dataset.i!=null&&+tr.dataset.i===sel))}
+function drawProf(prof){const cv=$('cvProf'),{c,W,H}=prep(cv);let x0=Infinity,x1=-Infinity;prof.forEach(p=>{x0=Math.min(x0,p.min);x1=Math.max(x1,p.max)});
+  if(!isFinite(x0))return empty(cv,'No outcome.');const pad=(x1-x0||Math.abs(x0)||1)*.06;
+  const F=frame(c,W,H,{x0:x0-pad,x1:x1+pad,y0:0,y1:1,yt:ticks(0,1,5),xl:'Outcome, $MM',yl:'P(outcome ≤ x)',yf:v=>Math.round(v*100)+' %',m:{t:10}});
+  prof.slice(0,8).forEach((p,j)=>{const xs=[F.xt.a],ys=[0];p.points.forEach(q=>{xs.push(q.x,q.x);ys.push(ys[ys.length-1],q.cum)});xs.push(F.xt.b);ys.push(1);line(c,xs,ys,F.X,F.Y,PAL[j],p.best?2.6:1.6,p.best?[]:[6,3])});
+  legend(c,F.m.l+8,F.m.t+6,prof.slice(0,8).map((p,j)=>[p.name+' ('+(tSol.R?'CE':'EV')+' '+f1(tSol.R?p.ce:p.ev)+')'+(p.best?' ★':''),PAL[j],p.best?[]:[6,3]]))}
+function drawTor(){const cv=$('cvTor'),T=V.tornado(S.tree);if(!T||!T.rows.length)return empty(cv,'Give a low and a high to some parameters.');
+  const rows=T.rows.slice(0,14);cv.style.height=Math.max(220,60+rows.length*26)+'px';const{c,W,H}=prep(cv);let a=T.base,b=T.base;rows.forEach(r=>{a=Math.min(a,r.vLo,r.vHi);b=Math.max(b,r.vLo,r.vHi)});const pad=(b-a||1)*.08;
+  c.font='12px Inter,system-ui,sans-serif';const lw=Math.min(170,Math.max(...rows.map(r=>c.measureText(r.name+' ⇄').width))+14);
+  const F=frame(c,W,H,{x0:a-pad,x1:b+pad,y0:0,y1:rows.length,yt:{a:0,b:rows.length,t:[]},xl:'Value of the tree, $MM',yl:'',m:{l:lw,t:24,b:40}});
+  const bh=Math.min(18,F.ph/rows.length*.7);
+  rows.forEach((r,i)=>{const y=F.m.t+(i+.5)*F.ph/rows.length;[[r.vLo,PAL[0]],[r.vHi,PAL[1]]].forEach(([v,col])=>{c.fillStyle=col;const x0=F.X(Math.min(v,T.base)),x1=F.X(Math.max(v,T.base));c.fillRect(x0,y-bh/2,Math.max(1,x1-x0),bh)});
+    c.fillStyle=INK;c.textAlign='right';c.textBaseline='middle';c.fillText(r.name+(r.switchLo||r.switchHi?' ⇄':''),F.m.l-6,y)});
+  line(c,[T.base,T.base],[0,rows.length],F.X,v=>F.m.t+F.ph-(v/rows.length)*F.ph,INK,1.4,[4,3]);
+  c.fillStyle=MUT;c.textAlign='center';c.textBaseline='bottom';c.fillText('base '+f1(T.base),F.X(T.base),F.m.t-4);
+  legend(c,F.m.l+F.pw-120,F.m.t+F.ph-44,[['parameter low',PAL[0]],['parameter high',PAL[1]]]);
+  cv.onmousemove=ev=>{const bb=cv.getBoundingClientRect(),i=Math.floor((ev.clientY-bb.top-F.m.t)/(F.ph/rows.length));if(i<0||i>=rows.length)return hideTip();const r=rows[i];
+    showTip(ev,`<b>${esc(r.name)}</b> base ${fg(r.base)}<br>low ${fg(r.lo)} → ${f1(r.vLo)} $MM${r.switchLo?' (first choice changes)':''}<br>high ${fg(r.hi)} → ${f1(r.vHi)} $MM${r.switchHi?' (first choice changes)':''}`)};cv.onmouseleave=hideTip}
+function drawOne(t){const cv=$('cvOne'),name=$('tOw').value,p=(S.tree.params||[]).find(q=>String(q.name).trim()===name);if(!p)return empty(cv,'No parameter.');
+  const env=V.evalParams(S.tree.params).env;let from,to;try{from=V.value($('tFrom').value,env);to=V.value($('tTo').value,env);if(from==null)from=V.value(p.low,env);if(to==null)to=V.value(p.high,env)}catch(e){return empty(cv,e.message)}
+  const base=env[name];if(from==null)from=base*.5;if(to==null)to=base*1.5;if(!(isFinite(from)&&isFinite(to))||from===to)return empty(cv,'Give a range (from ≠ to).');
+  const o=V.oneWay(S.tree,name,from,to,121),alts=t.type==='decision'?t.kids.map(k=>k.name):[t.name||'tree'];let a=Infinity,b=-Infinity;
+  const ser=alts.map((_,j)=>o.alts.map((v,i)=>v?v[j]:(t.type==='decision'?NaN:o.opt[i])));ser.forEach(s=>s.forEach(v=>{if(isFinite(v)){a=Math.min(a,v);b=Math.max(b,v)}}));if(!isFinite(a))return empty(cv,'The tree cannot be rolled back over this range.');
+  const{c,W,H}=prep(cv),pad=(b-a||1)*.08,F=frame(c,W,H,{x0:Math.min(from,to),x1:Math.max(from,to),y0:a-pad,y1:b+pad,xl:name,yl:'Value, $MM',m:{t:10}});
+  let prev=null;o.xs.forEach((x,i)=>{const bst=o.alts[i]?(t.type==='decision'?o.alts[i].indexOf(Math.max(...o.alts[i])):0):null;if(prev!=null&&bst!=null&&bst!==prev){line(c,[x,x],[a-pad,b+pad],F.X,F.Y,MUT,1,[2,3])}if(bst!=null)prev=bst});
+  ser.slice(0,8).forEach((s,j)=>line(c,o.xs,s,F.X,F.Y,PAL[j],1.9));
+  if(isFinite(base)&&base>=Math.min(from,to)&&base<=Math.max(from,to))line(c,[base,base],[a-pad,b+pad],F.X,F.Y,INK,1.2,[5,3]);
+  legend(c,F.m.l+8,F.m.t+6,alts.slice(0,8).map((n,j)=>[n,PAL[j]]))}
+
+// ---------------- events
+function onVoi(){for(const k in VF)S.voi[k]=$(VF[k]).value;modeShow();renderVoi()}
+for(const k in VF){$(VF[k]).addEventListener('input',onVoi);$(VF[k]).addEventListener('change',onVoi)}
+$('bEx').onclick=()=>{S.voi=Object.assign({},EX);putVoi();renderVoi();$('vMsg1').textContent='Example loaded.'};
+$('bRisk').onclick=()=>$('fRisk').click();
+function importRisk(o){const a=V.fromRisking(o);Object.assign(S.voi,{name:a.name,pg:String(+a.pg.toPrecision(6)),S:String(+a.S.toPrecision(6)),D:String(a.D),Dfail:a.Dfail==null?'':String(a.Dfail),law:a.law,lawS:a.law?String(+a.S.toPrecision(6)):null});putVoi();renderVoi();
+  $('vMsg1').innerHTML=esc(`Imported “${a.name}”: gCOS ${fg(a.pg)}, value if success ${f1(a.S)} $MM = ${a.curve?`mean NPV above the MEFV ${fg(a.mefv)} MMboe`:`u ${fg(a.u)} $/boe × E[max(V − MEFV ${fg(a.mefv)} MMboe, 0)]`}, ${a.how}; well cost ${f1(a.D)} $MM if it succeeds, ${a.Dfail==null?"the same if dry (no failure cost in the file)":"failure cost (Dfail) "+f1(a.Dfail)+" $MM if it is dry"}; EMV ${f1(a.emv)} $MM.${a.lagFactor===1&&!a.wait?` No delay is counted between the well and the investment decision; Prospect risking can add one.`:''}`)+(a.notes.length?'<br>'+a.notes.map(esc).join('<br>'):'')}
+$('fRisk').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{importRisk(JSON.parse(t))}catch(x){$('vMsg1').innerHTML='<span class="warn">Not imported: '+esc(x.message)+'</span>'}});e.target.value=''};
+$('bToTree').onclick=()=>{if(!vRes)return;S.tree=V.voiModel(voiInputs(vRes.o));sel=null;loadTree();setTab('tree');/* loadTree first: opening the tab reads the risk tolerance from its field */$('topMsg').textContent='Tree copied from the Value of information tab.'+(vRes.o.spread?' S is the certainty equivalent of a success at R = '+f1(vRes.o.R)+' $MM: copy the tree again if you change R.':'')};
+// tree editing
+function loadTree(){$('tR').value=S.tree.R==null?'':S.tree.R;renderPar();renderOut();highlight();solveTree()}
+$('bTpl').onclick=()=>{const v=$('tTpl').value;if(v==='voi'){if(!vRes){$('topMsg').textContent='The Value of information tab has errors.';return}S.tree=V.voiModel(voiInputs(vRes.o))}
+  else S.tree=v==='two'?V.tplTwo():v==='drill'?V.tplDrill():{params:[],R:'',root:{name:'Decision',type:'decision',kids:[{name:'Option 1',type:'end',v:''},{name:'Option 2',type:'end',v:''}]}};sel=null;$('tFrom').value='';$('tTo').value='';loadTree()};
+$('bAddPar').onclick=()=>{(S.tree.params=S.tree.params||[]).push({name:'x'+(S.tree.params.length+1),value:'0',low:'',high:''});renderPar();solveTree()};
+$('tPar').addEventListener('input',e=>{const tr=e.target.closest('tr'),f=e.target.dataset.f;if(!tr||!f)return;S.tree.params[+tr.dataset.i][f]=e.target.value;if(f==='name')renderParOpts();solveTree()});
+function renderParOpts(){const ow=$('tOw'),cur=ow.value;ow.innerHTML=(S.tree.params||[]).filter(p=>String(p.name).trim()).map(p=>`<option>${esc(String(p.name).trim())}</option>`).join('');if([...ow.options].some(x=>x.value===cur))ow.value=cur}
+$('tPar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.closest('tr').dataset.i;S.tree.params.splice(i,1);renderPar();solveTree()});
+$('tOut').addEventListener('input',e=>{const tr=e.target.closest('tr'),f=e.target.dataset.f;if(!tr||!f||f==='type')return;const r=flat()[+tr.dataset.i];r.n[f]=e.target.value;sel=+tr.dataset.i;solveTree()});
+$('tOut').addEventListener('change',e=>{if(e.target.dataset.f!=='type')return;const r=flat()[+e.target.closest('tr').dataset.i],n=r.n,t=e.target.value;
+  if(t==='end'&&(n.kids||[]).length){if(!confirm('An end node has no branches: delete the '+n.kids.length+' branch(es) of “'+n.name+'”?')){e.target.value=n.type;return}n.kids=[]}
+  if(t!=='end'&&!(n.kids||[]).length)n.kids=[{name:'Branch 1',type:'end',p:'',v:''},{name:'Branch 2',type:'end',p:'',v:''}];
+  n.type=t;if(t==='chance')n.kids.forEach((k,j)=>{if(j>0&&k.p==null)k.p=''});renderOut();highlight();solveTree()});
+$('tOut').addEventListener('focusin',e=>{const tr=e.target.closest('tr');if(tr&&tr.dataset.i!=null){sel=+tr.dataset.i;highlight();if(tSol&&tSol.tree)treeSvg($('tSvg'),tSol.tree,{ra:!!tSol.R,sel,onPick:id=>{sel=id;highlight();solveTree()}})}});
+$('tOut').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.closest('tr').dataset.i,r=flat()[i],n=r.n,ks=r.par?r.par.kids:null,a=b.dataset.a;
+  if(a==='add'){if(n.type==='end'){n.type='chance';n.kids=[]}n.kids=n.kids||[];n.kids.push({name:'Branch '+(n.kids.length+1),type:'end',p:'',v:''})}
+  else if(a==='del'){if((n.kids||[]).length&&!confirm('Delete “'+n.name+'” and its '+n.kids.length+' branch(es)?'))return;ks.splice(r.idx,1);if(!ks.length)r.par.type='end'}
+  else if(a==='up'&&r.idx>0)[ks[r.idx-1],ks[r.idx]]=[ks[r.idx],ks[r.idx-1]];
+  else if(a==='dn'&&r.idx<ks.length-1)[ks[r.idx+1],ks[r.idx]]=[ks[r.idx],ks[r.idx+1]];
+  else if(a==='dup')ks.splice(r.idx+1,0,JSON.parse(JSON.stringify(n)));
+  sel=null;renderOut();solveTree()});
+['tR','tFrom','tTo'].forEach(id=>$(id).addEventListener('input',solveTree));$('tOw').addEventListener('change',()=>{$('tFrom').value='';$('tTo').value='';solveTree()});
+// tabs, files, exports
+function setTab(t){S.tab=t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));$('pVoi').hidden=t!=='voi';$('pTree').hidden=t!=='tree';$('topMsg').textContent='';
+  try{localStorage.setItem('voi.tab',t)}catch(e){}if(t==='voi')renderVoi();else solveTree()}
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
+$('bSave').onclick=()=>{download((S.voi.name||'decision').replace(/[^\w.-]+/g,'_')+'_decision.json',JSON.stringify(V.toFile(S),null,1),'application/json');$('topMsg').textContent='Saved.'};
+$('bOpen').onclick=()=>$('fOpen').click();
+function openObj(o,name){if(o&&o.format==='prospect-risk'){importRisk(o);setTab('voi');return 'Prospect risking file imported.'}
+  V.fromFile(o);if(o.voi)S.voi=Object.assign({},EX,o.voi);if(o.tree)S.tree=o.tree;putVoi();loadTree();setTab(o.tab==='tree'?'tree':'voi');return 'Opened '+name+'.'}
+$('fOpen').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{$('topMsg').textContent=openObj(JSON.parse(t),f.name)}
+  catch(x){$('topMsg').textContent='Not opened: '+x.message}});e.target.value=''};
+// exchange file (RGMX, docs/exchange.md): out = the summary of the tab shown (chance of success, values without and with the test, VOI, EVPI; or the value of the tree and the first choice; $MM, expected value or
+// certainty equivalent when a risk tolerance is set) and the whole page (native block). In = that native block, or the prospect file of Prospect risking (native block of its exchange file): it fills the Value of information tab.
+function exchangeOut(){const Q=RGMX.Q,u=x=>x==null||!isFinite(x)?null:Q(x,'MMUSD'),nat=RGMX.native('voi','decision-tree',1,V.toFile(S));
+  if(S.tab==='voi'){if(!vRes)return{error:'Nothing to export: fix the inputs first.'};const{o,r}=vRes;
+    return RGMX.make('voi',S.voi.name,[{type:'decision-summary',kind:'voi',name:S.voi.name,chanceOfSuccess:Q(o.pg,'fraction'),valueWithoutTest:u(r.noInfo.v),valueWithTest:u(r.withInfoNet),voi:u(r.voi),evpi:u(r.evpi),testCost:u(o.cost),worthBuying:r.buy?'yes':'no',actionWithoutTest:String(r.noInfo.act),valueKind:o.R?'certainty equivalent (risk tolerance '+o.R+' MMUSD)':'expected value'},nat])}
+  if(!tSol||tSol.errs.length)return{error:'Nothing to export: fix the tree first.'};const t=tSol.tree;
+  return RGMX.make('voi',S.voi.name,[{type:'decision-summary',kind:'tree',name:t.name,treeValue:u(tSol.value),valueKind:tSol.R?'certainty equivalent (risk tolerance '+tSol.R+' MMUSD)':'expected value',firstChoice:t.type==='decision'?String(t.kids[t.best].name):null},nat])}
+function exchangeIn(o){const n=RGMX.nativeOf(o,'voi','decision-tree'),r=RGMX.nativeOf(o,'risking','prospect-risk');
+  if(!n&&!r)return{error:'Nothing to use in this file ('+RGMX.blockTypes(o).join(', ')+'): this page reads its own case or the prospect file of Prospect risking (Export JSON there).'};
+  return openObj(n||r,'the file written by '+o.source.tool)}
+window.rgmxPage={build:exchangeOut,apply:exchangeIn};   // hook for scripts/exchange_pages_test.mjs (the page code is inside a function)
+RGMX.mount($('rgmx-host'),{tool:'voi',build:exchangeOut,apply:exchangeIn,say:(m,e)=>{$('topMsg').textContent=m},
+  legacy:t=>{try{const o=JSON.parse(t);if(o&&(o.format==='decision-tree'||o.format==='prospect-risk'))return openObj(o,'the file')}catch(x){return{error:'Not opened: '+x.message}}return null}});
+const csvq=v=>{const s=String(v==null?'':v);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+$('bCsv').onclick=()=>{let L;
+  if(S.tab==='voi'){if(!vRes){$('topMsg').textContent='Nothing to export: fix the inputs.';return}const{o,r}=vRes;
+    L=[['quantity','value'],['prospect',S.voi.name],['chance_of_success',o.pg],['value_if_success_MMUSD',o.Smean],['value_if_success_used_MMUSD',o.S],['well_cost_if_success_MMUSD',o.D],['cost_if_dry_MMUSD',o.Dfail!=null?o.Dfail:o.D],['cost_if_dry_given',o.Dfail!=null?'yes':'no (= well cost)'],['test',S.voi.info],['test_cost_MMUSD',o.cost],['sensitivity',o.se],['specificity',o.sp],
+      ['risk_tolerance_MMUSD',o.R==null?'':o.R],['value_kind',o.R?'certainty equivalent':'expected value'],['LR_positive',r.lrPos],['LR_negative',r.lrNeg],['P_positive',r.pPos],['chance_after_positive',r.pgPos],['chance_after_negative',r.pgNeg],
+      ['action_without_test',r.noInfo.act],['value_without_test_MMUSD',r.noInfo.v],['action_after_positive',r.afterPos.act],['action_after_negative',r.afterNeg.act],['value_with_test_net_MMUSD',r.withInfoNet],['VOI_MMUSD',r.voi],['EVPI_MMUSD',r.evpi],['worth_buying',r.buy?'yes':'no']]}
+  else{if(!tSol||tSol.errs.length){$('topMsg').textContent='Nothing to export: fix the tree.';return}const ra=!!tSol.R;L=[['path','type','probability','cash_flow_MMUSD','cumulative_MMUSD','EV_MMUSD','CE_MMUSD','choice']];
+    (function r(n){L.push([n.path.join(' > ')||n.name,n.type,n.p==null?'':n.p,n.v,n.cum,n.type==='end'?'':n.ev,n.type==='end'||!ra?'':n.ce,n.type==='decision'?n.kids[n.best].name:'']);n.kids.forEach(r)})(tSol.tree);
+    L.push([]);L.push(['tree_value_MMUSD',tSol.value,ra?'certainty equivalent, R '+tSol.R:'expected value'])}
+  download((S.voi.name||'decision').replace(/[^\w.-]+/g,'_')+'_'+S.tab+'.csv',L.map(r=>r.map(csvq).join(',')).join('\n'));$('topMsg').textContent='CSV written.'};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-png]');if(b)pngOf($(b.dataset.png),b.dataset.png+'.png');const s=e.target.closest('[data-svg]');if(s)svgPng($(s.dataset.svg),'decision_tree.png')});
+document.querySelectorAll('.panel h2').forEach(h=>h.addEventListener('click',e=>{if(e.target.closest('.tt'))return;h.parentElement.classList.toggle('collapsed')}));
+let rt=null;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>S.tab==='voi'?renderVoi():solveTree(),120)});
+// start
+putVoi();loadTree();let t0='voi';try{t0=localStorage.getItem('voi.tab')==='tree'?'tree':'voi'}catch(e){}setTab(t0);
+})();
+</script><script id="tt-fix">
+// Hints ("?"): placed below (or above, when the window is too short below) their "?", inside the window, never cut by the scrolling sidebar.
+(function(){
+  function place(t){
+    var r=t.getBoundingClientRect(),vw=document.documentElement.clientWidth,vh=window.innerHeight,cs=getComputedStyle(t,'::after');
+    var px=(parseFloat(cs.paddingLeft)||0)+(parseFloat(cs.paddingRight)||0),py=(parseFloat(cs.paddingTop)||0)+(parseFloat(cs.paddingBottom)||0);
+    var w=Math.min(300,vw-16),x=r.right+6-w;if(x<8)x=Math.max(8,r.left-6);if(x+w>vw-8)x=Math.max(8,vw-8-w);
+    var s=t.style;s.setProperty('--ttx',x+'px');s.setProperty('--ttw',(w-px)+'px');s.setProperty('--tty',(r.bottom+6)+'px');t.classList.add('ttfix');
+    var h=parseFloat(getComputedStyle(t,'::after').height)+py;if(!(h>0))h=vh*0.4;
+    if(r.bottom+6+h>vh-8){var y=r.top-6-h;if(y<8)y=Math.max(8,vh-8-h);s.setProperty('--tty',y+'px')}
+  }
+  function on(e){var t=e.target&&e.target.closest?e.target.closest('.tt'):null;if(t)place(t)}
+  document.addEventListener('mouseover',on);document.addEventListener('focusin',on);
+  document.addEventListener('scroll',function(){var a=document.querySelectorAll('.tt.ttfix');for(var i=0;i<a.length;i++)if(a[i].matches(':hover,:focus'))place(a[i])},true);
+})();
+</script>
+<script id="rgm-js">
+/* rgm: shared "Method & sources" panel for the tool pages. Data object D = {what, method:[html], sources:[[item,source,status]], validation:[html], limits:[html]} */
+(function(D){
+  const css=`
+.rgm-btn{font:inherit;font-size:.8rem;border:1px solid rgba(245,243,237,.55);background:transparent;color:#f5f3ed;border-radius:4px;padding:.2rem .6rem;cursor:pointer;margin-left:8px}
+.rgm-btn:hover,.rgm-btn.on{background:#f5f3ed;color:#4a5a4e;border-color:#f5f3ed}
+#rgm{position:fixed;left:0;right:0;bottom:0;top:56px;overflow:auto;background:var(--bg,#eeece6);color:var(--fg,#232220);z-index:40;display:none;font:14px/1.5 Inter,system-ui,sans-serif}
+#rgm.on{display:block}
+#rgm .rgdoc{max-width:1000px;margin:0 auto;padding:18px 18px 70px}
+#rgm h2{font:600 1.15rem "Space Grotesk",Inter,sans-serif;margin:26px 0 8px}
+#rgm h2:first-child{margin-top:4px}
+#rgm p{max-width:82ch;margin:6px 0}
+#rgm ul{max-width:82ch;margin:6px 0 6px 20px;padding:0}
+#rgm li{margin:4px 0}
+#rgm table{width:100%;border-collapse:collapse;background:var(--card,#f5f3ed);border:1px solid var(--line,#c9c4b6);font-size:.84rem;margin:8px 0 14px}
+#rgm th,#rgm td{text-align:left;vertical-align:top;padding:6px 9px;white-space:normal;border-bottom:1px solid var(--line,#c9c4b6)}
+#rgm th{background:var(--alt,#e2ded3);position:static}
+#rgm td.rgst{white-space:normal;width:12em;min-width:9em}
+#rgm .rgchip{display:inline-block;padding:0 7px;border-radius:9px;font-size:.72rem;font-weight:600;background:#e3dfd2;color:#5c5a52}
+#rgm .rgchip.ok{background:rgba(74,90,78,.2);color:#3a4a3e}
+#rgm .rgchip.warn{background:rgba(168,98,58,.2);color:#8a4e2c}
+#rgm .rgleg{color:var(--mut,#5c5a52);font-size:.78rem;max-width:90ch}
+@media(max-width:700px){#rgm table{display:block;overflow-x:auto}}`;
+  const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
+  const chip=s=>{const l=String(s).toLowerCase(),c=l.startsWith('published')?'ok':(/^(supplied|memory)|not retrieved|to add|to complete|to verify/.test(l)?'warn':'');return `<span class="rgchip ${c}">${s}</span>`};
+  let h='<div class="rgdoc">';
+  h+=`<h2>What it does</h2><p>${D.what}</p>`;
+  if(D.method&&D.method.length)h+='<h2>Method</h2><ul>'+D.method.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  if(D.sources&&D.sources.length){h+='<h2>Sources and status</h2><table><thead><tr><th>Item</th><th>Source</th><th>Status</th></tr></thead><tbody>'+D.sources.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td class="rgst">${chip(r[2])}</td></tr>`).join('')+'</tbody></table>';
+    h+='<p class="rgleg">Status tags: <b>published (read)</b> the content for the number or method concerned was read in the publication or standard; <b>published (metadata verified)</b> the reference exists and its citation (authors, year, title, journal, volume, pages) was checked in Crossref or another scholarly metadata service, but its content was not re-read; <b>to verify</b> a citation that could not be verified, with what is missing; <b>published (second hand)</b> as reported by a secondary page; <b>figure</b> values read off a published figure, not from a table; <b>supplied</b> numbers supplied by the site author, not checked against the paper; <b>derived</b> own derivation from a mass balance or first principles; <b>memory</b> written from memory, not checked; <b>existence confirmed</b> the reference exists (title, year), its content was not read; <b>classical</b> standard method, reference still to add; <b>on the page</b> the rule or default is shown and editable in the tool itself. A reference is listed only when its existence was confirmed; when only the record is known, the details are left out rather than guessed.</p>'}
+  /*checked*/h+='<h2>Compared with measurements?</h2><p>No. The checks below show that the calculation does what the method says. They do not show that the method is right for your data.</p>';if(D.validation&&D.validation.length)h+='<h2>Checks of the code</h2><ul>'+D.validation.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  if(D.limits&&D.limits.length)h+='<h2>Limits and not implemented</h2><ul>'+D.limits.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  h+=`<p class="rgleg">Last updated ${D.date||'12 October 2026'}.</p></div>`;
+  const box=document.createElement('div');box.id='rgm';box.innerHTML=h;document.body.appendChild(box);
+  const top=document.querySelector('.top'),btn=document.createElement('button');btn.type='button';btn.className='rgm-btn';btn.textContent='Method & sources';
+  const bar=top&&top.querySelector('.bar'),back=top&&Array.from(top.children).find(e=>e.tagName==='A');
+  if(bar)bar.appendChild(btn);else if(top)top.insertBefore(btn,back||null);else{btn.style.cssText='position:fixed;right:10px;top:10px;z-index:50;background:#4a5a4e';document.body.appendChild(btn)}
+  function set(on){box.classList.toggle('on',on);btn.classList.toggle('on',on);btn.textContent=on?'← Back to the tool':'Method & sources';
+    if(on){const r=top?top.getBoundingClientRect():{bottom:0};box.style.top=Math.max(0,Math.round(r.bottom))+'px';box.scrollTop=0}}
+  btn.onclick=()=>set(!box.classList.contains('on'));
+  // ---- Tools menu: switch between the tool pages without going back to the site
+  (function(){
+    const CAT=[['Workflow canvas',[['Workflow canvas','workflow']]],['0 · Prepare the data',[['LAS checker','las-checker'],['LAS merge','las-merge'],['Log predictor','logpred'],['ZMAP checker','zmap-checker'],['Plot digitizer','digitizer'],['Continuous map digitizer','mapdigitizer'],['Discrete map digitizer','discretemap'],['Well-log digitizer','logdigitizer']]],['1 · Stratigraphic and depositional framework',[['Log correlation (DTW)','logcorr'],['Lithology from well logs','lithology'],['Petrophysics from LAS','petrophysics'],['Multimineral solver','multimineral'],['TR cycles','tr-cycles'],['Forward stratigraphic model','fsm'],['GDE map generator','gdemap3']]],['2 · Map the play',[['Map interpolation','gridding'],['Facies mapping','facies'],['Variogram','variogram'],['Grid attributes','gridattr']]],['3 · Source rock and charge',[['Rock-Eval QC','rockeval'],['Source rock potential','source'],['TOC from well logs','toclog'],['Biomarkers','biomarkers'],['Chromatogram','chromatogram'],['Gas isotopes','gasiso'],['Ternary diagram','ternary'],['PVT fluid behaviour','pvt']]],['4 · Burial, heat and timing',[['BHT correction','bht'],['Compaction fit','compaction'],['Burial history (1D)','burial'],['Sandstone diagenesis','diagenesis'],['Source rock kinetics','kinetics'],['Thermal maturity','maturity'],['Petroleum system events','psec']]],['5 · Prospect: volumes and risk',[['Distribution fitting','distfit'],['Fault seal','faultseal'],['Contact and well POS','wellpos'],['Gas volumetrics','gasvol'],['Oil volumetrics','risking#oil-volumes'],['Prospect risking','risking'],['POS map','posmap'],['Traps and drainage areas','drainage'],['CO2 storage capacity','co2'],['Geothermal doublet','geothermal']]],['6 · Portfolio and decision',[['Portfolio consolidation','portfolio'],['Decision tree & VOI','voi'],['Fiscal regimes','fiscal'],['MCDA AHP','mcda-ahp'],['MCDA PROMETHEE','mcda-promethee'],['Field development screening','fdp'],['Decline curve analysis','dca']]],['7 · Utilities',[['Colour-blind check','cvd'],['Convex & concave hulls','hull'],['Clustering','clustering']]]];
+    const top=document.querySelector('.top');if(!top)return;
+    const cur=(location.pathname.replace(/\/index\.html$/,'/').split('/').filter(Boolean).pop()||'');
+    const st=document.createElement('style');st.textContent=`
+.rgnav{position:relative;display:inline-block}
+.rgnav>button{font:inherit;font-size:.8rem;border:1px solid rgba(245,243,237,.55);background:transparent;color:#f5f3ed;border-radius:4px;padding:.2rem .6rem;cursor:pointer}
+.rgnav>button:hover,.rgnav>button[aria-expanded=true]{background:#f5f3ed;color:#4a5a4e;border-color:#f5f3ed}
+.rgnav .rgmenu{display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:80;background:#f5f3ed;color:#232220;border:1px solid #c9c4b6;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.22);padding:12px 14px;width:max-content;max-width:min(92vw,760px);font:13px/1.4 Inter,system-ui,sans-serif;columns:2 230px;column-gap:22px}
+.rgnav.on .rgmenu{display:block}
+.rgnav .rgmenu h3{font:600 .72rem Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:#5c5a52;margin:0 0 4px;break-after:avoid}
+.rgnav .rgmenu div{break-inside:avoid;margin-bottom:12px}
+.rgnav .rgmenu a{display:block;color:#232220;text-decoration:none;border:0;opacity:1;font-size:.84rem;padding:3px 6px;border-radius:4px}
+.rgnav .rgmenu a:hover{background:#e2ded3}
+.rgnav .rgmenu a.cur{background:rgba(74,90,78,.18);font-weight:600}
+.rgnav .rgmenu a.home{margin-bottom:10px;border-bottom:1px solid #c9c4b6;border-radius:0;column-span:all}
+@media(max-width:700px){.rgnav{position:static}.rgnav .rgmenu{position:fixed;left:8px;right:8px;top:56px;width:auto;max-width:none;columns:1;max-height:calc(100vh - 70px);overflow:auto}}`;
+    document.head.appendChild(st);
+    const w=document.createElement('span');w.className='rgnav';
+    const b=document.createElement('button');b.type='button';b.textContent='Tools ▾';b.setAttribute('aria-haspopup','true');b.setAttribute('aria-expanded','false');
+    const m=document.createElement('nav');m.className='rgmenu';m.setAttribute('aria-label','Tools');
+    m.innerHTML='<a class="home" href="../">← Back to the site</a>'+CAT.map(([c,l])=>'<div><h3>'+c+'</h3>'+l.map(([n,s])=>'<a href="../'+s.replace(/(#.*)?$/,'/$1')+'"'+(s===cur?' class="cur" aria-current="page"':'')+'>'+n+'</a>').join('')+'</div>').join('');
+    w.appendChild(b);w.appendChild(m);
+    const h1=top.querySelector('h1');if(h1&&h1.nextSibling)top.insertBefore(w,h1.nextSibling);else top.appendChild(w);
+    const set=on=>{w.classList.toggle('on',on);b.setAttribute('aria-expanded',on?'true':'false')};
+    b.onclick=e=>{e.stopPropagation();set(!w.classList.contains('on'))};
+    document.addEventListener('click',e=>{if(!w.contains(e.target))set(false)});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&w.classList.contains('on')){set(false);b.focus()}});
+  })();
+
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&box.classList.contains('on'))set(false)});
+  window.addEventListener('resize',()=>{if(box.classList.contains('on'))set(true)});
+})
+({"what":"Runs entirely in your browser: nothing you enter leaves your machine. Two tabs. <b>Value of information</b>: should you buy a test (an attribute or DHI study, a reprocessing, an appraisal) before deciding to drill a prospect? It gives the value of the test, of perfect information, the chance of success after each result and the best action after each result. <b>Decision tree</b>: any tree of decision, chance and end nodes with parameters and formulas, rolled back by expected value or by the certainty equivalent of an exponential utility, with the optimal policy, risk profiles, a tornado chart and one-way sensitivity.","method":["<b>Prospect without a test.</b> Two costs. Drill: with the chance Pg the well succeeds and pays S − D (S = value if success, before the well cost; D = well cost of the success case); with the chance 1 − Pg it is dry and pays − Dfail (the cost if dry; empty = D, the usual case, where the well cost is spent whether the well is dry or not). Drop: 0. Value = max(Pg·(S − D) − (1 − Pg)·Dfail, 0), which for Dfail = D is max(Pg·S − D, 0).","<b>Test.</b> Its result is positive or negative. Sensitivity Se = P(positive | success), specificity Sp = P(negative | dry). Chance of a positive result P(+) = Se·Pg + (1 − Sp)(1 − Pg). Chance of success after the result (Bayes' theorem): P(S | +) = Se·Pg / P(+), P(S | −) = (1 − Se)·Pg / P(−). The same in odds: odds after = odds before × LR, with LR+ = Se / (1 − Sp) and LR− = (1 − Se) / Sp.","<b>Value of the test.</b> VOI = E over the results of [the best value after the result] − the best value without the test, computed before the cost of the test; the test is worth buying when VOI is above its cost. VOI is never negative and is zero when no result changes the decision. Perfect information (Se = Sp = 1) gives EVPI = Pg·max(S − D, 0) − max(Pg·(S − D) − (1 − Pg)·Dfail, 0), the upper limit of any test (a dry well is never drilled once known to be dry).","<b>Reliability from analogue counts.</b> Se = TP / (TP + FN) and Sp = TN / (TN + FP) from wells where the test result and the outcome are both known. Their uncertainty: Se ~ Beta(TP + 1, FN + 1), Sp ~ Beta(TN + 1, FP + 1) (uniform prior on each rate, Bayes–Laplace); each draw gives its own posterior chances and VOI (Monte Carlo, seeded generator, Marsaglia–Tsang gamma sampler).","<b>Risk attitude.</b> Empty risk tolerance: expected values (EV). With R > 0: exponential utility u(x) = 1 − exp(−x/R), certainty equivalent CE = −R·ln E[exp(−x/R)]. With this utility a sure amount added to every outcome adds the same amount to the CE (delta property), so the tree is rolled back in CE along the paths and the VOI is CE(with the test, free) − CE(without the test).","<b>Decision tree.</b> Each node carries the cash flow of the branch that leads to it; the value of an end node is the sum of the cash flows on its path. Rollback from the leaves: a chance node takes the probability-weighted mean (or the CE), a decision node the best branch (the first on a tie). The branch probabilities of a chance node must sum to 1 (tolerance 10⁻⁶); one may be left empty and takes the rest.","<b>Tree templates.</b> “Drill or drop” and the template of the Value of information tab have the parameters D and Dfail (default formula Dfail = D): the success branch carries the cash flow S − D, the dry branch − Dfail. The two-prospect template keeps one cost per prospect, spent whatever the outcome (not extended to a separate failure cost).","<b>Parameters and formulas.</b> Probabilities and cash flows are numbers or formulas of named parameters (+ − × / ^, %, min, max, abs, exp, ln, log10, sqrt, bayes(p, LR), odds, prob, div, if), evaluated in the order of the parameter list. The two-prospect template defines the joint chances from P(A), P(B | A success) and P(B | A dry), and gets P(B), P(A | B success) and P(A | B dry) by Bayes' theorem, so that drilling A first and B first use the same joint distribution.","<b>Outputs of the tree.</b> Optimal policy (every decision met with a chance above 0 under the best choices); risk profile of each branch of the first decision (cumulative distribution of the outcome under the best later choices); tornado (each parameter with a low and a high, one at a time, the others at base, formulas recomputed; ⇄ when the first choice changes); one-way sensitivity of each first branch over a range of one parameter.","<b>Import of a Prospect risking file.</b> Pg = gCOS of the file; value if success S = E[max(u·V − F, 0)] over the success-case volume V (u net value per boe, F the development threshold, or MEFV·u when a minimum economic field size is given), the well cost = the dry-hole cost D, so that Pg·S − D is the EMV of the Prospect risking tool. When the file has the optional failure cost econ.Dfail (or a summary that carries it), it fills the field “Cost if dry” and the EMV becomes Pg·(S − D) − (1 − Pg)·Dfail, the EMV of Prospect risking; without it the field stays empty and everything is as before. Volume: the 21 quantiles of the file summary (exceedance probability interpolated linearly in ln V, truncated at the last point, P = 0.001), else a lognormal through P90 / P50 / P10."],"sources":[["Decision trees, rollback, value of information in exploration","Raiffa, H. (1968), <i>Decision Analysis: Introductory Lectures on Choices under Uncertainty</i>, Addison-Wesley, Reading, MA (record found in Open Library; content not re-read); Newendorp, P. D. (1975), <i>Decision Analysis for Petroleum Exploration</i>, PennWell / Petroleum Publishing, Tulsa (record found in Open Library; content not re-read)","existence confirmed"],["Value of information (expected value with the information − without it; perfect information as the upper limit)","Howard, R. A. (1966), Information value theory, IEEE Transactions on Systems Science and Cybernetics 2(1), 22–26, doi 10.1109/TSSC.1966.300074 (citation checked in Crossref; not re-read)","published (metadata verified)"],["Value of information in oil and gas: review of uses and of the imperfect-test (reliability) formulation","Bratvold, R. B., Bickel, J. E. &amp; Lohne, H. P. (2009), Value of information in the oil and gas industry: past, present, and future, SPE Reservoir Evaluation &amp; Engineering 12(4), 630–638, doi 10.2118/110378-PA (citation checked in Crossref; not re-read)","published (metadata verified)"],["Likelihood ratios LR+ = Se / (1 − Sp), LR− = (1 − Se) / Sp and the update of the odds","Deeks, J. J. &amp; Altman, D. G. (2004), Diagnostic tests 4: likelihood ratios, BMJ 329(7458), 168–169, doi 10.1136/bmj.329.7458.168 (citation checked in Crossref; not re-read). Bayes' theorem itself: elementary probability, derived on the page","published (metadata verified)"],["Calibrating a DHI / amplitude test on drilled analogues (counts of successes and failures by test outcome)","Forrest, M., Roden, R. &amp; Holeywell, R. (2010), Risking seismic amplitude anomaly prospects based on database trends, The Leading Edge 29(5), 570–574, doi 10.1190/1.3422455 (citation checked in Crossref; not re-read; the page uses only the idea of counting analogues, not their weighting scheme)","published (metadata verified)"],["Beta distribution of a proportion from counts (uniform prior: Beta(x + 1, n − x + 1))","Brown, L. D., Cai, T. T. &amp; DasGupta, A. (2001), Interval estimation for a binomial proportion, Statistical Science 16(2), 101–133, doi 10.1214/ss/1009213286 (citation checked in Crossref; not re-read; the paper discusses Bayesian intervals of this family)","published (metadata verified)"],["Gamma sampler used for the Beta draws","Marsaglia, G. &amp; Tsang, W. W. (2000), A simple method for generating gamma variables, ACM Transactions on Mathematical Software 26(3), 363–372, doi 10.1145/358407.358414 (citation checked in Crossref; not re-read). Checked on the page: mean and standard deviation of 40 000 Beta draws","published (metadata verified)"],["Exponential utility and risk tolerance in exploration decisions","Cozzolino, J. M. (1977), A simplified utility framework for the analysis of financial risk, SPE Economics and Evaluation Symposium, Dallas, SPE 6359, doi 10.2118/6359-MS (citation checked in Crossref; not re-read)","published (metadata verified)"],["Certainty equivalent, risk tolerance and the delta property of the exponential utility","Howard, R. A. (1988), Decision analysis: practice and promise, Management Science 34(6), 679–695, doi 10.1287/mnsc.34.6.679 (citation checked in Crossref; not re-read)","published (metadata verified)"],["Reading of R as the stake of a 50 / 50 gamble win R / lose R/2 that is just acceptable","Computed on the page: CE = −R·ln(0.5·e<sup>−1</sup> + 0.5·e<sup>0.5</sup>) ≈ −0.008·R","derived"],["Value if success from a Prospect risking file, E[max(u·V − F, 0)]","Same economics as the Prospect risking tool of this site (EMV = gCOS × (E[max(u·V − F, 0)] − D) − (1 − gCOS) × failure cost, the failure cost being D when not given; when the file holds the NPV curve of a development case, E[…] is the mean of that curve above the MEFV); its sources are listed on that page","on the page (no publication)"],["Templates, default numbers, ranges of the tornado (Pg ± 0.1, S −40 % / +40 %, D and Dfail −25 % / +30 %, Se and Sp ± 0.1, cost ± 50 %)","Choices of the site author, editable","on the page (no publication)"]],"validation":["Regression test scripts/voi_test.mjs: counts TP 25, FP 2, FN 15, TN 30 give Se 0.625, Sp 0.9375, LR+ 10, LR− 0.4 and, from a prior of 0.5, 0.909 after a positive and 0.286 after a negative result; Bayes on the odds equals Bayes' theorem and the posteriors average back to the prior.","Hand-computed case Pg 0.3, S 200, D 50, Se 0.8, Sp 0.9: value without the test 10, P(+) 0.31, drop after a negative result, VOI 22.5, EVPI 35; a perfect test gives VOI = EVPI, a test with Se + Sp = 1 gives VOI = 0; VOI between 0 and EVPI for every prior.","The value-of-information tree, rolled back by the general tree code, equals the closed form for three cases, risk neutral and with R = 80.","Exponential utility: CE of a 50 / 50 gamble against the formula, delta property (adding 30 to every outcome adds 30 to the CE), CE below EV, CE tends to EV when R is large, no overflow on large spreads.","Two-prospect template: value of drilling A first and of drilling both now against a hand computation; joint chance P(A)·P(B | A) = P(B)·P(A | B); risk profiles end at 1 and their means equal the rolled-back values.","Formulas, parameter errors (bad names, duplicates, unknown names), probability checks (sum ≠ 1, two empty, outside 0 to 1), tornado and one-way values against hand computations.","Beta draws: mean and standard deviation of Beta(26, 16) within 0.003 and 0.002 over 40 000 draws; shape below 1 checked; seeded draws reproducible.","Failure cost (added 2 December 2026): hand case Pg 0.3, S 200, D 50, Dfail 80, Se 0.8, Sp 0.9: drill EV = 0.3·150 − 0.7·80 = −11, P(+) 0.31, EV after a positive result 0.24/0.31·150 − 0.07/0.31·80 = 98.06 (drill), after a negative result drop, VOI 0.24·150 − 0.07·80 = 30.4, EVPI 45; the tree rolled back equals the closed form (risk neutral and R = 80); Dfail empty or equal to D reproduces the former closed form bit for bit; a Prospect risking file with Dfail gives the EMV of Prospect risking; a file without Dfail gives exactly the former numbers.","Import: the EMV of the Prospect risking default file equals the EMV of the Prospect risking tool (lognormal, relative difference below 10⁻⁵); with the 21 quantiles of its saved summary the value if success is within 3 % (the tail above P = 0.001 is cut); the quantile integration differs from the lognormal closed form by +0.2 % to +1.3 % for thresholds 0 to 150 MMboe (linear interpolation in ln V) and by −3.4 % at 400 MMboe (tail cut at P = 0.001); the test allows 4 %."],"limits":["A test has two results (positive, negative); a test with an inconclusive result or several grades needs the Decision tree tab.","The likelihood ratios are taken as known (or from your analogue counts); a test whose evidence is already in Pg is counted twice if applied again.","One prospect in the Value of information tab; the value if success is one number (its own uncertainty is in the expected value, not in the decision: use the Decision tree tab to add the volume outcomes as chance branches).","No discounting between the test and the drilling decision; no time value inside the tree other than what you put in the cash flows.","Exponential utility only (constant risk tolerance); no loss function with a survival threshold yet.","A single failure cost per prospect: no cost that depends on the depth reached or on the failure mode; the two-prospect template of the Decision tree tab still spends one well cost per prospect whatever the outcome.","The tornado moves one parameter at a time; it does not show interactions.","Trees are limited by the screen rather than by the code: a few hundred nodes stay responsive."],"date":"2 December 2026"});
+</script>
+<p id="build-stamp" style="margin:0;padding:14px 12px 18px;text-align:center;font:11px/1.4 system-ui,sans-serif;color:#8a867b;letter-spacing:.02em">Last updated <time datetime="2026-12-26T16:01:04Z">2026-12-26 16:01 UTC</time><span id="build-size"></span> · <a href="../privacy/" style="color:inherit">Privacy</a></p><style>@media print{#build-stamp{display:none}}</style><script>(function(){var t=document.querySelector('#build-stamp time');if(!t)return;var d=new Date(t.getAttribute('datetime'));if(isNaN(d))return;try{t.textContent=d.toLocaleString(undefined,{year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}catch(e){}})();(function(){var s=document.getElementById('build-size');if(!s||!window.fetch)return;fetch('../' + 'site-size.json').then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.bytes>0)s.textContent=' \u00b7 '+(j.bytes/1e6).toFixed(1)+' MB'}).catch(function(){})})()</script></body></html>

@@ -1,0 +1,857 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-lYZKYCc5IuCIVzB1O3V7u056HQ/3kFsoN181v88ztJo=' 'sha256-Zf/IGQzdTNGW3R7TJ/jDtvlk1+WaOxb349nARooCzBU=' 'sha256-B5NCQRUNQY/Te7moQrf4Ta2PFoQHA5/TSJmQah53vwU=' 'sha256-KCxLYQWKdUXyeVmVPPll8JOhpbmuqD2yVJfQfuhGet8=' 'sha256-jeFi25BDrxk4CGE+g8KX8uDojlrrHrMe52fb990xVjc=' 'sha256-b+Zmff25NzP6/gOqsNKP+8Pp7qVG085BW3z6dBpSXzE=' 'sha256-YoQ2oS4UXyKhR//pZuUGFzoSrQLKOwIrr45NTW6hxuc='; worker-src 'self' blob:; object-src 'none'; base-uri 'self'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CO2 storage capacity</title>
+<link rel="canonical" href="https://RomainGiboreau.github.io/My_Website/co2/">
+<meta name="description" content="Screening CO2 storage capacity of a saline formation, a trap or a depleted field: DOE-NETL and CSLF methods, Monte Carlo. Runs in your browser.">
+<link rel="stylesheet" href="../stylesheets/fonts.css">
+<link rel="stylesheet" href="../stylesheets/tool.css">
+<style>
+
+:root{--bg:#eeece6;--card:#f5f3ed;--alt:#e2ded3;--fg:#232220;--mut:#5c5a52;--line:#c9c4b6;--acc:#4a5a4e;--acc2:#a8623a}
+html{color-scheme:light only}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,sans-serif}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;margin:0}
+.top{background:var(--acc);color:#f5f3ed;display:flex;gap:6px 24px;flex-wrap:wrap;align-items:baseline;justify-content:space-between;padding:12px 18px}
+.top h1{font-size:1.15rem;font-weight:700}
+.top a{color:#f5f3ed;opacity:.88;font-size:.85rem;text-decoration:none;border-bottom:1px solid rgba(245,243,237,.45)}
+.layout{display:grid;grid-template-columns:21.25rem minmax(0,1fr);gap:16px;padding:14px 16px 32px}
+.side{display:flex;flex-direction:column;gap:12px;min-width:0}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.panel h2{font-size:.95rem;font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:8px}
+.panel h2 .n{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--acc);color:#f5f3ed;font-size:.72rem}
+.hint{color:var(--mut);font-size:.78rem;margin:2px 0 8px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
+button,select,input[type=text],input[type=number]{font:inherit;font-size:.85rem;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:4px;padding:.3rem .55rem}
+button{cursor:pointer;background:var(--card)}
+button:hover{border-color:var(--acc)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#f5f3ed}
+button.on{background:var(--alt);border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+button:disabled{opacity:.5;cursor:default}
+.grid2{display:grid;grid-template-columns:auto 1fr 90px;gap:4px 8px;align-items:center;font-size:.82rem}
+.grid2 input{width:100%}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--line)}
+.dot.ok{background:var(--acc)}
+.stage{position:relative;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;height:max(430px,64vh);touch-action:none}
+canvas#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tools{position:absolute;left:8px;top:8px;display:flex;gap:6px;z-index:2}
+.tools button{background:rgba(245,243,237,.94)}
+#loupe{position:absolute;right:8px;top:8px;width:150px;height:150px;border:2px solid var(--acc);border-radius:6px;background:#fff;z-index:2;display:none;image-rendering:pixelated}
+.ro{position:absolute;left:8px;bottom:8px;background:rgba(245,243,237,.94);border:1px solid var(--line);border-radius:4px;padding:2px 8px;font-size:.78rem;color:var(--mut);z-index:2;font-variant-numeric:tabular-nums}
+.drop{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--mut);pointer-events:none;padding:24px}
+.drop b{font-family:"Space Grotesk",Inter,sans-serif;font-size:1.1rem;color:var(--fg)}
+.msg{font-size:.8rem;color:var(--mut);min-height:1.2em}
+.msg.err{color:var(--acc2)}
+.dpanel{margin-top:12px}
+.tw{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:6px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:.8rem;font-variant-numeric:tabular-nums}
+th,td{padding:3px 8px;text-align:right;border-bottom:1px solid var(--line)}
+th{position:sticky;top:0;background:#d6d1c2;font-family:"Space Grotesk",Inter,sans-serif;font-weight:600}
+tbody tr{cursor:pointer}tbody tr.sel{background:rgba(74,90,78,.16)}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.sw{display:inline-block;width:22px;height:22px;border-radius:4px;border:1px solid var(--line);vertical-align:middle;background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/8px 8px}
+label.inl{display:flex;gap:6px;align-items:center;font-size:.82rem}
+.note{color:var(--mut);font-size:.74rem;line-height:1.4;margin-top:10px}
+.panel h2{cursor:pointer;user-select:none;margin-bottom:0}
+.panel h2 .tt{margin-left:auto}
+.panel h2 .chev{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--mut);transition:transform .15s}
+.panel.collapsed h2 .chev{transform:rotate(-90deg)}
+.panel .body{margin-top:6px}
+.panel.collapsed .body{display:none}
+.tt{position:relative;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--mut);font:600 .68rem Inter,sans-serif;cursor:help;flex:none}
+.tt:hover,.tt:focus{border-color:var(--acc);color:var(--acc);outline:none}
+.tt::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);right:-6px;width:260px;padding:8px 10px;background:var(--fg);color:#f5f3ed;border-radius:6px;font:400 .76rem/1.4 Inter,sans-serif;text-align:left;white-space:normal;box-shadow:0 4px 14px rgba(0,0,0,.22);z-index:20;opacity:0;visibility:hidden;transition:opacity .12s;pointer-events:none}
+.tt:hover::after,.tt:focus::after{opacity:1;visibility:visible}
+.top .tt{background:transparent;border-color:rgba(245,243,237,.55);color:#f5f3ed}
+.top .tt:hover,.top .tt:focus{border-color:#fff;color:#fff}
+.top .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.top .bar select,.top .bar button{padding:.2rem .5rem;font-size:.8rem}
+.top .bar button.pri{background:#f5f3ed;color:var(--acc);border-color:#f5f3ed}
+.top .bar label{display:flex;gap:4px;align-items:center;font-size:.8rem}
+.top .bar .msg{color:#f5f3ed;opacity:.9;min-height:0;font-size:.78rem}
+.top{align-items:center}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+
+.stage{position:relative;height:max(520px,76vh)}
+.banner{pointer-events:none;position:absolute;left:50%;top:10px;transform:translateX(-50%);max-width:80%;z-index:3;background:var(--fg);color:#f5f3ed;border-radius:6px;padding:7px 14px;font-size:.84rem;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.banner.err{background:var(--acc2)}
+.panel h2{cursor:pointer;user-select:none;margin-bottom:0}
+.panel h2 .tt{margin-left:auto}
+.panel h2 .chev{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--mut);transition:transform .15s}
+.panel.collapsed h2 .chev{transform:rotate(-90deg)}
+.panel .body{margin-top:6px}.panel.collapsed .body{display:none}
+.tt{position:relative;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--mut);font:600 .68rem Inter,sans-serif;cursor:help;flex:none}
+.tt:hover,.tt:focus{border-color:var(--acc);color:var(--acc);outline:none}
+.tt::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);right:-6px;width:280px;padding:8px 10px;background:var(--fg);color:#f5f3ed;border-radius:6px;font:400 .76rem/1.4 Inter,sans-serif;text-align:left;white-space:normal;box-shadow:0 4px 14px rgba(0,0,0,.22);z-index:20;opacity:0;visibility:hidden;transition:opacity .12s;pointer-events:none}
+.tt:hover::after,.tt:focus::after{opacity:1;visibility:visible}
+.top .tt{background:transparent;border-color:rgba(245,243,237,.55);color:#f5f3ed}
+.top .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.top .bar button{padding:.2rem .5rem;font-size:.8rem}
+.top .bar button.pri{background:#f5f3ed;color:var(--acc);border-color:#f5f3ed}
+.top .bar label{display:flex;gap:4px;align-items:center;font-size:.8rem}
+.top .bar .msg{color:#f5f3ed;opacity:.9;min-height:0;font-size:.78rem}
+.top{align-items:center}
+.side{position:sticky;top:8px;align-self:start;max-height:calc(100vh - 16px);overflow-y:auto;padding-right:2px}
+textarea{width:100%;font:12px/1.35 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:4px;padding:6px;resize:vertical;white-space:pre}
+.pg{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:center;font-size:.82rem;margin:4px 0}.pg input,.pg select{width:100%}
+.g3{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:4px 8px;align-items:center;font-size:.82rem}.g3 input{width:100%}
+canvas.v{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:4px;margin-top:6px}
+table.cvt{width:100%;font-size:.76rem;margin-top:6px}table.cvt th,table.cvt td{padding:2px 5px;text-align:right}table.cvt th:first-child,table.cvt td:first-child{text-align:left}
+table.cvt tr.best td{background:rgba(74,90,78,.18);font-weight:600}table.cvt .err{color:var(--acc2);text-align:left}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}.side{position:static;max-height:none}}
+
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tabs button{padding:.35rem .9rem}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:12px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px 8px 8px;position:relative;min-width:0}
+.card h3{font:600 .86rem "Space Grotesk",Inter,sans-serif;margin:2px 4px 2px;display:flex;align-items:center;gap:6px}
+.card h3 .sp{margin-left:auto}
+.card h3 button{padding:.05rem .4rem;font-size:.72rem}
+.card canvas{width:100%;height:340px;display:block}
+.card.wide{grid-column:1/-1}.card.wide canvas{height:460px}
+.legend{display:flex;gap:4px 14px;flex-wrap:wrap;font-size:.8rem;margin:0 0 10px;color:var(--mut)}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;border:1px solid #232220;vertical-align:-1px;margin-right:4px}
+.legend i.x{border:none;background:none;width:auto;height:auto;font-style:normal;color:#9a968a;font-weight:700;margin-right:3px}
+#tip{position:fixed;z-index:50;pointer-events:none;background:var(--fg);color:#f5f3ed;border-radius:6px;padding:5px 9px;font-size:.76rem;line-height:1.35;display:none;max-width:300px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.chip{display:inline-block;padding:0 7px;border-radius:9px;font-size:.72rem;font-weight:600}
+.chip.ok{background:rgba(74,90,78,.2);color:#3a4a3e}.chip.warn{background:rgba(168,98,58,.2);color:#8a4e2c}.chip.masked{background:#e3dfd2;color:#5c5a52}.chip.excluded{background:#d8c9c2;color:#7a3a2a}
+.rules{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:start;font-size:.8rem}
+.rules .r{display:contents}.rules input[type=number]{width:3.875rem;padding:.1rem .3rem}.rules select{padding:.1rem .2rem;font-size:.76rem}
+.rules .act{display:block;margin-top:2px}
+.sum{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 10px}.sum div{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:.8rem}.sum b{font:700 1.2rem "Space Grotesk",Inter,sans-serif;display:block}
+.tw.tall{max-height:62vh}
+td.l,th.l{text-align:left}
+.pane{display:none}.pane.on{display:block}
+.empty{padding:40px 16px;text-align:center;color:var(--mut)}
+
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:0 0 12px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-width:0}
+.tile small{display:block;color:var(--mut);font-size:.74rem}
+.tile b{font:700 1.5rem "Space Grotesk",Inter,sans-serif;font-variant-numeric:tabular-nums}
+.tile.key{border-left:6px solid var(--acc)}.tile.key2{border-left:6px solid var(--acc2)}
+.seg{display:inline-flex;border:1px solid rgba(245,243,237,.55);border-radius:5px;overflow:hidden}
+.top .bar .seg button{border:0;border-radius:0;background:transparent;color:#f5f3ed;padding:.2rem .7rem}
+.top .bar .seg button.on{background:#f5f3ed;color:var(--acc)}
+.top .bar>button{background:transparent;color:#f5f3ed;border-color:rgba(245,243,237,.55)}
+.top .bar>button:hover{background:#f5f3ed;color:var(--acc)}
+.banner-err{background:var(--acc2);color:#f5f3ed;border-radius:8px;padding:8px 12px;margin:0 0 12px;font-size:.84rem}
+.banner-err ul{margin:4px 0 0 18px;padding:0}
+.cards{grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr))}
+.card canvas{height:300px}
+.svgw{overflow:auto;max-height:960px;padding:4px}
+.svgw svg{display:block}
+.svgw svg .nd{cursor:pointer}
+table.cm{width:auto;margin:6px 0}table.cm th,table.cm td{padding:2px 4px;border:0;text-align:center;background:none;position:static;font:500 .8rem Inter,sans-serif}
+table.cm th{color:var(--mut)}table.cm input{width:4rem}
+table.ed{font-size:.8rem}table.ed th,table.ed td{padding:2px 4px;text-align:left;white-space:nowrap}
+table.ed td input,table.ed td select{font-size:.8rem;padding:.12rem .3rem}
+table.ed td input.nm{width:9.375rem}table.ed td input.fx{width:6.875rem}table.ed td input.sm{width:4rem}
+table.ed td.num{text-align:right;font-variant-numeric:tabular-nums;color:var(--mut)}
+table.ed td.act button{padding:0 .35rem;font-size:.74rem;margin-left:1px}
+table.ed tr.sel td{background:rgba(42,120,214,.12)}
+table.ed tbody tr{cursor:default}
+table.ed td.bad input{border-color:var(--acc2);box-shadow:inset 0 0 0 1px var(--acc2)}
+.ind{display:inline-block}
+.tsym{display:inline-block;width:14px;text-align:center;color:var(--mut)}
+.mut{color:var(--mut);font-size:.76rem;font-weight:400}
+.pol{font-size:.84rem}.pol ol{margin:4px 0 4px 18px;padding:0}.pol li{margin:3px 0}.pol .alt{color:var(--mut);font-size:.78rem}
+.vt td,.vt th{text-align:right}.vt td:first-child,.vt th:first-child{text-align:left}
+.ok{color:#3a4a3e}.warn{color:#8a4e2c}
+.hint .tt::after,.pg .tt::after{right:auto;left:-6px}
+.pg>span{display:flex;align-items:center;gap:4px}
+main{min-width:0}
+.layout[hidden],[hidden]{display:none!important}
+
+.banner-warn{background:#fdf3dc;border:1px solid #fab219;color:#232220;border-radius:8px;padding:6px 12px;margin:0 0 12px;font-size:.82rem}
+.banner-warn div{margin:2px 0}
+.tile b .u{font:500 .8rem Inter,sans-serif;color:var(--mut)}
+.tile small+b+small{margin-top:2px}
+table.ed td input.sm{width:3.375rem}
+table.ed td:first-child{white-space:normal;min-width:110px}
+table.ed td select.dt{width:5.75rem}
+table.ed td .tt{vertical-align:middle}
+table.ed td .tt::after,.tw .tt::after{right:auto;left:-6px}
+table.vt td,table.vt th{white-space:nowrap}
+.layout{grid-template-columns:27.5rem minmax(0,1fr)}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+/* Hints: the sticky sidebar scrolls (overflow-y:auto also clips x) and some "?" sit near the window edges, so the tt-fix script places every hint in fixed position inside the window */
+.tt.ttfix::after{position:fixed!important;left:var(--ttx)!important;right:auto!important;top:var(--tty)!important;bottom:auto!important;width:var(--ttw)!important;margin:0!important;z-index:60}
+</style><script data-goatcounter="https://romaingiboreau.goatcounter.com/count" async src="../javascripts/count.js"></script>
+<style id="rgm-fit-css">
+/* SPDX-License-Identifier: MIT */
+/* Window-fit layout: on a desktop window the page itself never scrolls vertically. The header keeps its height, .layout takes the rest of the window, and each column (left, centre, right) scrolls inside itself when its content is taller than the window. Below 901 px wide (phones) the normal stacked layout is kept. */
+@media (min-width:901px) and (min-height:460px){
+html{overflow-y:hidden}
+.layout{height:calc(100vh - var(--fitTop,60px));min-height:0;overflow:hidden;align-items:stretch;grid-template-rows:minmax(0,1fr)}
+.layout>.side,.layout>.rside{position:static;max-height:none;height:100%;align-self:stretch;overflow-y:auto}
+.layout>.rsz{position:static;align-self:stretch}
+.layout>main{height:100%;min-height:0;align-self:stretch;overflow-y:auto}
+}
+</style><script id="rgm-fit">
+// SPDX-License-Identifier: MIT
+/* --fitTop = distance from the top of the window to the top of the visible .layout (header height, which wraps on narrow windows) */
+(function(){var d=document.documentElement;function f(){var l=[].slice.call(document.querySelectorAll('.layout')).filter(function(e){return e.offsetParent!==null})[0];if(l)d.style.setProperty('--fitTop',Math.round(l.getBoundingClientRect().top+(window.pageYOffset||0))+'px')}
+addEventListener('resize',f);addEventListener('load',f);
+document.addEventListener('DOMContentLoaded',function(){f();var t=document.querySelector('.top');if(t&&window.ResizeObserver)new ResizeObserver(f).observe(t)})})();
+</script><script id="rgm-a11y">
+// SPDX-License-Identifier: MIT
+/* Accessible names for form controls. Source of truth for the <script id="rgm-a11y"> block copied into the tool pages by scripts/sync_a11y.mjs.
+   Every input / select / textarea that has no accessible name (no <label>, aria-label, aria-labelledby or title) gets an aria-label (data-a11y="auto"), taken from
+   its context: table column header + row label, else the text just before it, else the text of its container, else its placeholder, else its id.
+   Nothing visible changes. Controls created later by the page (tables rebuilt with innerHTML) are handled by a MutationObserver. */
+(function(){
+var SKIP={hidden:1,button:1,submit:1,reset:1,image:1};
+function clean(s){return(s||'').replace(/\s+/g,' ').replace(/[?:*]+\s*$/,'').trim()}
+function own(el){ // visible text of el without its controls, hints ("?"), scripts and styles
+  var c=el.cloneNode(true),k=c.querySelectorAll('select,textarea,input,button,script,style,.tt,svg,canvas,option');
+  for(var i=0;i<k.length;i++)k[i].parentNode.removeChild(k[i]);
+  return clean(c.textContent);
+}
+function named(e){
+  if((e.getAttribute('aria-label')||'').trim()||e.getAttribute('aria-labelledby')||(e.title||'').trim())return true;
+  return !!(e.labels&&e.labels.length&&[].some.call(e.labels,function(l){return clean(l.textContent)}));
+}
+function before(e){ // text of the previous siblings, nearest first, stopping at another control
+  var n=e.previousSibling,t='';
+  while(n){
+    if(n.nodeType===3)t=n.textContent+t;
+    else if(n.nodeType===1){
+      if(/^(INPUT|SELECT|TEXTAREA|BUTTON|BR|TABLE)$/.test(n.tagName)&&clean(t))break;
+      if(/^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(n.tagName)){n=n.previousSibling;continue}
+      t=own(n)+' '+t;
+    }
+    if(clean(t))break;
+    n=n.previousSibling;
+  }
+  return clean(t);
+}
+function cellName(e){
+  var td=e.closest('td,th'),tr=td&&td.parentNode,tb=tr&&tr.closest('table');
+  if(!td||!tb)return '';
+  var idx=0,c=td.previousElementSibling;while(c){idx+=c.colSpan||1;c=c.previousElementSibling}
+  var head='',rows=tb.tHead?tb.tHead.rows:[],hr=rows.length?rows[rows.length-1]:null;
+  if(!hr&&tb.rows.length&&tb.rows[0]!==tr&&tb.rows[0].querySelector('th'))hr=tb.rows[0];
+  if(hr){var p=0;for(var i=0;i<hr.cells.length;i++){var w=hr.cells[i].colSpan||1;if(idx>=p&&idx<p+w){head=own(hr.cells[i]);break}p+=w}}
+  var row='',f=tr.cells[0];
+  if(f&&f!==td){row=own(f);if(!row){var fi=f.querySelector('input[type=text],input:not([type]),select');if(fi)row=clean(fi.value||(fi.selectedOptions&&fi.selectedOptions[0]&&fi.selectedOptions[0].text))}}
+  var own1=td.children.length===1?'':before(e);
+  return clean([head,own1,row?'(row '+row+')':''].filter(Boolean).join(' '));
+}
+function nameOf(e){
+  var s=cellName(e);if(s)return s;
+  s=before(e);if(s)return s;
+  if(e.type==='checkbox'||e.type==='radio'){var a=e.nextSibling;s=a&&a.nodeType===3?clean(a.textContent):'';if(s)return s}
+  for(var p=e.parentElement,d=0;p&&d<3&&p!==document.body;p=p.parentElement,d++){s=own(p);if(s&&s.length<=70)return s}
+  if(e.placeholder)return clean(e.placeholder);
+  if(e.type==='file')return 'Open file';
+  return e.id||e.name||e.type||e.tagName.toLowerCase();
+}
+function run(root){
+  var a=(root||document).querySelectorAll('input,select,textarea');
+  for(var i=0;i<a.length;i++){var e=a[i];
+    if(SKIP[e.type]||named(e))continue;
+    var s=nameOf(e);if(s.length>90)s=s.slice(0,87)+'…';
+    e.setAttribute('aria-label',s);e.setAttribute('data-a11y','auto');
+  }
+}
+var tm=0;function later(){clearTimeout(tm);tm=setTimeout(function(){run()},120)}
+function start(){run();new MutationObserver(later).observe(document.body,{childList:true,subtree:true})}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+window.RGA11Y={run:run};
+})();
+</script><script src="../javascripts/figexport.js" defer></script>
+</head><body>
+<div class="top"><h1>CO2 storage capacity</h1>
+ <div class="bar"><span class="seg" id="uSeg"><button data-u="metric" class="on">Metric</button><button data-u="field">Field</button></span>
+  <button id="bEx" title="Load the example: a saline formation with the DOE-NETL efficiency of clastic rocks">Example</button>
+  <button id="bSave" title="Save every input of the page as a JSON file">Save</button><button id="bOpen" title="Open a file saved by this page">Open…</button><input type="file" id="fOpen" accept=".json,application/json" hidden>
+  <button id="bCsv" title="Inputs, reservoir conditions, percentiles and exceedance curve as CSV">Results CSV</button><span class="msg" id="topMsg"></span>
+  <span class="tt" tabindex="0" data-tip="Everything runs locally in your browser. Screening estimate of the mass of CO2 that a saline formation, a structural or stratigraphic trap or a depleted oil or gas field could store: pore volume × CO2 density at reservoir pressure and temperature × an efficiency or capacity coefficient. The CO2 density comes from the Span & Wagner (1996) equation of state. Each input can be uncertain (triangular, uniform, lognormal, three-point); a seeded Monte Carlo gives P90 / P50 / P10 and the mean in Mt CO2.">?</span></div>
+ <a href="https://romaingiboreau.github.io/My_Website/tools/">← All tools</a></div>
+
+<div class="layout">
+<aside class="side">
+ <section class="panel"><h2><span class="n">1</span>Storage case<span class="tt" tabindex="0" data-tip="Saline formation: DOE-NETL volumetric method, G = A·h·φ·ρ·E (Goodman et al. 2011), E the fraction of the pore volume filled by CO2. Structural or stratigraphic trap: CSLF method, M = A·h·φ·(1 − Swirr)·Cc·ρ (Bachu et al. 2007). Depleted field: CSLF method, the pore volume freed by production refilled with CO2, from produced oil or gas or from the reservoir geometry.">?</span><i class="chev"></i></h2>
+  <div class="body"><div class="pg"><span>Case</span><select id="sMode"><option value="saline">Saline formation (DOE-NETL)</option><option value="trap">Structural / stratigraphic trap (CSLF)</option><option value="depleted">Depleted oil or gas field (CSLF)</option></select></div>
+  <div class="pg" id="rowDep"><span>Depleted field from</span><select id="sDep"><option value="oil">produced oil (Np, Bo)</option><option value="gas">produced gas (Gp, Z)</option><option value="geom">reservoir geometry (A, h, φ, Sw, Rf)</option></select></div>
+  <div class="pg" id="rowEff"><span>Efficiency E<span class="tt" tabindex="0" data-tip="Published storage efficiency of saline formations (Goodman et al. 2011), 10th / 50th / 90th percentiles by lithology, entered as a three-point distribution (P90 = low = their 10th percentile). Table 8: regional scale, all terms (area and thickness net-to-gross, porosity, displacement). Table 13: formation scale, net-to-gross terms fixed at their P50. Table 14: site scale, fixed at their P90. These E apply to the total area, GROSS thickness and TOTAL porosity: keep N/G = 1.">?</span></span><select id="sEff"><option value="t8|clastic">Table 8 regional · clastics</option><option value="t8|dolomite">Table 8 regional · dolomite</option><option value="t8|limestone">Table 8 regional · limestone</option><option value="t13|clastic">Table 13 formation · clastics</option><option value="t13|dolomite">Table 13 formation · dolomite</option><option value="t13|limestone">Table 13 formation · limestone</option><option value="t14|clastic">Table 14 site · clastics</option><option value="t14|dolomite">Table 14 site · dolomite</option><option value="t14|limestone">Table 14 site · limestone</option><option value="custom">Custom (type E below)</option></select></div>
+  <div id="rowC" class="pg"></div>
+  <div class="msg" id="m1"></div></div></section>
+ <section class="panel"><h2><span class="n">2</span>Pressure and temperature<span class="tt" tabindex="0" data-tip="From depth: P = 0.101325 MPa + pressure gradient × depth (hydrostatic, the same gradient over the water column), T = seabed (or ground) temperature + geothermal gradient × (depth − water depth). Depth is measured from sea level offshore (from the ground onshore, water depth 0) to the middle of the storage unit. Or type P and T directly. Pure CO2 is assumed (no impurities, no water).">?</span><i class="chev"></i></h2>
+  <div class="body"><div class="pg"><span>Conditions</span><select id="pSrc"><option value="grad">from depth and gradients</option><option value="typed">typed P and T</option></select></div>
+  <div id="pGrad"><div class="pg"><span>Depth (mid unit)</span><input type="text" id="pZ" inputmode="decimal"><span>Water depth</span><input type="text" id="pWd" inputmode="decimal"><span>Seabed / ground T</span><input type="text" id="pTs" inputmode="decimal">
+   <span>Geothermal gradient</span><input type="text" id="pGT" inputmode="decimal"><span>Pressure gradient<span class="tt" tabindex="0" data-tip="Hydrostatic gradient of the formation water: about 9.8 MPa/km for fresh water, 10.0 to 10.5 MPa/km for brines (0.433 to 0.465 psi/ft). Use the measured initial pressure of the formation when you have it (typed P and T), especially when it is over- or under-pressured.">?</span></span><input type="text" id="pGP" inputmode="decimal"></div>
+   <label class="inl"><input type="checkbox" id="pUnc"> gradients uncertain (rows added to the inputs)</label></div>
+  <div id="pTyped" class="pg"><span>Pressure P</span><input type="text" id="pP" inputmode="decimal"><span>Temperature T</span><input type="text" id="pT" inputmode="decimal"></div>
+  <div id="rowPmax" class="pg"><span>Max pressure (optional)<span class="tt" tabindex="0" data-tip="CSLF Eq. 11: the pressure in a filled trap lies between the initial pressure and a maximum injection pressure (fracture or caprock entry pressure, regulatory limit). With a maximum pressure the P50 case is also given at the CO2 density of that pressure, same temperature.">?</span></span><input type="text" id="pMax" inputmode="decimal" placeholder="empty: none"></div>
+  <div class="msg" id="m2"></div></div></section>
+ <section class="panel"><h2><span class="n">3</span>Inputs and uncertainty<span class="tt" tabindex="0" data-tip="Each input is fixed or follows a distribution: triangular (min, mode, max), uniform (min, max), lognormal through P90 and P10, or three-point (P90, P50, P10: a lognormal with a different spread on each side of the median, which honours all three values). P90 is the LOW value (90 % chance to be exceeded), P10 the high value. Inputs are independent. Decimal comma accepted; fractions may be typed in % (25 %).">?</span><i class="chev"></i></h2>
+  <div class="body"><div class="tw" style="max-height:none;overflow:visible"><table class="ed" id="vTab"></table></div>
+  <div class="pg"><span>Monte Carlo samples</span><input type="text" id="mN" inputmode="numeric"><span>Seed</span><input type="text" id="mSeed" inputmode="numeric"></div>
+  <div class="msg" id="m3"></div></div></section>
+</aside>
+<main>
+ <div class="banner-err" id="eBan" hidden></div>
+ <div class="banner-warn" id="wBan" hidden></div>
+ <div class="tiles" id="tiles"></div>
+ <div class="cards">
+  <div class="card"><h3>Exceedance curve<span class="tt" tabindex="0" data-tip="Probability that the storage capacity exceeds a value, from the Monte Carlo samples. P90 (low), P50 and P10 (high) are marked; the dashed line is the mean.">?</span><span class="sp"></span><button data-png="cvExc">PNG</button></h3><canvas id="cvExc"></canvas></div>
+  <div class="card"><h3>Histogram<span class="sp"></span><button data-png="cvHist">PNG</button></h3><canvas id="cvHist"></canvas></div>
+  <div class="card"><h3>Tornado<span class="tt" tabindex="0" data-tip="Capacity when one input at a time is set to its P90 (low value) and its P10 (high value), every other input at its P50. The centre line is the capacity with all inputs at P50. With gradients uncertain the CO2 density is recomputed.">?</span><span class="sp"></span><button data-png="cvTor">PNG</button></h3><canvas id="cvTor"></canvas></div>
+  <div class="card"><h3 id="rhoTitle">CO2 density against depth<span class="tt" tabindex="0" data-tip="Density of pure CO2 (Span & Wagner 1996) along the pressure and temperature of the gradients. Dashed lines: depth where the pressure reaches the critical pressure (7.38 MPa) and where the temperature reaches the critical temperature (31.0 °C); below both CO2 is supercritical (shaded). The dot is the storage unit. With uncertain gradients the thin dashed curves use the low and high gradients.">?</span><span class="sp"></span><button data-png="cvRho">PNG</button></h3><canvas id="cvRho"></canvas></div>
+ </div>
+ <div class="card" style="margin-top:12px"><h3>Percentiles of the inputs and of the result<span class="tt" tabindex="0" data-tip="P90 / P50 / P10 and mean of each input from its distribution (analytic), and of the CO2 density and the capacity from the Monte Carlo samples. The capacity of the inputs at P50 is not the P50 of the capacity: a product of uncertain inputs is skewed.">?</span></h3><div class="tw" style="max-height:none" id="rTab"></div></div>
+</main></div>
+<div id="tip"></div>
+
+<script id="co2-core">
+// Pure core of the CO2 storage capacity page: number decoding, CO2 density from the Span & Wagner (1996) equation of state,
+// pressure and temperature from depth, volumetric capacity (DOE-NETL saline formations; CSLF traps and depleted fields),
+// input distributions, seeded Monte Carlo, percentiles, tornado, unit conversions.
+window.CO2=(function(){
+'use strict';
+// ---- numbers (shared contract A, for typed fields): '0,3', '1 234,5', '1,234.5', '1.234,5', '30 %', '1e-3', unicode minus
+function parseNumber(text){
+  if(typeof text==='number')return isFinite(text)?{value:text,kind:'ok'}:{value:null,kind:'missing'};
+  let s=String(text==null?'':text).replace(/[−–]/g,'-').replace(/[   ]/g,' ').trim();
+  if(/^(|-+|n\.?d\.?|na|n\/a|nan|null)$/i.test(s))return{value:null,kind:'missing'};
+  s=s.replace(/\s+/g,'');let pct=false;if(/%$/.test(s)){pct=true;s=s.slice(0,-1)}
+  const k=v=>({value:pct?v/100:v,kind:'ok'});
+  if(/^[-+]?\d{1,3}(\.\d{3})+,\d+$/.test(s))return k(+s.replace(/\./g,'').replace(',','.'));
+  // '0,125' and '-0,250' are decimal commas (a thousands group never starts with a lone 0)
+  if(/^[-+]?0,\d+$/.test(s))return k(+s.replace(',','.'));
+  if(/^[-+]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)){if(/^[-+]?\d{1,3},\d{3}$/.test(s))return Object.assign(k(+s.replace(',','')),{ambiguous:true});return k(+s.replace(/,/g,''))}
+  if(/^[-+]?\d*,\d+$/.test(s))return k(+s.replace(',','.'));
+  return /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(s)?k(+s):{value:null,kind:'text'}}
+
+// ---- Span & Wagner (1996), J. Phys. Chem. Ref. Data 25, 1509: residual part of the Helmholtz energy, Eq. (6.5), Table 31
+const SW={R:188.9241/* J/(kg K) */,Tc:304.1282/* K */,rhoc:467.6/* kg/m3 */,pc:7.3773/* MPa, Eq. (3.6) */,Tt:216.592,pt:0.51795};
+const nI=[0.38856823203161,2.9385475942740,-5.5867188534934,-0.76753199592477,0.31729005580416,0.54803315897767,0.12279411220335,
+ 2.1658961543220,1.5841735109724,-0.23132705405503,0.058116916431436,-0.55369137205382,0.48946615909422,-0.024275739843501,0.062494790501678,
+ -0.12175860225246,-0.37055685270086,-0.016775879700426,-0.11960736637987,-0.045619362508778,0.035612789270346,-0.0074427727132052,
+ -0.0017395704902432,-0.021810121289527,0.024332166559236,-0.037440133423463,0.14338715756878,-0.13491969083286,-0.023151225053480,
+ 0.012363125492901,0.0021058321972940,-0.00033958519026368,0.0055993651771592,-0.00030335118055646,
+ -213.65488688320,26641.569149272,-24027.212204557,-283.41603423999,212.47284400179,
+ -0.66642276540751,0.72608632349897,0.055068668612842];
+const dI=[1,1,1,1,2,2,3, 1,2,4,5,5,5,6,6,6,1,1,4,4,4,7,8,2,3,3,5,5,6,7,8,10,4,8, 2,2,2,3,3];
+const tI=[0,0.75,1,2,0.75,2,0.75, 1.5,1.5,2.5,0,1.5,2,0,1,2,3,6,3,6,8,6,0,7,12,16,22,24,16,24,8,2,28,14, 1,0,1,3,3];
+const cI=[0,0,0,0,0,0,0, 1,1,1,1,1,1,1,1,1,2,2,2,2,2,2,2,3,3,3,4,4,4,4,4,4,5,6];
+const gAl=[25,25,25,15,20],gBe=[325,300,300,275,275],gGa=[1.16,1.19,1.19,1.25,1.22];// epsilon = 1 for i = 35..39
+const xa=[3.5,3.5,3.0],xb=[0.875,0.925,0.875],xbe=[0.3,0.3,0.3],xA=[0.7,0.7,0.7],xB=[0.3,0.3,1.0],xC=[10,10,12.5],xD=[275,275,275];
+// phi^r and its derivative in delta
+function phir(d,t){let f=0,fd=0;
+  for(let i=0;i<7;i++){const v=nI[i]*Math.pow(d,dI[i])*Math.pow(t,tI[i]);f+=v;fd+=v*dI[i]/d}
+  for(let i=7;i<34;i++){const dc=Math.pow(d,cI[i]),v=nI[i]*Math.pow(d,dI[i])*Math.pow(t,tI[i])*Math.exp(-dc);f+=v;fd+=v*(dI[i]-cI[i]*dc)/d}
+  for(let i=34;i<39;i++){const k=i-34,v=nI[i]*Math.pow(d,dI[i])*Math.pow(t,tI[i])*Math.exp(-gAl[k]*(d-1)*(d-1)-gBe[k]*(t-gGa[k])*(t-gGa[k]));f+=v;fd+=v*(dI[i]/d-2*gAl[k]*(d-1))}
+  for(let k=0;k<3;k++){const n=nI[39+k],q=(d-1)*(d-1),th=(1-t)+xA[k]*Math.pow(q,1/(2*xbe[k])),De=th*th+xB[k]*Math.pow(q,xa[k]),ps=Math.exp(-xC[k]*q-xD[k]*(t-1)*(t-1));
+    if(!(De>0))continue;// Delta = 0 only exactly at the critical point, where this term and its derivative vanish
+    const Db=Math.pow(De,xb[k]),dDe=(d-1)*(xA[k]*th*2/xbe[k]*Math.pow(q,1/(2*xbe[k])-1)+2*xB[k]*xa[k]*Math.pow(q,xa[k]-1)),dDb=xb[k]*Math.pow(De,xb[k]-1)*dDe,psd=-2*xC[k]*(d-1)*ps;
+    f+=n*Db*d*ps;fd+=n*(Db*(ps+d*psd)+dDb*d*ps)}
+  return{f,fd}}
+// pressure in MPa from density (kg/m3) and temperature (K): p = rho R T (1 + delta phi^r_delta)
+function pressure(rho,T){const d=rho/SW.rhoc,r=phir(d,SW.Tc/T);return rho*SW.R*T*(1+d*r.fd)/1e6}
+// Gibbs energy / RT up to a function of T only (to choose the stable root below Tc): ln(delta) + phi^r + delta phi^r_delta
+function gRes(rho,T){const d=rho/SW.rhoc,r=phir(d,SW.Tc/T);return Math.log(d)+r.f+d*r.fd}
+function solveBr(P,T,lo,hi){// root of p(rho) − P in [lo, hi] (sign change), Illinois false position
+  let flo=pressure(lo,T)-P,fhi=pressure(hi,T)-P,side=0;
+  for(let it=0;it<200;it++){const x=(lo*fhi-hi*flo)/(fhi-flo),fx=pressure(x,T)-P;
+    if(Math.abs(fx)<=1e-11*P||Math.abs(hi-lo)<1e-10*x)return x;
+    if((fx>0)===(fhi>0)){hi=x;fhi=fx;if(side===1)flo/=2;side=1}else{lo=x;flo=fx;if(side===-1)fhi/=2;side=-1}}
+  return(lo+hi)/2}
+// density (kg/m3) of pure CO2 at P (MPa) and T (K); phase: 'supercritical' | 'gas' | 'liquid'
+function density(P,T){
+  if(!(P>0)||!isFinite(P))return{err:'pressure must be > 0'};if(!(T>0)||!isFinite(T))return{err:'temperature must be > 0 K'};
+  if(T<SW.Tt)return{err:'temperature '+(T-273.15).toFixed(1)+' °C is below the triple point of CO2 (−56.6 °C): outside the equation of state'};
+  if(T>1100)return{err:'temperature above 1100 K: outside the range of the equation of state'};
+  if(P>800)return{err:'pressure above 800 MPa: outside the range of the equation of state'};
+  let rho;
+  if(T>=SW.Tc){let hi=200;while(pressure(hi,T)<P&&hi<1600)hi*=1.5;if(pressure(hi,T)<P)return{err:'no density found'};rho=solveBr(P,T,1e-9,hi)}
+  else{// below Tc: the vapour root on the branch that rises from rho = 0 and the liquid root on the branch that falls back from
+    // high density, both with dp/drho > 0 all along (the spurious loops of the equation inside the two-phase region are never used);
+    // when both exist, the stable one has the lower Gibbs energy
+    const g=[];for(let i=0;i<=200;i++){const r=i<=60?Math.exp(Math.log(.02)+(Math.log(80)-Math.log(.02))*i/60):80+(1600-80)*(i-60)/140;g.push([r,pressure(r,T)-P])}
+    let vap=null,liq=null;
+    for(let i=1;i<g.length;i++){if(g[i][1]<g[i-1][1])break;if(g[i-1][1]<0&&g[i][1]>=0){vap=solveBr(P,T,g[i-1][0],g[i][0]);break}}
+    if(g[g.length-1][1]<0)return{err:'pressure too high for this temperature'};
+    for(let i=g.length-2;i>=0;i--){if(g[i][1]>g[i+1][1])break;if(g[i][1]<0&&g[i+1][1]>=0){liq=solveBr(P,T,g[i][0],g[i+1][0]);break}}
+    if(vap==null&&liq==null)return{err:'no density found'};
+    rho=vap==null?liq:liq==null?vap:(gRes(vap,T)<=gRes(liq,T)?vap:liq)}
+  const phase=T>=SW.Tc?(P>=SW.pc?'supercritical':'gas'):(rho>SW.rhoc?'liquid':'gas');
+  return{rho,phase}}
+
+// ---- pressure and temperature from depth. z: depth below sea level (offshore) or ground (onshore), m; wd: water depth, m
+// P = 0.101325 MPa + gP·z (hydrostatic, the same gradient for the water column); T = Ts + gT·(z − wd) (Ts: seabed or ground temperature)
+const PATM=0.101325;
+function conditions(o){// o: {z, wd, Ts (°C), gT (°C/km), gP (MPa/km)}
+  const wd=o.wd||0;return{P:PATM+o.gP*o.z/1000,T:o.Ts+o.gT*Math.max(0,o.z-wd)/1000}}// T in °C
+function profile(o,zs){return zs.map(z=>{const c=conditions(Object.assign({},o,{z})),r=z<(o.wd||0)?{err:'water'}:density(c.P,c.T+273.15);return{z,P:c.P,T:c.T,rho:r.err?NaN:r.rho,phase:r.phase}})}
+// depth where P reaches pc and T reaches Tc
+function critDepths(o){const wd=o.wd||0;return{zP:(SW.pc-PATM)/o.gP*1000,zT:o.gT>0?wd+(SW.Tc-273.15-o.Ts)/o.gT*1000:Infinity}}
+
+// ---- capacity formulas. x: values in SI (A m2, h m, fractions, np/gp m3 at surface, viw/vpw m3 at reservoir conditions), rho kg/m3; result kg
+// saline  (Goodman et al. 2011, Eq. 2):         G = A·h·NG·phi·rho·E
+// trap    (Bachu et al. 2007 CSLF, Eqs. 9–10):  M = A·h·NG·phi·(1 − Swirr)·Cc·rho
+// geom    (CSLF Eq. 6, × Ce of Eq. 8):          M = rho·[Rf·A·h·NG·phi·(1 − Sw) − Viw + Vpw]·Ce
+// oil     (CSLF Eq. 5, × Ce):                   M = rho·[Np·Bo − Viw + Vpw]·Ce   (Np = Rf·OOIP at surface; Bo reservoir/surface volume)
+// gas     (CSLF Eq. 4, × Ce):                   M = rho·Gp·(1 − FIG)·Bg·Ce, Bg = Ps·Zr·Tr / (Pr·Zs·Ts), Ps 0.101325 MPa, Ts 288.15 K, Zs 1
+const STD={Ps:0.101325,Ts:288.15};
+function capacity(mode,x,rho,c){c=c||{};
+  switch(mode){
+    case'saline':return x.A*x.h*x.ng*x.phi*rho*x.E;
+    case'trap':return x.A*x.h*x.ng*x.phi*(1-x.sw)*x.cc*rho;
+    case'geom':return rho*(x.rf*x.A*x.h*x.ng*x.phi*(1-x.sw)-(c.viw||0)+(c.vpw||0))*x.cc;
+    case'oil':return rho*(x.np*x.bo-(c.viw||0)+(c.vpw||0))*x.cc;
+    case'gas':return rho*x.gp*(1-(c.fig||0))*bg(x.z,c.P,c.T)*x.cc;}
+  return NaN}
+function bg(Z,P,TC){return STD.Ps*Z*(TC+273.15)/(P*1*STD.Ts)}// reservoir m3 per surface m3
+const MODEVARS={saline:['A','h','ng','phi','E'],trap:['A','h','ng','phi','sw','cc'],geom:['A','h','ng','phi','sw','rf','cc'],oil:['np','bo','cc'],gas:['gp','z','cc']};
+
+// ---- distributions. d: {t:'fixed'|'uniform'|'tri'|'logn'|'p3', v:[...]} ; logn v = [P90, P10] and p3 v = [P90, P50, P10]
+// (P90 = 90 % chance to be exceeded = the LOW value, petroleum convention)
+const Z90=1.2815515655446004;
+function erfc(x){const z=Math.abs(x),t=1/(1+.5*z),r=t*Math.exp(-z*z-1.26551223+t*(1.00002368+t*(.37409196+t*(.09678418+t*(-.18628806+t*(.27886807+t*(-1.13520398+t*(1.48851587+t*(-.82215223+t*.17087277)))))))));return x>=0?r:2-r}
+const Phi=x=>.5*erfc(-x/Math.SQRT2);
+function checkDist(d,o){o=o||{};const v=d.v,e=[];const fin=v.every(x=>typeof x==='number'&&isFinite(x));if(!fin)return['a value is missing or not a number'];
+  switch(d.t){case'fixed':break;
+    case'uniform':if(!(v[0]<v[1]))e.push('min must be below max');break;
+    case'tri':if(!(v[0]<=v[1]&&v[1]<=v[2]&&v[0]<v[2]))e.push('needs min ≤ mode ≤ max and min < max');break;
+    case'logn':if(!(v[0]>0&&v[0]<v[1]))e.push('needs 0 < P90 < P10 (P90 is the low value)');break;
+    case'p3':if(!(v[0]>0&&v[0]<v[1]&&v[1]<v[2]))e.push('needs 0 < P90 < P50 < P10 (P90 is the low value)');break;
+    default:e.push('unknown distribution')}
+  if(!e.length){const lo=d.t==='fixed'?v[0]:v[0],hi=d.t==='fixed'?v[0]:v[v.length-1];
+    if(o.min!=null&&lo<o.min)e.push('below '+o.min);if(o.max!=null&&hi>o.max&&!(d.t==='logn'||d.t==='p3'))e.push('above '+o.max);
+    if((d.t==='logn'||d.t==='p3')&&o.max!=null&&v[v.length-1]>o.max)e.push('P10 above '+o.max);
+    if(o.pos&&lo<=0)e.push('must be > 0')}
+  return e}
+function lnPar(d){if(d.t==='logn'){const mu=(Math.log(d.v[0])+Math.log(d.v[1]))/2;return{mu,sL:(Math.log(d.v[1])-Math.log(d.v[0]))/(2*Z90)}}
+  const mu=Math.log(d.v[1]);return{mu,sL:(mu-Math.log(d.v[0]))/Z90,sH:(Math.log(d.v[2])-mu)/Z90}}
+// quantile at non-exceedance probability u (u = 0.1 gives the P90 low value)
+function quantile(d,u,zu){const v=d.v;switch(d.t){
+  case'fixed':return v[0];case'uniform':return v[0]+(v[1]-v[0])*u;
+  case'tri':{const[a,m,b]=v,F=(m-a)/(b-a);return u<F?a+Math.sqrt(u*(b-a)*(m-a)):b-Math.sqrt((1-u)*(b-a)*(b-m))}
+  case'logn':{const p=lnPar(d);return Math.exp(p.mu+p.sL*zu)}
+  case'p3':{const p=lnPar(d);return Math.exp(p.mu+(zu<0?p.sL:p.sH)*zu)}}return NaN}
+const zOf=u=>u===.5?0:u===.1?-Z90:u===.9?Z90:NaN;
+const q50=d=>quantile(d,.5,0),qLow=d=>quantile(d,.1,-Z90),qHigh=d=>quantile(d,.9,Z90);
+function mean(d){const v=d.v;switch(d.t){case'fixed':return v[0];case'uniform':return(v[0]+v[1])/2;case'tri':return(v[0]+v[1]+v[2])/3;
+  case'logn':{const p=lnPar(d);return Math.exp(p.mu+p.sL*p.sL/2)}
+  case'p3':{const p=lnPar(d);return Math.exp(p.mu)*(Math.exp(p.sL*p.sL/2)*Phi(-p.sL)+Math.exp(p.sH*p.sH/2)*Phi(p.sH))}}return NaN}
+function rng(seed){let a=(seed>>>0)||1;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296}}
+function normal(R){let u=0;while(u<=1e-300)u=R();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*R())}
+function sample(d,R){if(d.t==='fixed')return d.v[0];if(d.t==='uniform'||d.t==='tri')return quantile(d,R());return quantile(d,NaN,normal(R))}
+const pct=(sorted,p)=>{const n=sorted.length;if(!n)return NaN;const h=(n-1)*p,i=Math.floor(h);return i+1<n?sorted[i]+(h-i)*(sorted[i+1]-sorted[i]):sorted[n-1]};
+
+// ---- the model. m: {mode, vars:{key:dist (SI)}, pt:{src:'grad'|'typed', z, wd, Ts, gT:dist?, gP:dist?, P, T}, c:{viw,vpw,fig}, n, seed, frac:{key:true}}
+// conditions of one draw
+function condOf(m,gT,gP){if(m.pt.src==='typed')return{P:m.pt.P,T:m.pt.T};return conditions({z:m.pt.z,wd:m.pt.wd,Ts:m.pt.Ts,gT,gP})}
+function evalOne(m,x,gT,gP,cache){const pt=condOf(m,gT,gP);let r;const key=pt.P.toFixed(6)+'|'+pt.T.toFixed(5);
+  if(cache&&cache.has(key))r=cache.get(key);else{r=density(pt.P,pt.T+273.15);if(cache&&cache.size<50000)cache.set(key,r)}
+  if(r.err)return{err:r.err,P:pt.P,T:pt.T};const c=Object.assign({},m.c,{P:pt.P,T:pt.T});return{G:capacity(m.mode,x,r.rho,c),rho:r.rho,phase:r.phase,P:pt.P,T:pt.T}}
+function keysOf(m){const k=MODEVARS[m.mode].slice();if(m.pt.src==='grad'&&m.pt.gUnc){k.push('gT','gP')}return k}
+function distOf(m,k){return k==='gT'?m.pt.gTd:k==='gP'?m.pt.gPd:m.vars[k]}
+// deterministic case with every input at a chosen quantile (u = 0.5 by default) or at its mean
+function caseAt(m,pick){const x={};for(const k of MODEVARS[m.mode])x[k]=pick(m.vars[k],k);
+  const gT=m.pt.src==='grad'?(m.pt.gUnc?pick(m.pt.gTd,'gT'):m.pt.gT):0,gP=m.pt.src==='grad'?(m.pt.gUnc?pick(m.pt.gPd,'gP'):m.pt.gP):0;
+  return Object.assign(evalOne(m,x,gT,gP),{x,gT,gP})}
+function base(m){return caseAt(m,d=>q50(d))}
+function tornado(m){const b=base(m),out=[];if(b.err)return{err:b.err};
+  for(const k of keysOf(m)){const d=distOf(m,k);if(d.t==='fixed')continue;
+    const lo=caseAt(m,(dd,kk)=>kk===k?qLow(dd):q50(dd)),hi=caseAt(m,(dd,kk)=>kk===k?qHigh(dd):q50(dd));
+    out.push({k,low:lo.G,high:hi.G,vLow:qLow(d),vHigh:qHigh(d),swing:Math.abs(hi.G-lo.G)})}
+  out.sort((a,b)=>b.swing-a.swing);return{base:b.G,bars:out}}
+function monteCarlo(m){const n=Math.max(100,Math.min(200000,Math.round(m.n||10000))),R=rng(m.seed),keys=MODEVARS[m.mode],cache=new Map();
+  const G=new Float64Array(n),RHO=new Float64Array(n),clip={},xs={};let err=null,neg=0,phases={};
+  for(const k of keysOf(m))xs[k]=new Float64Array(n);
+  for(let i=0;i<n;i++){const x={};
+    for(const k of keys){let v=sample(m.vars[k],R);if(m.frac&&m.frac[k]&&v>1){v=1;clip[k]=(clip[k]||0)+1}x[k]=v;xs[k][i]=v}
+    let gT=m.pt.gT,gP=m.pt.gP;if(m.pt.src==='grad'&&m.pt.gUnc){gT=sample(m.pt.gTd,R);gP=sample(m.pt.gPd,R);xs.gT[i]=gT;xs.gP[i]=gP}
+    const r=evalOne(m,x,gT,gP,cache);if(r.err){err=r.err+' (P '+r.P.toFixed(2)+' MPa, T '+r.T.toFixed(1)+' °C)';break}
+    G[i]=r.G;RHO[i]=r.rho;if(r.G<0)neg++;phases[r.phase]=(phases[r.phase]||0)+1}
+  if(err)return{err};
+  const s=Array.from(G).sort((a,b)=>a-b);let sum=0;for(const v of G)sum+=v;const mu=sum/n;let ss=0;for(const v of G)ss+=(v-mu)*(v-mu);
+  const r=Array.from(RHO).sort((a,b)=>a-b);
+  return{n,G,sorted:s,mean:mu,sd:Math.sqrt(ss/(n-1)),p90:pct(s,.1),p50:pct(s,.5),p10:pct(s,.9),rho:{p90:pct(r,.1),p50:pct(r,.5),p10:pct(r,.9)},clip,neg,phases,xs}}
+// exceedance points (contract D style): [pExceed, value]
+const EXC=[.99,.95,.9,.85,.8,.75,.7,.6,.5,.4,.3,.25,.2,.15,.1,.05,.03,.02,.01,.005,.001];
+function exceedance(sorted){return EXC.map(p=>[p,pct(sorted,1-p)])}
+
+// ---- units: display value × f = SI (T is affine)
+const UNITS={
+  area:{metric:['km²',1e6],field:['acres',4046.8564224]},
+  len:{metric:['m',1],field:['ft',.3048]},
+  P:{metric:['MPa',1],field:['psi',.006894757293168361]},
+  T:{metric:['°C',1],field:['°F',5/9]},
+  gT:{metric:['°C/km',1],field:['°F/100 ft',(5/9)/30.48*1000]},
+  gP:{metric:['MPa/km',1],field:['psi/ft',.006894757293168361/.3048*1000]},
+  volO:{metric:['10⁶ m³',1e6],field:['MMbbl',158987.294928]},
+  volG:{metric:['10⁹ m³',1e9],field:['Bcf',28316846.592]},
+  volW:{metric:['10⁶ m³',1e6],field:['MMbbl',158987.294928]},
+  frac:{metric:['fraction',1],field:['fraction',1]},none:{metric:['',1],field:['',1]}};
+function toSI(kind,sys,v){if(kind==='T')return sys==='field'?(v-32)*5/9:v;return v*UNITS[kind][sys][1]}
+function fromSI(kind,sys,v){if(kind==='T')return sys==='field'?v*9/5+32:v;return v/UNITS[kind][sys][1]}
+
+// ---- published efficiency factors for saline formations, Goodman et al. (2011): 10th / 50th / 90th percentiles of E (fractions)
+// Table 8 (regional, all terms), Table 13 (formation scale, Monte Carlo, E_An/At and E_hn/hg fixed at P50), Table 14 (site scale, fixed at P90)
+const EFF={
+  t8:{clastic:[.0051,.020,.054],dolomite:[.0064,.022,.055],limestone:[.0040,.015,.041]},
+  t13:{clastic:[.012,.024,.041],dolomite:[.020,.027,.036],limestone:[.013,.020,.028]},
+  t14:{clastic:[.031,.061,.10],dolomite:[.051,.069,.092],limestone:[.035,.052,.073]}};
+
+return{parseNumber,SW,phir,pressure,gRes,density,PATM,conditions,profile,critDepths,capacity,bg,STD,MODEVARS,
+  checkDist,quantile,q50,qLow,qHigh,mean,Phi,erfc,rng,normal,sample,pct,base,caseAt,tornado,monteCarlo,keysOf,distOf,EXC,exceedance,UNITS,toSI,fromSI,EFF,Z90};
+})();
+</script>
+<script>
+(function(){
+'use strict';
+const K=window.CO2,$=id=>document.getElementById(id);
+const PAL=['#2a78d6','#eb6834','#1baf7a','#eda100','#e87ba4','#008300','#6250d6','#e34948'],INK='#232220',MUT='#5c5a52',GRID='#e4e0d6';
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fg=x=>isFinite(x)?(Math.abs(x)>=1e5?Math.round(x).toLocaleString('en-US'):(+x.toPrecision(3)).toString()):'—';
+const f4=x=>isFinite(x)?(+x.toPrecision(4)).toString():'';
+const rgba=(hex,a)=>`rgba(${parseInt(hex.slice(1,3),16)},${parseInt(hex.slice(3,5),16)},${parseInt(hex.slice(5,7),16)},${a})`;
+
+// ---------------- variables
+const VARS={A:{l:'Area A',k:'area'},h:{l:'Thickness h',k:'len'},ng:{l:'Net-to-gross N/G',k:'frac'},phi:{l:'Porosity φ',k:'frac'},E:{l:'Efficiency E',k:'frac'},
+  sw:{l:'Water saturation Sw',k:'frac'},rf:{l:'Recovery factor Rf',k:'frac'},cc:{l:'Capacity coefficient',k:'frac'},
+  np:{l:'Produced oil Np',k:'volO'},bo:{l:'Oil FVF Bo',k:'none'},gp:{l:'Produced gas Gp',k:'volG'},z:{l:'Gas factor Zr',k:'none'},
+  gT:{l:'Geothermal gradient',k:'gT'},gP:{l:'Pressure gradient',k:'gP'}};
+const TIP={A:'Area of the storage unit (saline formation: total area of the formation assessed; trap: area within the spill point; field: productive area).',
+  h:'Saline formation with a Goodman efficiency: GROSS thickness (the efficiency contains the net-to-gross). Trap and field: thickness of the reservoir.',
+  ng:'Net-to-gross ratio. Keep 1 with a published Goodman efficiency (it already contains the net-to-gross terms); use it with your own E or Cc applied to the net pore volume.',
+  phi:'Porosity (total porosity with a Goodman efficiency).',E:'Fraction of the pore volume filled by CO2 (Goodman et al. 2011, Eq. 2). Typical saline formation values 0.4 to 5.5 % (regional).',
+  sw:'Trap: irreducible water saturation Swirr (CSLF Eq. 9). Field from geometry: water saturation Sw (CSLF Eq. 6).',rf:'Recovery factor of the field: the fraction of the hydrocarbon pore volume produced and refilled by CO2 (CSLF Eq. 6).',
+  cc:'Trap: capacity coefficient Cc (CSLF Eq. 10: heterogeneity, buoyancy, sweep; 1 gives the theoretical capacity; no published values, site specific). Depleted field: effective capacity coefficient Ce = Cm·Cb·Ch·Cw·Ca (CSLF Eq. 8: mobility, buoyancy, heterogeneity, water saturation, aquifer strength; 1 = theoretical).',
+  np:'Cumulative (or ultimate) oil produced at surface conditions = Rf × OOIP (CSLF Eq. 5).',bo:'Oil formation volume factor, reservoir volume per surface volume (≥ 1). CSLF Eq. 5 writes Rf·OOIP / Bf with Bf the factor that brings surface oil to reservoir conditions; here the reservoir volume is Np × Bo.',
+  gp:'Cumulative (or ultimate) gas produced at surface conditions (15 °C, 1 atm) = Rf × OGIP (CSLF Eq. 4).',z:'Gas deviation factor of the reservoir gas at the initial reservoir pressure and temperature (CSLF Eq. 4); Bg = Ps·Zr·Tr / (Pr·Zs·Ts).',
+  gT:'Geothermal gradient',gP:'Hydrostatic pressure gradient'};
+const DT={fixed:['value'],uniform:['min','max'],tri:['min','mode','max'],logn:['P90 (low)','P10 (high)'],p3:['P90 (low)','P50','P10 (high)']};
+const LIM={ng:{min:0,max:1},phi:{min:0,max:1},E:{min:0,max:1},sw:{min:0,max:1},rf:{min:0,max:1},cc:{min:0,max:1},A:{pos:1},h:{pos:1},np:{min:0},gp:{min:0},bo:{pos:1},z:{pos:1},gT:{},gP:{pos:1}};
+const FRAC={ng:1,phi:1,E:1,sw:1,rf:1,cc:1};
+
+// ---------------- state (display units, strings)
+function EXAMPLE(){return{units:'metric',mode:'saline',dep:'oil',eff:'t8|clastic',
+  pt:{src:'grad',z:'1500',wd:'100',Ts:'6',gT:'35',gP:'10.0',P:'15',T:'55',pmax:'',gUnc:true,gTd:{t:'tri',v:['30','35','40']},gPd:{t:'tri',v:['9.8','10.0','10.4']}},
+  vars:{A:{t:'tri',v:['800','1000','1300']},h:{t:'tri',v:['100','150','200']},ng:{t:'fixed',v:['1']},phi:{t:'tri',v:['0.18','0.24','0.28']},
+    E:{t:'p3',v:['0.0051','0.020','0.054']},sw:{t:'tri',v:['0.15','0.25','0.35']},rf:{t:'tri',v:['0.3','0.4','0.5']},cc:{t:'fixed',v:['1']},
+    np:{t:'tri',v:['20','40','60']},bo:{t:'fixed',v:['1.3']},gp:{t:'tri',v:['20','30','45']},z:{t:'fixed',v:['0.9']}},
+  c:{viw:'0',vpw:'0',fig:'0'},n:'10000',seed:'1'}}
+let S=EXAMPLE();
+const modeKey=()=>S.mode==='depleted'?S.dep:S.mode;
+const uName=k=>K.UNITS[k][S.units][0];
+
+// ---------------- form
+function put(){
+  $('sMode').value=S.mode;$('sDep').value=S.dep;$('sEff').value=S.eff;$('pSrc').value=S.pt.src;
+  const P=S.pt;$('pZ').value=P.z;$('pWd').value=P.wd;$('pTs').value=P.Ts;$('pGT').value=P.gT;$('pGP').value=P.gP;$('pP').value=P.P;$('pT').value=P.T;$('pMax').value=P.pmax;$('pUnc').checked=!!P.gUnc;
+  $('mN').value=S.n;$('mSeed').value=S.seed;
+  document.querySelectorAll('#uSeg button').forEach(b=>b.classList.toggle('on',b.dataset.u===S.units));
+  labels();show();table()}
+function labels(){const L=(id,t)=>{const s=$(id).previousElementSibling;if(s)s.firstChild.nodeValue=t};
+  L('pZ','Depth (mid unit), '+uName('len'));L('pWd','Water depth, '+uName('len'));L('pTs','Seabed / ground T, '+uName('T'));L('pGT','Geothermal gradient, '+uName('gT'));
+  L('pGP','Pressure gradient, '+uName('gP'));L('pP','Pressure P, '+uName('P'));L('pT','Temperature T, '+uName('T'));L('pMax','Max pressure, '+uName('P'))}
+function show(){const mk=modeKey();$('rowDep').hidden=S.mode!=='depleted';$('rowEff').hidden=S.mode!=='saline';$('rowPmax').hidden=S.mode!=='trap';
+  $('pGrad').hidden=S.pt.src!=='grad';$('pTyped').hidden=S.pt.src!=='typed';
+  const rc=$('rowC');let h='';
+  if(mk==='oil'||mk==='geom')h+=`<span>Injected water Viw, ${uName('volW')}<span class="tt" tabindex="0" data-tip="Volume of water injected (water flood), at reservoir conditions (CSLF Eqs. 5 and 6). With a strong aquifer drive these volumes may be negligible against the invading water.">?</span></span><input type="text" id="cViw" inputmode="decimal" value="${esc(S.c.viw)}"><span>Produced water Vpw, ${uName('volW')}</span><input type="text" id="cVpw" inputmode="decimal" value="${esc(S.c.vpw)}">`;
+  if(mk==='gas')h+=`<span>Fraction of injected gas FIG<span class="tt" tabindex="0" data-tip="Fraction of the produced gas that had been injected (gas cycling), CSLF Eq. 4; 0 when no gas was injected.">?</span></span><input type="text" id="cFig" inputmode="decimal" value="${esc(S.c.fig)}">`;
+  rc.innerHTML=h;rc.hidden=!h}
+function rows(){const k=K.MODEVARS[modeKey()].slice();if(S.pt.src==='grad'&&S.pt.gUnc)k.push('gT','gP');return k}
+function dOf(k){return k==='gT'?S.pt.gTd:k==='gP'?S.pt.gPd:S.vars[k]}
+function label(k){let l=VARS[k].l;const mk=modeKey();if(k==='sw'&&mk==='trap')l='Irreducible water sat. Swirr';if(k==='cc')l=mk==='trap'?'Capacity coefficient Cc':'Effective coefficient Ce';if(k==='h'&&mk==='saline')l='Gross thickness h';if(k==='phi'&&mk==='saline')l='Total porosity φ';
+  const u=VARS[k].k;return l+(u!=='frac'&&u!=='none'?', '+uName(u):'')}
+function table(){const t=$('vTab');let h='<thead><tr><th>Input</th><th>Distribution</th><th colspan="3">Values</th></tr></thead><tbody>';
+  for(const k of rows()){const d=dOf(k),n=DT[d.t];
+    h+=`<tr data-k="${k}"><td>${esc(label(k))} <span class="tt" tabindex="0" data-tip="${esc(TIP[k])}">?</span></td><td><select class="dt">${Object.keys(DT).map(x=>`<option value="${x}"${x===d.t?' selected':''}>${{fixed:'fixed',uniform:'uniform',tri:'triangular',logn:'lognormal',p3:'three-point'}[x]}</option>`).join('')}</select></td>`;
+    for(let i=0;i<3;i++)h+=i<n.length?`<td><input type="text" class="sm dv" data-i="${i}" inputmode="decimal" placeholder="${n[i]}" title="${n[i]}" value="${esc(d.v[i]==null?'':d.v[i])}"></td>`:'<td></td>';
+    h+='</tr>'}
+  t.innerHTML=h+'</tbody>'}
+
+// ---------------- read the form into a model (SI)
+function num(s){const r=K.parseNumber(s);return r.kind==='ok'?r.value:(r.kind==='missing'?null:NaN)}
+function build(){const E=[],W=[],sys=S.units,mk=modeKey();
+  const si=(kind,s,label,req)=>{const v=num(s);if(v==null){if(req)E.push(label+' is empty');return null}if(!isFinite(v)){E.push(label+': “'+s+'” is not a number');return null}return K.toSI(kind,sys,v)};
+  const dist=(k)=>{const d=dOf(k),n=DT[d.t].length,v=[];for(let i=0;i<n;i++){const x=num(d.v[i]);v.push(x==null||!isFinite(x)?NaN:K.toSI(VARS[k].k,sys,x))}
+    const dd={t:d.t,v},e=K.checkDist(dd,LIM[k]);if(e.length)E.push(label(k)+': '+e.join(', '));return dd};
+  const m={mode:mk,vars:{},frac:FRAC,c:{viw:0,vpw:0,fig:0},pt:{src:S.pt.src}};
+  for(const k of K.MODEVARS[mk])m.vars[k]=dist(k);
+  if(S.pt.src==='grad'){m.pt.z=si('len',S.pt.z,'Depth',1);m.pt.wd=si('len',S.pt.wd,'Water depth')||0;m.pt.Ts=si('T',S.pt.Ts,'Seabed / ground temperature',1);
+    if(S.pt.gUnc){m.pt.gUnc=true;m.pt.gTd=dist('gT');m.pt.gPd=dist('gP')}
+    m.pt.gT=si('gT',S.pt.gT,'Geothermal gradient',1);m.pt.gP=si('gP',S.pt.gP,'Pressure gradient',1);
+    if(m.pt.z!=null&&m.pt.z<=0)E.push('Depth must be > 0');if(m.pt.wd<0)E.push('Water depth must be ≥ 0');if(m.pt.z!=null&&m.pt.wd>=m.pt.z)E.push('Water depth must be above the storage depth');
+    if(m.pt.gP!=null&&!(m.pt.gP>0))E.push('Pressure gradient must be > 0');if(m.pt.gT!=null&&m.pt.gT<0)E.push('Geothermal gradient must be ≥ 0')}
+  else{m.pt.P=si('P',S.pt.P,'Pressure',1);m.pt.T=si('T',S.pt.T,'Temperature',1);if(m.pt.P!=null&&!(m.pt.P>0))E.push('Pressure must be > 0')}
+  if(mk==='trap'){const v=si('P',S.pt.pmax,'Max pressure');if(v!=null){m.pmax=v}}
+  if(mk==='oil'||mk==='geom'){m.c.viw=si('volW',S.c.viw,'Injected water')||0;m.c.vpw=si('volW',S.c.vpw,'Produced water')||0;if(m.c.viw<0||m.c.vpw<0)E.push('Water volumes must be ≥ 0')}
+  if(mk==='gas'){const f=num(S.c.fig);m.c.fig=f==null?0:f;if(!(m.c.fig>=0&&m.c.fig<1))E.push('Fraction of injected gas must be in 0 to < 1')}
+  const n=num(S.n),sd=num(S.seed);if(!(n>=100&&n<=200000))E.push('Samples: 100 to 200 000');m.n=Math.round(n);if(!(sd>=0)||sd!==Math.round(sd))E.push('Seed: a whole number ≥ 0');m.seed=sd;
+  // warnings that do not stop the computation
+  if(mk==='saline'&&S.eff!=='custom'&&!(m.vars.ng.t==='fixed'&&m.vars.ng.v[0]===1))W.push('N/G is not 1 with a published Goodman efficiency: their E already contains the net-to-gross terms, so the net-to-gross is counted twice.');
+  if(mk==='oil'&&m.vars.bo.t==='fixed'&&m.vars.bo.v[0]<1)W.push('Bo below 1: an oil formation volume factor is normally ≥ 1 (reservoir volume per surface volume).');
+  return{m,E,W}}
+
+// ---------------- compute and draw
+let R=null;
+function run(){const {m,E,W}=build();R=null;
+  if(!E.length){const b=K.base(m);if(b.err)E.push(b.err);else{const mc=K.monteCarlo(m);if(mc.err)E.push('Monte Carlo: '+mc.err);else{R={m,b,mc,tor:K.tornado(m),W};
+    if(m.pmax!=null){const pt=b;if(!(m.pmax>pt.P))W.push('Max pressure is not above the initial pressure '+fg(K.fromSI('P',S.units,pt.P))+' '+uName('P')+': ignored.');
+      else{const r=K.density(m.pmax,pt.T+273.15);if(r.err)W.push('Max pressure: '+r.err);else R.pmax={rho:r.rho,G:b.G*r.rho/b.rho}}}}}}
+  const eb=$('eBan');
+  if(E.length){eb.innerHTML='<b>Cannot compute:</b><ul>'+E.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>The results and charts are cleared until the inputs are fixed.';eb.hidden=false;clearAll();return}
+  eb.hidden=true;draw()}
+function clearAll(){$('tiles').innerHTML='';$('wBan').hidden=true;$('rTab').innerHTML='';['cvExc','cvHist','cvTor','cvRho'].forEach(id=>empty($(id),'no result'));}
+const Mt=kg=>kg/1e9;
+function draw(){const {m,b,mc,tor}=R,W=R.W.slice();
+  const ph=b.phase,uP=uName('P'),uT=uName('T');
+  if(ph==='gas')W.push('CO2 is a GAS at the storage conditions (density '+fg(b.rho)+' kg/m³): storage is inefficient. Saline formations are assessed where CO2 is liquid or supercritical, generally deeper than about 800 m (Goodman et al. 2011).');
+  if(mc.phases.gas&&ph!=='gas')W.push(fg(100*mc.phases.gas/mc.n)+' % of the samples put CO2 in the gas phase.');
+  for(const k in mc.clip)W.push(mc.clip[k]+' samples of '+label(k)+' above 1 were set to 1 (the lognormal tail).');
+  if(mc.neg)W.push(mc.neg+' samples give a negative capacity (more water injected than the volume freed).');
+  if(m.pt.src==='grad'&&m.pt.z-(m.pt.wd||0)<800&&ph!=='gas')W.push('Storage less than 800 m below the seabed or ground: near the lower depth limit used by DOE-NETL for saline formations.');
+  if(rows().every(k=>dOf(k).t==='fixed'))W.push('Every input is fixed: the result has no spread.');
+  const wb=$('wBan');wb.innerHTML=W.map(x=>'<div>! '+esc(x)+'</div>').join('');wb.hidden=!W.length;
+  const tile=(l,v,cls,sub)=>`<div class="tile ${cls||''}"><small>${l}</small><b>${v}</b>${sub?`<small>${sub}</small>`:''}</div>`;
+  let t=tile('P90 (low), Mt CO2',fg(Mt(mc.p90)),'')+tile('P50, Mt CO2',fg(Mt(mc.p50)),'key')+tile('P10 (high), Mt CO2',fg(Mt(mc.p10)),'')+tile('Mean, Mt CO2',fg(Mt(mc.mean)),'key2','sd '+fg(Mt(mc.sd)));
+  t+=tile('CO2 density, kg/m³',fg(b.rho),'',ph+(m.pt.gUnc?` · P90–P10 ${fg(mc.rho.p90)}–${fg(mc.rho.p10)}`:''));
+  t+=tile('Pressure, '+uP,fg(K.fromSI('P',S.units,b.P)),'',m.pt.src==='grad'?'at the P50 gradients':'typed')+tile('Temperature, '+uT,fg(K.fromSI('T',S.units,b.T)),'',m.pt.src==='grad'?'at the P50 gradient':'typed');
+  if(R.pmax)t+=tile('Inputs at P50, at max pressure',fg(Mt(R.pmax.G))+' Mt','','ρ '+fg(R.pmax.rho)+' kg/m³ (CSLF Eq. 11)');
+  else t+=tile('Inputs at P50, Mt CO2',fg(Mt(b.G)),'','not the P50 of the result');
+  $('tiles').innerHTML=t;
+  drawExc();drawHist();drawTor();drawRho();resTable()}
+
+// ---------------- canvas helpers
+function prep(cv){const dpr=window.devicePixelRatio||1,W=cv.clientWidth||600,H=cv.clientHeight||300;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);c.fillStyle='#fff';c.fillRect(0,0,W,H);c.font='12px Inter,system-ui,sans-serif';return{c,W,H}}
+function ticks(a,b,n){if(!(b>a)){const d=Math.abs(a)||1;a-=d*.5;b+=d*.5}const raw=(b-a)/(n||5),p=Math.pow(10,Math.floor(Math.log10(raw))),s=[1,2,2.5,5,10].map(x=>x*p).find(x=>x>=raw)||10*p;
+  const out=[];for(let v=Math.ceil(a/s-1e-9)*s;v<=b+s*1e-9&&v+s>v;v+=s)out.push(+v.toPrecision(12));return{a,b,t:out,s}}
+function frame(c,W,H,o){const m=Object.assign({l:58,r:16,t:14,b:42},o.m||{}),pw=W-m.l-m.r,ph=H-m.t-m.b;
+  const xt=o.xt||ticks(o.x0,o.x1,6),yt=o.yt||ticks(o.y0,o.y1,5),X=v=>m.l+(v-xt.a)/(xt.b-xt.a)*pw,Y=o.inv?v=>m.t+(v-yt.a)/(yt.b-yt.a)*ph:v=>m.t+ph-(v-yt.a)/(yt.b-yt.a)*ph;
+  c.strokeStyle=GRID;c.lineWidth=1;c.fillStyle=MUT;c.textAlign='center';c.textBaseline='top';
+  for(const v of xt.t){const x=Math.round(X(v))+.5;c.beginPath();c.moveTo(x,m.t);c.lineTo(x,m.t+ph);c.stroke();c.fillText((o.xf||fg)(v),x,m.t+ph+5)}
+  c.textAlign='right';c.textBaseline='middle';for(const v of yt.t){const y=Math.round(Y(v))+.5;c.beginPath();c.moveTo(m.l,y);c.lineTo(m.l+pw,y);c.stroke();c.fillText((o.yf||fg)(v),m.l-6,y)}
+  c.strokeStyle='#9a968a';c.strokeRect(m.l+.5,m.t+.5,pw,ph);c.fillStyle=INK;c.textAlign='center';c.textBaseline='bottom';c.fillText(o.xl||'',m.l+pw/2,H-4);
+  c.save();c.translate(13,m.t+ph/2);c.rotate(-Math.PI/2);c.textBaseline='middle';c.fillText(o.yl||'',0,0);c.restore();return{X,Y,m,pw,ph,xt,yt}}
+function line(c,xs,ys,X,Y,col,w,dash){c.strokeStyle=col;c.lineWidth=w||1.8;c.setLineDash(dash||[]);c.beginPath();let on=false;for(let i=0;i<xs.length;i++){if(!isFinite(ys[i])||!isFinite(xs[i])){on=false;continue}const x=X(xs[i]),y=Y(ys[i]);on?c.lineTo(x,y):c.moveTo(x,y);on=true}c.stroke();c.setLineDash([])}
+function legend(c,x,y,items){c.font='12px Inter,system-ui,sans-serif';const w=Math.max(...items.map(i=>c.measureText(i[0]).width))+40;c.fillStyle='rgba(255,255,255,.92)';c.fillRect(x-4,y-4,w,items.length*17+6);
+  items.forEach(([t,col,dash,box],i)=>{const yy=y+8+i*17;if(box){c.fillStyle=col;c.fillRect(x+4,yy-5,18,10)}else{c.strokeStyle=col;c.lineWidth=2.2;c.setLineDash(dash||[]);c.beginPath();c.moveTo(x+2,yy);c.lineTo(x+24,yy);c.stroke();c.setLineDash([])}c.fillStyle=INK;c.textAlign='left';c.textBaseline='middle';c.fillText(t,x+30,yy)});return w}
+function empty(cv,msg){const{c,W,H}=prep(cv);c.fillStyle=MUT;c.textAlign='center';c.textBaseline='middle';c.fillText(msg,W/2,H/2)}
+function dot(c,x,y,col,r){c.fillStyle=col;c.strokeStyle='#fff';c.lineWidth=1.5;c.beginPath();c.arc(x,y,r||4.5,0,7);c.fill();c.stroke()}
+function tag(c,x,y,txt,al){c.font='12px Inter,system-ui,sans-serif';const w=c.measureText(txt).width;let xx=al==='right'?x-w-8:x+8;c.fillStyle='rgba(255,255,255,.85)';c.fillRect(xx-2,y-8,w+4,16);c.fillStyle=INK;c.textAlign='left';c.textBaseline='middle';c.fillText(txt,xx,y)}
+
+function drawExc(){const cv=$('cvExc'),{mc}=R,s=mc.sorted,n=s.length;const{c,W,H}=prep(cv);
+  const lo=Mt(K.pct(s,.002)),hi=Mt(K.pct(s,.998));if(!(hi>lo)){empty(cv,'all samples equal: '+fg(Mt(s[0]))+' Mt');return}
+  const f=frame(c,W,H,{x0:Math.max(0,lo-(hi-lo)*.03),x1:hi,y0:0,y1:100,xl:'Storage capacity, Mt CO2',yl:'Probability of exceeding, %',yt:{a:0,b:100,t:[0,10,25,50,75,90,100]}});
+  const xs=[],ys=[];const st=Math.max(1,Math.floor(n/600));for(let i=0;i<n;i+=st){xs.push(Mt(s[i]));ys.push(100*(1-i/(n-1)))}xs.push(Mt(s[n-1]));ys.push(0);
+  c.save();c.beginPath();c.rect(f.m.l,f.m.t,f.pw,f.ph);c.clip();line(c,xs,ys,f.X,f.Y,PAL[0],2);
+  const mx=f.X(Mt(mc.mean));c.strokeStyle=MUT;c.setLineDash([5,4]);c.lineWidth=1.2;c.beginPath();c.moveTo(mx,f.m.t);c.lineTo(mx,f.m.t+f.ph);c.stroke();c.setLineDash([]);c.restore();
+  for(const [p,v,lab] of [[90,mc.p90,'P90'],[50,mc.p50,'P50'],[10,mc.p10,'P10']]){const x=f.X(Mt(v)),y=f.Y(p);dot(c,x,y,PAL[0]);tag(c,x,y,lab+' '+fg(Mt(v)),x>f.m.l+f.pw*.7?'right':'left')}
+  tag(c,mx,f.m.t+12,'mean '+fg(Mt(mc.mean)),mx>f.m.l+f.pw*.7?'right':'left')}
+function drawHist(){const cv=$('cvHist'),{mc}=R,s=mc.sorted;const{c,W,H}=prep(cv);
+  const lo=Mt(K.pct(s,.002)),hi=Mt(K.pct(s,.998));if(!(hi>lo)){empty(cv,'all samples equal: '+fg(Mt(s[0]))+' Mt');return}
+  const nb=40,w=(hi-lo)/nb,cnt=new Array(nb).fill(0);let out=0;for(const v0 of s){const v=Mt(v0),i=Math.floor((v-lo)/w);if(i>=0&&i<nb)cnt[i]++;else if(v===hi)cnt[nb-1]++;else out++}
+  const ymax=Math.max(...cnt)/s.length*100;const f=frame(c,W,H,{x0:lo,x1:hi,y0:0,y1:ymax*1.12,xl:'Storage capacity, Mt CO2 (central 99.6 % of the samples)',yl:'Share of samples, %'});
+  c.fillStyle=rgba(PAL[0],.75);for(let i=0;i<nb;i++){const x0=f.X(lo+i*w),x1=f.X(lo+(i+1)*w),y=f.Y(cnt[i]/s.length*100);c.fillRect(x0+.5,y,Math.max(1,x1-x0-1),f.m.t+f.ph-y)}
+  c.strokeStyle=INK;c.lineWidth=1.2;let lx=-1e9,ly=0;for(const [v,lab] of [[mc.p90,'P90'],[mc.p50,'P50'],[mc.p10,'P10']]){const x=f.X(Mt(v));ly=x-lx<34?ly+16:0;lx=x;c.setLineDash([4,3]);c.beginPath();c.moveTo(x,f.m.t);c.lineTo(x,f.m.t+f.ph);c.stroke();c.setLineDash([]);
+    c.fillStyle=INK;c.textAlign='center';c.textBaseline='top';c.fillStyle='rgba(255,255,255,.85)';const tw=c.measureText(lab).width;c.fillRect(x-tw/2-2,f.m.t+2+ly,tw+4,15);c.fillStyle=INK;c.fillText(lab,x,f.m.t+3+ly)}}
+function dispV(k,v){return fg(K.fromSI(VARS[k].k,S.units,v))}
+function drawTor(){const cv=$('cvTor'),T=R.tor;const{c,W,H}=prep(cv);if(T.err||!T.bars.length){empty(cv,T.err||'every input is fixed');return}
+  const bars=T.bars,b=Mt(T.base);let lo=b,hi=b;for(const x of bars){lo=Math.min(lo,Mt(x.low),Mt(x.high));hi=Math.max(hi,Mt(x.low),Mt(x.high))}
+  c.font='12px Inter,system-ui,sans-serif';const lw=Math.max(...bars.map(x=>c.measureText(label(x.k).replace(/,.*$/,'')).width))+16;
+  const pad=(hi-lo)*.3||1,f=frame(c,W,H,{m:{l:lw,r:16,t:48,b:42},x0:lo-pad,x1:hi+pad,y0:0,y1:1,yt:{a:0,b:1,t:[]},xl:'Storage capacity, Mt CO2 (other inputs at P50)',yl:''});
+  const bh=Math.min(26,f.ph/bars.length*.62);
+  bars.forEach((x,i)=>{const yc=f.m.t+f.ph*(i+.5)/bars.length,xb=f.X(b);
+    for(const [v,col,val] of [[Mt(x.low),PAL[0],x.vLow],[Mt(x.high),PAL[1],x.vHigh]]){const xv=f.X(v);c.fillStyle=col;c.fillRect(Math.min(xb,xv),yc-bh/2,Math.abs(xv-xb),bh);
+      c.fillStyle=INK;c.textBaseline='middle';const s=dispV(x.k,val);if(xv>=xb){c.textAlign='left';c.fillText(s,xv+4,yc)}else{c.textAlign='right';c.fillText(s,xv-4,yc)}}
+    c.fillStyle=INK;c.textAlign='right';c.textBaseline='middle';c.fillText(label(x.k).replace(/,.*$/,''),f.m.l-8,yc)});
+  c.strokeStyle=INK;c.lineWidth=1.2;c.beginPath();c.moveTo(f.X(b),f.m.t);c.lineTo(f.X(b),f.m.t+f.ph);c.stroke();
+  c.fillStyle=INK;c.textAlign='center';c.textBaseline='bottom';c.fillText('all at P50: '+fg(b)+' Mt',f.X(b),f.m.t-3);
+  c.textBaseline='bottom';c.textAlign='left';c.fillStyle=PAL[0];c.fillRect(10,f.m.t-40,10,10);c.fillStyle=INK;c.fillText('input at P90 (low)',24,f.m.t-30);
+  const x2=24+c.measureText('input at P90 (low)').width+20;c.fillStyle=PAL[1];c.fillRect(x2,f.m.t-40,10,10);c.fillStyle=INK;c.fillText('input at P10 (high)',x2+14,f.m.t-30)}
+function drawRho(){const cv=$('cvRho'),{m,b}=R;const{c,W,H}=prep(cv);
+  if(m.pt.src==='typed'){$('rhoTitle').firstChild.nodeValue='CO2 density against pressure';
+    const Tk=b.T+273.15,pmax=Math.max(30,b.P*1.6),ps=[],rs=[];for(let i=1;i<=160;i++){const p=pmax*i/160,r=K.density(p,Tk);ps.push(K.fromSI('P',S.units,p));rs.push(r.err?NaN:r.rho)}
+    const f=frame(c,W,H,{x0:0,x1:ps[ps.length-1],y0:0,y1:Math.max(...rs.filter(isFinite))*1.08,xl:'Pressure, '+uName('P')+' (at '+fg(K.fromSI('T',S.units,b.T))+' '+uName('T')+')',yl:'CO2 density, kg/m³'});
+    const xc=f.X(K.fromSI('P',S.units,K.SW.pc));c.strokeStyle=MUT;c.setLineDash([5,4]);c.lineWidth=1;c.beginPath();c.moveTo(xc,f.m.t);c.lineTo(xc,f.m.t+f.ph);c.stroke();c.setLineDash([]);tag(c,xc,f.m.t+12,'critical pressure','left');
+    line(c,ps,rs,f.X,f.Y,PAL[0],2);const x=f.X(K.fromSI('P',S.units,b.P)),y=f.Y(b.rho);dot(c,x,y,PAL[1],5.5);tag(c,x,y,'storage '+fg(b.rho)+' kg/m³',x>f.m.l+f.pw*.6?'right':'left');return}
+  $('rhoTitle').firstChild.nodeValue='CO2 density against depth';
+  const P=m.pt,cd=K.critDepths({gP:b.gP,gT:b.gT,Ts:P.Ts,wd:P.wd}),zmax=Math.max(3000,P.z*1.4),zs=[];for(let i=0;i<=200;i++)zs.push(Math.max(P.wd||0,0)+(zmax-(P.wd||0))*i/200);
+  const pr=(gT,gP)=>K.profile({wd:P.wd,Ts:P.Ts,gT,gP},zs);const main=pr(b.gT,b.gP);
+  const ext=[];if(P.gUnc){ext.push(pr(K.qHigh(P.gTd),K.qLow(P.gPd)),pr(K.qLow(P.gTd),K.qHigh(P.gPd)))}
+  const zu=v=>K.fromSI('len',S.units,v);
+  const f=frame(c,W,H,{x0:0,x1:1200,y0:0,y1:zu(zmax),inv:1,xl:'CO2 density, kg/m³',yl:'Depth, '+uName('len'),m:{l:62,r:16,t:14,b:42}});
+  const zsup=Math.max(cd.zP,cd.zT);if(isFinite(zsup)&&zsup<zmax){c.fillStyle='rgba(42,120,214,.07)';const y=f.Y(zu(Math.max(zsup,0)));c.fillRect(f.m.l,y,f.pw,f.m.t+f.ph-y)}
+  if((P.wd||0)>0){c.fillStyle='rgba(154,150,138,.14)';c.fillRect(f.m.l,f.m.t,f.pw,f.Y(zu(P.wd))-f.m.t);tag(c,f.m.l+f.pw-4,f.m.t+10,'sea water','right')}
+  for(const [z,l] of [[cd.zP,'P = pc'],[cd.zT,'T = Tc']])if(isFinite(z)&&z>0&&z<zmax){const y=f.Y(zu(z));c.strokeStyle=MUT;c.lineWidth=1;c.setLineDash([5,4]);c.beginPath();c.moveTo(f.m.l,y);c.lineTo(f.m.l+f.pw,y);c.stroke();c.setLineDash([]);tag(c,f.m.l+f.pw-4,y+(l[0]==='P'&&Math.abs(cd.zP-cd.zT)<zmax*.04&&cd.zP<cd.zT?-9:9),l+' · '+fg(zu(z))+' '+uName('len'),'right')}
+  for(const e of ext)line(c,e.map(p=>p.rho),e.map(p=>zu(p.z)),f.X,f.Y,PAL[0],1.1,[4,3]);
+  line(c,main.map(p=>p.rho),main.map(p=>zu(p.z)),f.X,f.Y,PAL[0],2.2);
+  const x=f.X(b.rho),y=f.Y(zu(P.z));dot(c,x,y,PAL[1],5.5);tag(c,x,y,'storage '+fg(b.rho)+' kg/m³',x>f.m.l+f.pw*.55?'right':'left');
+  if(isFinite(zsup)&&zsup<zmax)tag(c,f.m.l+4,f.Y(zu(Math.max(zsup,0)))+12,'supercritical','left');
+  const it=[['base gradients',PAL[0]]];if(ext.length)it.push(['low / high gradients',PAL[0],[4,3]]);it.push(['storage unit',PAL[1],null,1]);legend(c,f.m.l+10,f.m.t+f.ph-it.length*17-10,it)}
+function resTable(){const {m,mc}=R;const rowsK=rows();let h='<table class="vt"><thead><tr><th>Quantity</th><th>Distribution</th><th>P90 (low)</th><th>P50</th><th>P10 (high)</th><th>Mean</th></tr></thead><tbody>';
+  const nm={fixed:'fixed',uniform:'uniform',tri:'triangular',logn:'lognormal',p3:'three-point'};
+  for(const k of rowsK){const d=K.distOf(m,k);h+=`<tr><td>${esc(label(k))}</td><td>${nm[d.t]}</td><td>${dispV(k,K.qLow(d))}</td><td>${dispV(k,K.q50(d))}</td><td>${dispV(k,K.qHigh(d))}</td><td>${dispV(k,K.mean(d))}</td></tr>`}
+  h+=`<tr><td>CO2 density, kg/m³</td><td>Monte Carlo</td><td>${fg(mc.rho.p90)}</td><td>${fg(mc.rho.p50)}</td><td>${fg(mc.rho.p10)}</td><td></td></tr>`;
+  h+=`<tr class="best"><td>Storage capacity, Mt CO2</td><td>Monte Carlo, ${mc.n} samples</td><td>${fg(Mt(mc.p90))}</td><td>${fg(Mt(mc.p50))}</td><td>${fg(Mt(mc.p10))}</td><td>${fg(Mt(mc.mean))}</td></tr>`;
+  $('rTab').innerHTML=h+'</tbody></table>'}
+
+// ---------------- events
+let tm=0;const later=()=>{clearTimeout(tm);tm=setTimeout(run,250)};
+function bind(){
+  $('sMode').onchange=e=>{S.mode=e.target.value;show();table();run()};$('sDep').onchange=e=>{S.dep=e.target.value;show();table();run()};
+  $('sEff').onchange=e=>{S.eff=e.target.value;if(S.eff!=='custom'){const[t,l]=S.eff.split('|'),v=K.EFF[t][l];S.vars.E={t:'p3',v:v.map(x=>String(x))};S.vars.ng={t:'fixed',v:['1']};table()}run()};
+  $('pSrc').onchange=e=>{S.pt.src=e.target.value;show();table();run()};
+  $('pUnc').onchange=e=>{S.pt.gUnc=e.target.checked;table();run()};
+  const F={pZ:'z',pWd:'wd',pTs:'Ts',pGT:'gT',pGP:'gP',pP:'P',pT:'T',pMax:'pmax'};for(const id in F)$(id).addEventListener('input',e=>{S.pt[F[id]]=e.target.value;later()});
+  $('mN').addEventListener('input',e=>{S.n=e.target.value;later()});$('mSeed').addEventListener('input',e=>{S.seed=e.target.value;later()});
+  $('rowC').addEventListener('input',e=>{const k={cViw:'viw',cVpw:'vpw',cFig:'fig'}[e.target.id];if(k){S.c[k]=e.target.value;later()}});
+  const vt=$('vTab');
+  vt.addEventListener('input',e=>{const tr=e.target.closest('tr[data-k]');if(!tr||!e.target.classList.contains('dv'))return;const k=tr.dataset.k;dOf(k).v[+e.target.dataset.i]=e.target.value;if(k==='E'&&S.eff!=='custom'){S.eff='custom';$('sEff').value='custom'}later()});
+  vt.addEventListener('change',e=>{if(!e.target.classList.contains('dt'))return;const k=e.target.closest('tr').dataset.k,d=dOf(k),nt=e.target.value;
+    // keep the low / middle / high values of the old distribution when possible
+    const v=d.v.map(num);let lo,mid,hi;const kind=VARS[k].k;
+    try{const sd={t:d.t,v:v.slice(0,DT[d.t].length)};if(!K.checkDist(sd).length){lo=K.qLow(sd);mid=K.q50(sd);hi=K.qHigh(sd);if(d.t==='fixed'){lo=mid*.8;hi=mid*1.2;if(FRAC[k])hi=Math.min(hi,1)}}}catch(_){}
+    if(mid==null){mid=v[0];lo=v[0];hi=v[0]}
+    const w={fixed:[mid],uniform:[lo,hi],tri:[lo,mid,hi],logn:[lo,hi],p3:[lo,mid,hi]}[nt];
+    const nd={t:nt,v:w.map(x=>isFinite(x)?f4(x):'')};if(k==='gT')S.pt.gTd=nd;else if(k==='gP')S.pt.gPd=nd;else S.vars[k]=nd;
+    if(k==='E'&&S.eff!=='custom'){S.eff='custom';$('sEff').value='custom'}table();run()});
+  document.querySelectorAll('#uSeg button').forEach(b=>b.onclick=()=>{setUnits(b.dataset.u)});
+  $('bEx').onclick=()=>{S=EXAMPLE();put();run();msg('Example loaded')};
+  $('bSave').onclick=()=>{download('co2_storage.json',JSON.stringify({format:'co2-storage',version:1,saved:new Date().toISOString(),state:S},null,1),'application/json');msg('Saved')};
+  $('bOpen').onclick=()=>$('fOpen').click();
+  $('fOpen').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{let j;try{j=JSON.parse(t)}catch(_){msg('Not a JSON file',1);return}
+    if(!j||j.format!=='co2-storage'||!j.state||!j.state.vars||!j.state.pt){msg('Not a file saved by this page',1);return}
+    const ex=EXAMPLE();S=Object.assign(ex,j.state);S.pt=Object.assign(ex.pt,j.state.pt);S.vars=Object.assign(ex.vars,j.state.vars);S.c=Object.assign(ex.c,j.state.c||{});put();run();msg('Opened '+f.name)});e.target.value=''};
+  $('bCsv').onclick=()=>{if(!R){msg('No result to export',1);return}download('co2_storage_results.csv',csv())};
+  document.addEventListener('click',e=>{const b=e.target.closest('[data-png]');if(b)pngOf($(b.dataset.png),b.dataset.png+'.png')});
+  document.querySelectorAll('.panel h2').forEach(h=>h.addEventListener('click',e=>{if(e.target.closest('.tt'))return;h.parentElement.classList.toggle('collapsed')}));
+  let rz=0;window.addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(R)draw()},150)})}
+function setUnits(u){if(u===S.units)return;const o=S.units;const cv=(kind,s)=>{const v=num(s);if(v==null||!isFinite(v))return s;return f4(K.fromSI(kind,u,K.toSI(kind,o,v)))};
+  const P=S.pt;P.z=cv('len',P.z);P.wd=cv('len',P.wd);P.Ts=cv('T',P.Ts);P.gT=cv('gT',P.gT);P.gP=cv('gP',P.gP);P.P=cv('P',P.P);P.T=cv('T',P.T);P.pmax=cv('P',P.pmax);
+  P.gTd.v=P.gTd.v.map(s=>cv('gT',s));P.gPd.v=P.gPd.v.map(s=>cv('gP',s));
+  for(const k in S.vars){const kind=VARS[k].k;S.vars[k].v=S.vars[k].v.map(s=>cv(kind,s))}
+  S.c.viw=cv('volW',S.c.viw);S.c.vpw=cv('volW',S.c.vpw);S.units=u;put();run()}
+function msg(t,err){const m=$('topMsg');m.textContent=t;m.style.color=err?'#ffd9c7':'';clearTimeout(msg.t);msg.t=setTimeout(()=>{m.textContent=''},4000)}
+function pngOf(cv,name){cv.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)})}
+// download-begin
+function download(name,data,mime){const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type:mime||'text/plain;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+// download-end
+function csv(){const {m,b,mc}=R,q=s=>'"'+String(s).replace(/"/g,'""')+'"',L=[];const nm={fixed:'fixed',uniform:'uniform',tri:'triangular',logn:'lognormal',p3:'three-point'};
+  L.push('# CO2 storage capacity screening, '+new Date().toISOString().slice(0,10));
+  L.push('# case,'+q({saline:'saline formation (Goodman et al. 2011 Eq. 2)',trap:'structural or stratigraphic trap (CSLF Eqs. 9-10)',geom:'depleted field from geometry (CSLF Eq. 6 x Ce)',oil:'depleted oil field from production (CSLF Eq. 5 x Ce)',gas:'depleted gas field from production (CSLF Eq. 4 x Ce)'}[m.mode]));
+  if(m.mode==='saline')L.push('# efficiency,'+q(S.eff==='custom'?'custom':'Goodman et al. 2011 '+S.eff.replace('|',' ')));
+  L.push('# units,'+S.units);
+  L.push('section,quantity,unit,distribution,value1,value2,value3');
+  for(const k of rows()){const d=dOf(k);L.push(['input',q(label(k)),q(VARS[k].k==='frac'||VARS[k].k==='none'?'':uName(VARS[k].k)),nm[d.t]].concat(d.v.slice(0,DT[d.t].length).map(s=>{const v=num(s);return v==null?'':v})).join(','))}
+  if(m.pt.src==='grad'){L.push(['conditions','depth',q(uName('len')),'',num(S.pt.z)].join(','));L.push(['conditions','water depth',q(uName('len')),'',num(S.pt.wd)||0].join(','));L.push(['conditions','seabed or ground temperature',q(uName('T')),'',num(S.pt.Ts)].join(','));
+    if(!m.pt.gUnc){L.push(['conditions','geothermal gradient',q(uName('gT')),'',num(S.pt.gT)].join(','));L.push(['conditions','pressure gradient',q(uName('gP')),'',num(S.pt.gP)].join(','))}}
+  L.push(['conditions','pressure at P50 inputs','MPa','',b.P.toFixed(4)].join(','));L.push(['conditions','temperature at P50 inputs','degC','',b.T.toFixed(3)].join(','));
+  L.push(['conditions','CO2 density at P50 inputs','kg/m3',b.phase,b.rho.toFixed(3)].join(','));
+  L.push('');L.push('result,statistic,unit,samples,value');
+  for(const [s,v] of [['P90 (low)',mc.p90],['P50',mc.p50],['P10 (high)',mc.p10],['mean',mc.mean],['standard deviation',mc.sd],['inputs at P50',b.G]])L.push(['capacity',q(s),'Mt CO2',mc.n,Mt(v).toPrecision(6)].join(','));
+  for(const [s,v] of [['P90 (low)',mc.rho.p90],['P50',mc.rho.p50],['P10 (high)',mc.rho.p10]])L.push(['CO2 density',q(s),'kg/m3',mc.n,v.toFixed(3)].join(','));
+  L.push('');L.push('exceedance probability,capacity Mt CO2');for(const [p,v] of K.exceedance(mc.sorted))L.push(p+','+Mt(v).toPrecision(6));
+  L.push('');L.push('# seed '+m.seed+'; Span & Wagner (1996) equation of state; pure CO2');return L.join('\n')+'\n'}
+
+// ---------------- tooltips on canvases: value under the cursor on the exceedance curve
+const tip=$('tip');
+$('cvExc').addEventListener('mousemove',e=>{if(!R)return;const cv=e.currentTarget,r=cv.getBoundingClientRect(),s=R.mc.sorted,lo=Mt(K.pct(s,.002)),hi=Mt(K.pct(s,.998));if(!(hi>lo))return;
+  const x0=Math.max(0,lo-(hi-lo)*.03),xt=ticks(x0,hi,6),v=xt.a+(e.clientX-r.left-58)/(r.width-74)*(xt.b-xt.a);if(!(v>=xt.a&&v<=xt.b)){tip.style.display='none';return}
+  let k=0;while(k<s.length&&Mt(s[k])<v)k++;tip.innerHTML=fg(v)+' Mt: exceeded with '+(100*(1-k/s.length)).toFixed(1)+' %';tip.style.display='block';tip.style.left=Math.min(innerWidth-220,e.clientX+14)+'px';tip.style.top=(e.clientY+14)+'px'});
+$('cvExc').addEventListener('mouseleave',()=>{tip.style.display='none'});
+
+bind();put();run();
+})();
+</script><script id="tt-fix">
+// Hints ("?"): placed below (or above, when the window is too short below) their "?", inside the window, never cut by the scrolling sidebar.
+(function(){
+  function place(t){
+    var r=t.getBoundingClientRect(),vw=document.documentElement.clientWidth,vh=window.innerHeight,cs=getComputedStyle(t,'::after');
+    var px=(parseFloat(cs.paddingLeft)||0)+(parseFloat(cs.paddingRight)||0),py=(parseFloat(cs.paddingTop)||0)+(parseFloat(cs.paddingBottom)||0);
+    var w=Math.min(300,vw-16),x=r.right+6-w;if(x<8)x=Math.max(8,r.left-6);if(x+w>vw-8)x=Math.max(8,vw-8-w);
+    var s=t.style;s.setProperty('--ttx',x+'px');s.setProperty('--ttw',(w-px)+'px');s.setProperty('--tty',(r.bottom+6)+'px');t.classList.add('ttfix');
+    var h=parseFloat(getComputedStyle(t,'::after').height)+py;if(!(h>0))h=vh*0.4;
+    if(r.bottom+6+h>vh-8){var y=r.top-6-h;if(y<8)y=Math.max(8,vh-8-h);s.setProperty('--tty',y+'px')}
+  }
+  function on(e){var t=e.target&&e.target.closest?e.target.closest('.tt'):null;if(t)place(t)}
+  document.addEventListener('mouseover',on);document.addEventListener('focusin',on);
+  document.addEventListener('scroll',function(){var a=document.querySelectorAll('.tt.ttfix');for(var i=0;i<a.length;i++)if(a[i].matches(':hover,:focus'))place(a[i])},true);
+})();
+</script>
+<script id="rgm-js">
+/* rgm: shared "Method & sources" panel for the tool pages. Data object D = {what, method:[html], sources:[[item,source,status]], validation:[html], limits:[html]} */
+(function(D){
+  const css=`
+.rgm-btn{font:inherit;font-size:.8rem;border:1px solid rgba(245,243,237,.55);background:transparent;color:#f5f3ed;border-radius:4px;padding:.2rem .6rem;cursor:pointer;margin-left:8px}
+.rgm-btn:hover,.rgm-btn.on{background:#f5f3ed;color:#4a5a4e;border-color:#f5f3ed}
+#rgm{position:fixed;left:0;right:0;bottom:0;top:56px;overflow:auto;background:var(--bg,#eeece6);color:var(--fg,#232220);z-index:40;display:none;font:14px/1.5 Inter,system-ui,sans-serif}
+#rgm.on{display:block}
+#rgm .rgdoc{max-width:1000px;margin:0 auto;padding:18px 18px 70px}
+#rgm h2{font:600 1.15rem "Space Grotesk",Inter,sans-serif;margin:26px 0 8px}
+#rgm h2:first-child{margin-top:4px}
+#rgm p{max-width:82ch;margin:6px 0}
+#rgm ul{max-width:82ch;margin:6px 0 6px 20px;padding:0}
+#rgm li{margin:4px 0}
+#rgm table{width:100%;border-collapse:collapse;background:var(--card,#f5f3ed);border:1px solid var(--line,#c9c4b6);font-size:.84rem;margin:8px 0 14px}
+#rgm th,#rgm td{text-align:left;vertical-align:top;padding:6px 9px;white-space:normal;border-bottom:1px solid var(--line,#c9c4b6)}
+#rgm th{background:var(--alt,#e2ded3);position:static}
+#rgm td.rgst{white-space:normal;width:12em;min-width:9em}
+#rgm .rgchip{display:inline-block;padding:0 7px;border-radius:9px;font-size:.72rem;font-weight:600;background:#e3dfd2;color:#5c5a52}
+#rgm .rgchip.ok{background:rgba(74,90,78,.2);color:#3a4a3e}
+#rgm .rgchip.warn{background:rgba(168,98,58,.2);color:#8a4e2c}
+#rgm .rgleg{color:var(--mut,#5c5a52);font-size:.78rem;max-width:90ch}
+@media(max-width:700px){#rgm table{display:block;overflow-x:auto}}`;
+  const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
+  const chip=s=>{const l=String(s).toLowerCase(),c=l.startsWith('published')?'ok':(/^(supplied|memory)|not retrieved|to add|to complete|to verify/.test(l)?'warn':'');return `<span class="rgchip ${c}">${s}</span>`};
+  let h='<div class="rgdoc">';
+  h+=`<h2>What it does</h2><p>${D.what}</p>`;
+  if(D.method&&D.method.length)h+='<h2>Method</h2><ul>'+D.method.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  if(D.sources&&D.sources.length){h+='<h2>Sources and status</h2><table><thead><tr><th>Item</th><th>Source</th><th>Status</th></tr></thead><tbody>'+D.sources.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td class="rgst">${chip(r[2])}</td></tr>`).join('')+'</tbody></table>';
+    h+='<p class="rgleg">Status tags: <b>published (read)</b> the content for the number or method concerned was read in the publication or standard; <b>published (metadata verified)</b> the reference exists and its citation (authors, year, title, journal, volume, pages) was checked in Crossref or another scholarly metadata service, but its content was not re-read; <b>to verify</b> a citation that could not be verified, with what is missing; <b>published (second hand)</b> as reported by a secondary page; <b>figure</b> values read off a published figure, not from a table; <b>supplied</b> numbers supplied by the site author, not checked against the paper; <b>derived</b> own derivation from a mass balance or first principles; <b>memory</b> written from memory, not checked; <b>existence confirmed</b> the reference exists (title, year), its content was not read; <b>classical</b> standard method, reference still to add; <b>on the page</b> the rule or default is shown and editable in the tool itself. A reference is listed only when its existence was confirmed; when only the record is known, the details are left out rather than guessed.</p>'}
+  /*checked*/h+='<h2>Compared with measurements?</h2><p>No. The checks below show that the calculation does what the method says. They do not show that the method is right for your data.</p>';if(D.validation&&D.validation.length)h+='<h2>Checks of the code</h2><ul>'+D.validation.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  if(D.limits&&D.limits.length)h+='<h2>Limits and not implemented</h2><ul>'+D.limits.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  h+=`<p class="rgleg">Last updated ${D.date||'12 October 2026'}.</p></div>`;
+  const box=document.createElement('div');box.id='rgm';box.innerHTML=h;document.body.appendChild(box);
+  const top=document.querySelector('.top'),btn=document.createElement('button');btn.type='button';btn.className='rgm-btn';btn.textContent='Method & sources';
+  const bar=top&&top.querySelector('.bar'),back=top&&Array.from(top.children).find(e=>e.tagName==='A');
+  if(bar)bar.appendChild(btn);else if(top)top.insertBefore(btn,back||null);else{btn.style.cssText='position:fixed;right:10px;top:10px;z-index:50;background:#4a5a4e';document.body.appendChild(btn)}
+  function set(on){box.classList.toggle('on',on);btn.classList.toggle('on',on);btn.textContent=on?'← Back to the tool':'Method & sources';
+    if(on){const r=top?top.getBoundingClientRect():{bottom:0};box.style.top=Math.max(0,Math.round(r.bottom))+'px';box.scrollTop=0}}
+  btn.onclick=()=>set(!box.classList.contains('on'));
+  // ---- Tools menu: switch between the tool pages without going back to the site
+  (function(){
+    const CAT=[['Workflow canvas',[['Workflow canvas','workflow']]],['0 · Prepare the data',[['LAS checker','las-checker'],['LAS merge','las-merge'],['Log predictor','logpred'],['ZMAP checker','zmap-checker'],['Plot digitizer','digitizer'],['Continuous map digitizer','mapdigitizer'],['Discrete map digitizer','discretemap'],['Well-log digitizer','logdigitizer']]],['1 · Stratigraphic and depositional framework',[['Log correlation (DTW)','logcorr'],['Lithology from well logs','lithology'],['Petrophysics from LAS','petrophysics'],['Multimineral solver','multimineral'],['TR cycles','tr-cycles'],['Forward stratigraphic model','fsm'],['GDE map generator','gdemap3']]],['2 · Map the play',[['Map interpolation','gridding'],['Facies mapping','facies'],['Variogram','variogram'],['Grid attributes','gridattr']]],['3 · Source rock and charge',[['Rock-Eval QC','rockeval'],['Source rock potential','source'],['TOC from well logs','toclog'],['Biomarkers','biomarkers'],['Chromatogram','chromatogram'],['Gas isotopes','gasiso'],['Ternary diagram','ternary'],['PVT fluid behaviour','pvt']]],['4 · Burial, heat and timing',[['BHT correction','bht'],['Compaction fit','compaction'],['Burial history (1D)','burial'],['Sandstone diagenesis','diagenesis'],['Source rock kinetics','kinetics'],['Thermal maturity','maturity'],['Petroleum system events','psec']]],['5 · Prospect: volumes and risk',[['Distribution fitting','distfit'],['Fault seal','faultseal'],['Contact and well POS','wellpos'],['Gas volumetrics','gasvol'],['Oil volumetrics','risking#oil-volumes'],['Prospect risking','risking'],['POS map','posmap'],['Traps and drainage areas','drainage'],['CO2 storage capacity','co2'],['Geothermal doublet','geothermal']]],['6 · Portfolio and decision',[['Portfolio consolidation','portfolio'],['Decision tree & VOI','voi'],['Fiscal regimes','fiscal'],['MCDA AHP','mcda-ahp'],['MCDA PROMETHEE','mcda-promethee'],['Field development screening','fdp'],['Decline curve analysis','dca']]],['7 · Utilities',[['Colour-blind check','cvd'],['Convex & concave hulls','hull'],['Clustering','clustering']]]];
+    const top=document.querySelector('.top');if(!top)return;
+    const cur=(location.pathname.replace(/\/index\.html$/,'/').split('/').filter(Boolean).pop()||'');
+    const st=document.createElement('style');st.textContent=`
+.rgnav{position:relative;display:inline-block}
+.rgnav>button{font:inherit;font-size:.8rem;border:1px solid rgba(245,243,237,.55);background:transparent;color:#f5f3ed;border-radius:4px;padding:.2rem .6rem;cursor:pointer}
+.rgnav>button:hover,.rgnav>button[aria-expanded=true]{background:#f5f3ed;color:#4a5a4e;border-color:#f5f3ed}
+.rgnav .rgmenu{display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:80;background:#f5f3ed;color:#232220;border:1px solid #c9c4b6;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.22);padding:12px 14px;width:max-content;max-width:min(92vw,760px);font:13px/1.4 Inter,system-ui,sans-serif;columns:2 230px;column-gap:22px}
+.rgnav.on .rgmenu{display:block}
+.rgnav .rgmenu h3{font:600 .72rem Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:#5c5a52;margin:0 0 4px;break-after:avoid}
+.rgnav .rgmenu div{break-inside:avoid;margin-bottom:12px}
+.rgnav .rgmenu a{display:block;color:#232220;text-decoration:none;border:0;opacity:1;font-size:.84rem;padding:3px 6px;border-radius:4px}
+.rgnav .rgmenu a:hover{background:#e2ded3}
+.rgnav .rgmenu a.cur{background:rgba(74,90,78,.18);font-weight:600}
+.rgnav .rgmenu a.home{margin-bottom:10px;border-bottom:1px solid #c9c4b6;border-radius:0;column-span:all}
+@media(max-width:700px){.rgnav{position:static}.rgnav .rgmenu{position:fixed;left:8px;right:8px;top:56px;width:auto;max-width:none;columns:1;max-height:calc(100vh - 70px);overflow:auto}}`;
+    document.head.appendChild(st);
+    const w=document.createElement('span');w.className='rgnav';
+    const b=document.createElement('button');b.type='button';b.textContent='Tools ▾';b.setAttribute('aria-haspopup','true');b.setAttribute('aria-expanded','false');
+    const m=document.createElement('nav');m.className='rgmenu';m.setAttribute('aria-label','Tools');
+    m.innerHTML='<a class="home" href="../">← Back to the site</a>'+CAT.map(([c,l])=>'<div><h3>'+c+'</h3>'+l.map(([n,s])=>'<a href="../'+s.replace(/(#.*)?$/,'/$1')+'"'+(s===cur?' class="cur" aria-current="page"':'')+'>'+n+'</a>').join('')+'</div>').join('');
+    w.appendChild(b);w.appendChild(m);
+    const h1=top.querySelector('h1');if(h1&&h1.nextSibling)top.insertBefore(w,h1.nextSibling);else top.appendChild(w);
+    const set=on=>{w.classList.toggle('on',on);b.setAttribute('aria-expanded',on?'true':'false')};
+    b.onclick=e=>{e.stopPropagation();set(!w.classList.contains('on'))};
+    document.addEventListener('click',e=>{if(!w.contains(e.target))set(false)});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&w.classList.contains('on')){set(false);b.focus()}});
+  })();
+
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&box.classList.contains('on'))set(false)});
+  window.addEventListener('resize',()=>{if(box.classList.contains('on'))set(true)});
+})
+({"what":"Runs entirely in your browser: nothing you enter leaves your machine. A screening estimate of the mass of CO2 that a geological unit could store: a <b>saline formation</b> (DOE-NETL volumetric method with its published efficiency factors), a <b>structural or stratigraphic trap</b> or a <b>depleted oil or gas field</b> (CSLF methods). The CO2 density at the reservoir pressure and temperature comes from the reference equation of state of Span &amp; Wagner (1996); pressure and temperature come from depth and gradients or are typed. Every input can be uncertain; a seeded Monte Carlo gives P90 / P50 / P10 and the mean in Mt CO2, with an exceedance curve, a histogram, a tornado chart and the CO2 density against depth. It is a screening of the pore volume available, not a dynamic capacity: injectivity, pressure build-up and seal limits are not computed.","method":["<b>Saline formation</b> (Goodman et al. 2011, Eq. 2): G = A·h·φ·ρ·E with A the total area, h the gross thickness, φ the total porosity, ρ the CO2 density at the storage conditions and E the fraction of the pore volume filled by CO2. A net-to-gross N/G is offered for your own E applied to the net volume; with a published Goodman E keep N/G = 1 (their E contains the net-to-gross terms; the page warns otherwise).","<b>Efficiency E of saline formations</b>: the 10th, 50th and 90th percentiles published by Goodman et al. (2011) for clastics, dolomite and limestone: Table 8 (regional: 0.51 / 2.0 / 5.4 % clastics, 0.64 / 2.2 / 5.5 % dolomite, 0.40 / 1.5 / 4.1 % limestone), Table 13 (formation scale, area and thickness net-to-gross terms fixed at their P50, Monte Carlo column: 1.2 / 2.4 / 4.1 %, 2.0 / 2.7 / 3.6 %, 1.3 / 2.0 / 2.8 %) and Table 14 (site scale, those terms fixed at their P90, Monte Carlo column: 3.1 / 6.1 / 10 %, 5.1 / 6.9 / 9.2 %, 3.5 / 5.2 / 7.3 %). Their 10th percentile is the LOW value, entered here as P90 (petroleum convention: 90 % chance to be exceeded).","<b>Structural or stratigraphic trap</b> (CSLF Phase II report, Bachu et al. 2007, Eqs. 9 and 10): M = A·h·N/G·φ·(1 − Swirr)·Cc·ρ, Swirr the irreducible water saturation, Cc a capacity coefficient for heterogeneity, buoyancy and sweep (1 gives the theoretical capacity; the report states that no published values exist). Eq. 11: with a maximum pressure the inputs at P50 are also given at ρ(Pmax, T).","<b>Depleted field</b> (same report): the pore volume freed by production is refilled with CO2. Oil, Eq. 5: M = ρ·[Np·Bo − Viw + Vpw] with Np = Rf·OOIP the oil produced at surface conditions and Bo the formation volume factor (the report writes Rf·OOIP / Bf, Bf bringing surface oil to reservoir conditions; Np × Bo is the same reservoir volume); gas, Eq. 4: M = ρ·Gp·(1 − FIG)·Bg with Bg = Ps·Zr·Tr / (Pr·Zs·Ts), Ps = 0.101325 MPa, Ts = 288.15 K, Zs = 1; geometry, Eq. 6: M = ρ·[Rf·A·h·N/G·φ·(1 − Sw) − Viw + Vpw]. Each is multiplied by the effective capacity coefficient Ce of Eq. 8 (mobility, buoyancy, heterogeneity, water saturation, aquifer strength; 1 = theoretical).","<b>CO2 density</b>: Span &amp; Wagner (1996) equation of state, residual Helmholtz energy φ<sup>r</sup>(δ, τ) of Eq. 6.5 with the 42 coefficients and exponents of Table 31 (7 polynomial, 27 exponential, 5 Gaussian and 3 non-analytic terms), δ = ρ/ρc, τ = Tc/T, Tc = 304.1282 K, ρc = 467.6 kg/m³, R = 0.1889241 kJ/(kg K). Pressure p = ρRT(1 + δ·∂φ<sup>r</sup>/∂δ), solved for ρ at the given p and T. Above Tc a single root (false position, Illinois). Below Tc the vapour root on the branch rising from ρ = 0 and the liquid root on the branch falling back from high density are found, each with ∂p/∂ρ &gt; 0 along the branch (the loops of the equation inside the two-phase region are never used), and the stable one has the lower Gibbs energy (ln δ + φ<sup>r</sup> + δ∂φ<sup>r</sup>/∂δ at equal T). Phase label: supercritical above Tc and pc = 7.3773 MPa, gas above Tc below pc, liquid or gas below Tc. Pure CO2: no impurities, no dissolved water.","<b>Pressure and temperature from depth</b>: P = 0.101325 MPa + gP·z (hydrostatic gradient gP over the whole column from sea level, water included), T = Ts + gT·(z − water depth) with Ts the seabed (or ground) temperature. The density-against-depth chart marks the depths where P reaches pc and T reaches Tc; deeper than both CO2 is supercritical. Default gradients 10.0 MPa/km and 35 °C/km are only starting values: use your basin's.","<b>Uncertainty</b>: each input fixed, uniform (min, max), triangular (min, mode, max), lognormal through P90 and P10 (μ = mean of the logarithms, σ = ln(P10/P90) / (2 × 1.28155)), or three-point P90 / P50 / P10: a two-piece lognormal with median P50 and σ = ln(P50/P90)/1.28155 below the median, ln(P10/P50)/1.28155 above it, which honours the three values (used for the published E percentiles). Inputs are independent. Seeded Monte Carlo (mulberry32 generator, Box–Muller normals); fractions drawn above 1 from a lognormal tail are set to 1 and counted on the page. With uncertain gradients the density is recomputed for every sample.","<b>Outputs</b>: P90 (low), P50, P10 (high), mean and standard deviation of the capacity in Mt CO2 (10⁹ kg); exceedance curve; histogram; tornado (each input at its P90 and its P10, the others at their P50); CO2 density percentiles; the capacity with every input at P50 (not the P50 of the result). Export: CSV (inputs, conditions, percentiles, the exceedance curve at 21 probabilities from 0.99 to 0.001) and a JSON file of the page.","<b>Numbers</b>: decimal comma and thousands separators accepted (1 234,5; 1,234.5; 0,25; 25 %); a lone '1,234' is read as 1234. Units metric or field (acres, ft, psi, °F, °F/100 ft, psi/ft, MMbbl, Bcf); the result is always in Mt CO2. When an input is invalid the results and charts are cleared and the reason shown."],"sources":[["CO2 equation of state: Eq. 6.5, the 42 coefficients and exponents of Table 31, R, Tc, ρc (Table 31 footnote), critical point Eqs. 3.5–3.7 (pc = 7.3773 MPa), triple point Eqs. 3.1–3.2, and the densities of Table 35 used in the test","Span, R. &amp; Wagner, W. (1996), A new equation of state for carbon dioxide covering the fluid region from the triple-point temperature to 1100 K at pressures up to 800 MPa, Journal of Physical and Chemical Reference Data 25(6), 1509–1596, doi 10.1063/1.555991 (citation checked in Crossref; Table 31 on p. 1544, Eqs. 3.1–3.7 on pp. 1519–1520 and the 4, 8, 15 and 25 MPa isobars of Table 35 on pp. 1571, 1578, 1580 and 1583 read on the scanned paper hosted by NIST; every coefficient typed from the scan and checked by reproducing the tabulated densities)","published (read)"],["Saline formation volumetric equation G = A·h·φ·ρ·E (Eq. 2, Table 3), the efficiency factors of Tables 8, 13 and 14, the 800 m depth criterion for saline formations","Goodman, A., Hakala, A., Bromhal, G., Deel, D., Rodosta, T., Frailey, S., Small, M., Allen, D., Romanov, V., Fazio, J., Huerta, N., McIntyre, D., Kutchko, B. &amp; Guthrie, G. (2011), U.S. DOE methodology for the development of geologic storage potential for carbon dioxide at the national and regional scale, International Journal of Greenhouse Gas Control 5(4), 952–965, doi 10.1016/j.ijggc.2011.03.010 (citation checked in Crossref; equations, tables and text read in a full-text copy of the article)","published (read)"],["Trap and depleted-field formulas: Eqs. 4, 5, 6, 8, 9, 10 and 11; ρCO2 from an equation of state such as Span &amp; Wagner (1996)","Bachu, S., Bonijoly, D., Bradshaw, J., Burruss, R., Christensen, N. P., Holloway, S. &amp; Mathiassen, O.-M. (2007), Phase II final report from the Task Force for Review and Identification of Standards for CO2 Storage Capacity Estimation, Carbon Sequestration Leadership Forum, report CSLF-T-2007-04, 15 June 2007 (the agency report where the method was published; read in the copy archived by the U.S. Department of Energy)","published (read)"],["The same methodology in a journal","Bachu, S., Bonijoly, D., Bradshaw, J., Burruss, R., Holloway, S., Christensen, N. P. &amp; Mathiassen, O. M. (2007), CO2 storage capacity estimation: methodology and gaps, International Journal of Greenhouse Gas Control 1(4), 430–443, doi 10.1016/S1750-5836(07)00086-2 (citation checked in Crossref; the formulas were read in the CSLF report above, not in this article)","published (metadata verified)"],["Review of CO2 storage in geological media (context)","Bachu, S. (2008), CO2 storage in geological media: role, means, status and barriers to deployment, Progress in Energy and Combustion Science 34(2), 254–273, doi 10.1016/j.pecs.2007.10.001 (citation checked in Crossref; not read)","published (metadata verified)"],["Three-point (two-piece lognormal) distribution, its mean m·[e<sup>σL²/2</sup>Φ(−σL) + e<sup>σH²/2</sup>Φ(σH)], the lognormal from P90 and P10, the tornado on P90 / P10 inputs","Derived on the page from the lognormal; checked in the test against Monte Carlo","derived"],["Complementary error function for Φ (Chebyshev fit, fractional error below 1.2·10⁻⁷), Box–Muller normal draws, mulberry32 seeded generator","Standard numerical methods; the error function fit is the one of Numerical Recipes (Press et al.), reference not re-read","classical"],["Default gradients (10.0 MPa/km, 35 °C/km), seabed temperature, the example, standard conditions for produced gas (15 °C, 0.101325 MPa)","Choices of the site author, editable; the example is not a real formation","on the page (no publication)"]],"validation":["Regression test scripts/co2_test.mjs: the pressure computed at Tc and ρc is 7.3773 MPa, the critical pressure of Span &amp; Wagner (1996, Eq. 3.6), to 10⁻⁶ MPa.","Densities against Table 35 of Span &amp; Wagner (1996), read on the paper: 18 points on the 4, 8, 15 and 25 MPa isobars from 240 to 675 K, liquid, gas and supercritical, including 304–310 K near the critical point at 8 MPa; largest difference 3·10⁻⁵ relative. At 4 MPa the root chosen is liquid at 275 K (919.56 kg/m³) and gas at 280 K (113.08 kg/m³), either side of the tabulated saturation at 278.45 K.","Hand-computed capacities: saline 100 km² × 50 m × 0.8 × 0.2 × 700 kg/m³ × 0.02 = 11.2 Mt; trap, oil, gas and geometry formulas against hand computations; conditions at 2000 m with 10 °C, 30 °C/km, 10 MPa/km = 20.101 MPa and 70 °C.","Monte Carlo mean against the analytic mean of a product of independent inputs (triangular, uniform, lognormal, three-point) within 4 standard errors; P50 of a lognormal-only product against its analytic median; same seed gives the same samples, another seed different ones.","Published E values of Goodman et al. (2011) Tables 8, 13 and 14 as entered; three-point quantiles honour P90 / P50 / P10.","Decimal comma, thousands separators, percent, unit round trips metric ↔ field."],"limits":["Static, volumetric screening: no injectivity, no pressure build-up in a closed or semi-closed formation, no fracture or caprock entry pressure check, no dissolution or mineral trapping, no time.","Pure CO2: impurities (N2, Ar, O2, H2S…) and water lower the density; not modelled. The equation of state is not used below the triple point temperature (−56.6 °C) or above 1100 K and 800 MPa.","Pressure from one hydrostatic gradient from sea level (the same for sea water and formation water); over- or under-pressured units need the typed pressure. Temperature linear with depth below the seabed.","Inputs are independent (no correlation, for example between porosity and efficiency or between the two gradients).","The published E of Goodman et al. (2011) were derived for U.S. regional assessments of open saline formations; their use elsewhere is a judgement. The capacity coefficients Cc and Ce of the CSLF methods have no published generic values: 1 gives the theoretical capacity.","Depleted fields: aquifer invasion, the gas composition (Zr is typed) and the reservoir pressure after production are not modelled; the density is taken at the pressure and temperature of panel 2 (CSLF: initial reservoir conditions).","Peng–Robinson or other cubic equations are not offered: the reference equation is used everywhere."],"date":"30 November 2026"});
+</script>
+<p id="build-stamp" style="margin:0;padding:14px 12px 18px;text-align:center;font:11px/1.4 system-ui,sans-serif;color:#8a867b;letter-spacing:.02em">Last updated <time datetime="2026-12-26T16:01:04Z">2026-12-26 16:01 UTC</time><span id="build-size"></span> · <a href="../privacy/" style="color:inherit">Privacy</a></p><style>@media print{#build-stamp{display:none}}</style><script>(function(){var t=document.querySelector('#build-stamp time');if(!t)return;var d=new Date(t.getAttribute('datetime'));if(isNaN(d))return;try{t.textContent=d.toLocaleString(undefined,{year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}catch(e){}})();(function(){var s=document.getElementById('build-size');if(!s||!window.fetch)return;fetch('../' + 'site-size.json').then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.bytes>0)s.textContent=' \u00b7 '+(j.bytes/1e6).toFixed(1)+' MB'}).catch(function(){})})()</script></body></html>

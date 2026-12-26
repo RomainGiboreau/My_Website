@@ -1,0 +1,749 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-5fV6/zPqNaac+W1RKL40jihx61pfcf/SDP/3RAkjJMo=' 'sha256-lYZKYCc5IuCIVzB1O3V7u056HQ/3kFsoN181v88ztJo=' 'sha256-Zf/IGQzdTNGW3R7TJ/jDtvlk1+WaOxb349nARooCzBU=' 'sha256-mNknfrV7t/i23MHkkiHOe6vtUaObothXKfdpUQpaJG4=' 'sha256-rxtB4tl7Q3oa95SKeooExTNvdCoIaqe4XkefuHZF0IM=' 'sha256-ycDDBQmURTlKdsRXDKwEUBc452gN5YR1706osm8iG6g=' 'sha256-jeFi25BDrxk4CGE+g8KX8uDojlrrHrMe52fb990xVjc=' 'sha256-X4HLpgZx6t8J+ZTBubQPRnrf8T/i0O2MjoyqVfby/jw=' 'sha256-YoQ2oS4UXyKhR//pZuUGFzoSrQLKOwIrr45NTW6hxuc='; worker-src 'self' blob:; object-src 'none'; base-uri 'self'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Convex & concave hulls</title>
+<link rel="canonical" href="https://RomainGiboreau.github.io/My_Website/hull/">
+<meta name="description" content="Convex hull and concave hull (alpha shape) of point clouds, per group, with area, perimeter, holes, and WKT / GeoJSON / CSV export. Runs entirely in your browser.">
+<link rel="stylesheet" href="../stylesheets/fonts.css">
+<link rel="stylesheet" href="../stylesheets/tool.css">
+<style>
+html{overflow-x:clip}
+
+:root{--bg:#eeece6;--card:#f5f3ed;--alt:#e2ded3;--fg:#232220;--mut:#5c5a52;--line:#c9c4b6;--acc:#4a5a4e;--acc2:#a8623a}
+html{color-scheme:light only}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,sans-serif}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;margin:0}
+.top{background:var(--acc);color:#f5f3ed;display:flex;gap:6px 24px;flex-wrap:wrap;align-items:baseline;justify-content:space-between;padding:12px 18px}
+.top h1{font-size:1.15rem;font-weight:700}
+.top a{color:#f5f3ed;opacity:.88;font-size:.85rem;text-decoration:none;border-bottom:1px solid rgba(245,243,237,.45)}
+.layout{display:grid;grid-template-columns:21.25rem minmax(0,1fr);gap:16px;padding:14px 16px 32px}
+.side{display:flex;flex-direction:column;gap:12px;min-width:0}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.panel h2{font-size:.95rem;font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:8px}
+.panel h2 .n{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--acc);color:#f5f3ed;font-size:.72rem}
+.hint{color:var(--mut);font-size:.78rem;margin:2px 0 8px}
+/* sidebar tooltips open under their heading or hint, at the panel width, so the sidebar never clips them */
+.side .panel h2{position:relative}.side .panel h2 .tt{position:static}.side .panel h2 .tt::after{left:0;right:0;width:auto}
+.side .hint{position:relative}.side .hint .tt{position:static}.side .hint .tt::after{left:0;right:0;width:auto}
+.side .panel:last-child h2 .tt::after{top:auto;bottom:calc(100% + 6px)}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
+button,select,input[type=text],input[type=number]{font:inherit;font-size:.85rem;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:4px;padding:.3rem .55rem}
+button{cursor:pointer;background:var(--card)}
+button:hover{border-color:var(--acc)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#f5f3ed}
+button.on{background:var(--alt);border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+button:disabled{opacity:.5;cursor:default}
+.grid2{display:grid;grid-template-columns:auto 1fr 90px;gap:4px 8px;align-items:center;font-size:.82rem}
+.grid2 input{width:100%}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--line)}
+.dot.ok{background:var(--acc)}
+.stage{position:relative;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;height:max(430px,64vh);touch-action:none}
+canvas#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tools{position:absolute;left:8px;top:8px;display:flex;gap:6px;z-index:2}
+.tools button{background:rgba(245,243,237,.94)}
+#loupe{position:absolute;right:8px;top:8px;width:150px;height:150px;border:2px solid var(--acc);border-radius:6px;background:#fff;z-index:2;display:none;image-rendering:pixelated}
+.ro{position:absolute;left:8px;bottom:8px;background:rgba(245,243,237,.94);border:1px solid var(--line);border-radius:4px;padding:2px 8px;font-size:.78rem;color:var(--mut);z-index:2;font-variant-numeric:tabular-nums}
+.drop{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--mut);pointer-events:none;padding:24px}
+.drop b{font-family:"Space Grotesk",Inter,sans-serif;font-size:1.1rem;color:var(--fg)}
+.msg{font-size:.8rem;color:var(--mut);min-height:1.2em}
+.msg.err{color:var(--acc2)}
+.dpanel{margin-top:12px}
+.tw{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:6px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:.8rem;font-variant-numeric:tabular-nums}
+th,td{padding:3px 8px;text-align:right;border-bottom:1px solid var(--line)}
+th{position:sticky;top:0;background:#d6d1c2;font-family:"Space Grotesk",Inter,sans-serif;font-weight:600}
+tbody tr{cursor:pointer}tbody tr.sel{background:rgba(74,90,78,.16)}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.sw{display:inline-block;width:22px;height:22px;border-radius:4px;border:1px solid var(--line);vertical-align:middle;background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/8px 8px}
+label.inl{display:flex;gap:6px;align-items:center;font-size:.82rem}
+.note{color:var(--mut);font-size:.74rem;line-height:1.4;margin-top:10px}
+.panel h2{cursor:pointer;user-select:none;margin-bottom:0}
+.panel h2 .tt{margin-left:auto}
+.panel h2 .chev{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--mut);transition:transform .15s}
+.panel.collapsed h2 .chev{transform:rotate(-90deg)}
+.panel .body{margin-top:6px}
+.panel.collapsed .body{display:none}
+.tt{position:relative;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--mut);font:600 .68rem Inter,sans-serif;cursor:help;flex:none}
+.tt:hover,.tt:focus{border-color:var(--acc);color:var(--acc);outline:none}
+.tt::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);right:-6px;width:260px;padding:8px 10px;background:var(--fg);color:#f5f3ed;border-radius:6px;font:400 .76rem/1.4 Inter,sans-serif;text-align:left;white-space:normal;box-shadow:0 4px 14px rgba(0,0,0,.22);z-index:20;opacity:0;visibility:hidden;transition:opacity .12s;pointer-events:none}
+.tt:hover::after,.tt:focus::after{opacity:1;visibility:visible}
+.top .tt{background:transparent;border-color:rgba(245,243,237,.55);color:#f5f3ed}
+.top .tt:hover,.top .tt:focus{border-color:#fff;color:#fff}
+.top .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.top .bar select,.top .bar button{padding:.2rem .5rem;font-size:.8rem}
+.top .bar button.pri{background:#f5f3ed;color:var(--acc);border-color:#f5f3ed}
+.top .bar label{display:flex;gap:4px;align-items:center;font-size:.8rem}
+.top .bar .msg{color:#f5f3ed;opacity:.9;min-height:0;font-size:.78rem}
+.top{align-items:center}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+
+.stage{position:relative;height:max(520px,76vh)}
+.banner{pointer-events:none;position:absolute;left:50%;top:10px;transform:translateX(-50%);max-width:80%;z-index:3;background:var(--fg);color:#f5f3ed;border-radius:6px;padding:7px 14px;font-size:.84rem;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.banner.err{background:var(--acc2)}
+.panel h2{cursor:pointer;user-select:none;margin-bottom:0}
+.panel h2 .tt{margin-left:auto}
+.panel h2 .chev{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--mut);transition:transform .15s}
+.panel.collapsed h2 .chev{transform:rotate(-90deg)}
+.panel .body{margin-top:6px}.panel.collapsed .body{display:none}
+.tt{position:relative;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--mut);font:600 .68rem Inter,sans-serif;cursor:help;flex:none}
+.tt:hover,.tt:focus{border-color:var(--acc);color:var(--acc);outline:none}
+.tt::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);right:-6px;width:280px;padding:8px 10px;background:var(--fg);color:#f5f3ed;border-radius:6px;font:400 .76rem/1.4 Inter,sans-serif;text-align:left;white-space:normal;box-shadow:0 4px 14px rgba(0,0,0,.22);z-index:20;opacity:0;visibility:hidden;transition:opacity .12s;pointer-events:none}
+.tt:hover::after,.tt:focus::after{opacity:1;visibility:visible}
+.top .tt{background:transparent;border-color:rgba(245,243,237,.55);color:#f5f3ed}
+.top .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.top .bar button{padding:.2rem .5rem;font-size:.8rem}
+.top .bar button.pri{background:#f5f3ed;color:var(--acc);border-color:#f5f3ed}
+.top .bar label{display:flex;gap:4px;align-items:center;font-size:.8rem}
+.top .bar .msg{color:#f5f3ed;opacity:.9;min-height:0;font-size:.78rem}
+.top{align-items:center}
+.side{position:sticky;top:8px;align-self:start;max-height:calc(100vh - 16px);overflow-y:auto;padding-right:2px}
+textarea{width:100%;font:12px/1.35 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:4px;padding:6px;resize:vertical;white-space:pre}
+.pg{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:center;font-size:.82rem;margin:4px 0}.pg input,.pg select{width:100%}
+.g3{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:4px 8px;align-items:center;font-size:.82rem}.g3 input{width:100%}
+canvas.v{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:4px;margin-top:6px}
+table.cvt{width:100%;font-size:.76rem;margin-top:6px}table.cvt th,table.cvt td{padding:2px 5px;text-align:right}table.cvt th:first-child,table.cvt td:first-child{text-align:left}
+table.cvt tr.best td{background:rgba(74,90,78,.18);font-weight:600}table.cvt .err{color:var(--acc2);text-align:left}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}.side{position:static;max-height:none}}
+
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tabs button{padding:.35rem .9rem}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:12px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px 8px 8px;position:relative;min-width:0}
+.card h3{font:600 .86rem "Space Grotesk",Inter,sans-serif;margin:2px 4px 2px;display:flex;align-items:center;gap:6px}
+.card h3 .sp{margin-left:auto}
+.card h3 button{padding:.05rem .4rem;font-size:.72rem}
+.card canvas{width:100%;height:340px;display:block}
+.card.wide{grid-column:1/-1}.card.wide canvas{height:460px}
+.legend{display:flex;gap:4px 14px;flex-wrap:wrap;font-size:.8rem;margin:0 0 10px;color:var(--mut)}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;border:1px solid #232220;vertical-align:-1px;margin-right:4px}
+.legend i.x{border:none;background:none;width:auto;height:auto;font-style:normal;color:#9a968a;font-weight:700;margin-right:3px}
+#tip{position:fixed;z-index:50;pointer-events:none;background:var(--fg);color:#f5f3ed;border-radius:6px;padding:5px 9px;font-size:.76rem;line-height:1.35;display:none;max-width:300px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.chip{display:inline-block;padding:0 7px;border-radius:9px;font-size:.72rem;font-weight:600}
+.chip.ok{background:rgba(74,90,78,.2);color:#3a4a3e}.chip.warn{background:rgba(168,98,58,.2);color:#8a4e2c}.chip.masked{background:#e3dfd2;color:#5c5a52}.chip.excluded{background:#d8c9c2;color:#7a3a2a}
+.rules{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:start;font-size:.8rem}
+.rules .r{display:contents}.rules input[type=number]{width:62px;padding:.1rem .3rem}.rules select{padding:.1rem .2rem;font-size:.76rem}
+.rules .act{display:block;margin-top:2px}
+.sum{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 10px}.sum div{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:.8rem}.sum b{font:700 1.2rem "Space Grotesk",Inter,sans-serif;display:block}
+.tw.tall{max-height:62vh}
+td.l,th.l{text-align:left}
+.pane{display:none}.pane.on{display:block}
+.empty{padding:40px 16px;text-align:center;color:var(--mut)}
+/* Hints: the sticky sidebar scrolls (overflow-y:auto also clips x) and some "?" sit near the window edges, so the tt-fix script places every hint in fixed position inside the window */
+.tt.ttfix::after{position:fixed!important;left:var(--ttx)!important;right:auto!important;top:var(--tty)!important;bottom:auto!important;width:var(--ttw)!important;margin:0!important;z-index:60}
+</style><script data-goatcounter="https://romaingiboreau.goatcounter.com/count" async src="../javascripts/count.js"></script>
+<style id="rgm-start-css">
+/* SPDX-License-Identifier: MIT */
+/* Shared start screen and example menu (scripts/shared/start.css, synced into every tool page by scripts/sync_start.mjs). Do not edit inside a page. */
+.rgm-wrap{position:absolute;inset:0;z-index:20;background:var(--bg);overflow:auto;padding:0 0 12px}
+.rgm-empty{position:relative}
+.intro{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:28px 30px;max-width:900px}
+.intro h2{font:700 1.7rem/1.2 "Space Grotesk",Inter,sans-serif;margin:0 0 8px}
+.intro p{color:var(--mut);max-width:62ch;margin:0 0 18px}
+.intro .dz{border:2px dashed var(--line);border-radius:10px;padding:26px 18px;text-align:center;margin-bottom:22px}
+.intro .dz b{font:600 .95rem "Space Grotesk",Inter,sans-serif;color:var(--fg)}
+.intro .dz .dzn{color:var(--mut);font-size:.84rem}
+.intro .dz .row{justify-content:center;margin-top:10px}
+.intro .dz button{padding:.45rem 1rem;font-size:.9rem}
+.intro dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px 26px;margin:0}
+.intro dt{font:600 .9rem "Space Grotesk",Inter,sans-serif;margin-bottom:2px}
+.intro dd{margin:0;color:var(--mut);font-size:.82rem}
+body.dragging .intro .dz{border-color:var(--acc);background:rgba(74,90,78,.08)}
+.exsplit{display:inline-flex;vertical-align:middle}
+.exsplit>button:first-child{border-top-right-radius:0;border-bottom-right-radius:0}
+.exsplit>.excar{border-top-left-radius:0;border-bottom-left-radius:0;border-left-width:0;padding-left:.45rem;padding-right:.45rem;font-size:.7rem;line-height:1}
+.exmenu{position:fixed;z-index:1000;min-width:240px;max-width:340px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 22px rgba(0,0,0,.18);padding:4px;display:flex;flex-direction:column;text-align:left}
+.exmenu[hidden]{display:none}
+.exmenu button.exitem{display:block;width:100%;text-align:left;background:transparent;border:0;border-radius:6px;padding:6px 9px;font:inherit;color:var(--fg);cursor:pointer}
+.exmenu button.exitem:hover,.exmenu button.exitem:focus{background:var(--alt);outline:0}
+.exmenu .exitem b{display:block;font-weight:600;font-size:.84rem}
+.exmenu .exitem small{display:block;color:var(--mut);font-size:.74rem;line-height:1.3;margin-top:1px}
+.exmenu .extag{display:inline-block;margin-left:6px;padding:0 .4rem;border:1px solid var(--line);border-radius:999px;font-size:.66rem;font-weight:500;color:var(--mut);vertical-align:1px}
+.exmenu .exsep{font-size:.68rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);padding:6px 9px 2px}
+</style><script id="rgm-start">
+// SPDX-License-Identifier: MIT
+// Shared start screen and example menu (scripts/shared/start.js, synced into every tool page by scripts/sync_start.mjs). Do not edit inside a page.
+// RGM.examples(button, list): one example -> the button runs it; several -> the same button runs list[0] (the default) and a caret opens the menu of all.
+//   list item: {label, desc, tag, run}.   RGM.startCard(cfg): the card as a DOM node.   RGM.start(cfg): card laid over the page's main area while cfg.has() is false.
+//   cfg: {title, lead, drop, note, choose (function, or id of an <input type=file>, or null), chooseLabel, examples, exLabel, blocks:[[title,text]], has, host, sideExample (button id)}
+(function(){
+  var W=window.RGM=window.RGM||{};
+  function el(t,c,h){var e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e}
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  var menu=null,menuFor=null;
+  function closeMenu(){if(menu){menu.hidden=true;menuFor=null}}
+  function openMenu(anchor,list){
+    if(!menu){menu=el('div','exmenu');menu.hidden=true;menu.setAttribute('role','menu');document.body.appendChild(menu)}
+    if(menuFor===anchor&&!menu.hidden){closeMenu();return}
+    menu.innerHTML='';var group=null;
+    list.forEach(function(it){
+      if(it.group&&it.group!==group){group=it.group;menu.appendChild(el('div','exsep',esc(group)))}
+      var b=el('button','exitem','<b>'+esc(it.label)+(it.tag?'<span class="extag">'+esc(it.tag)+'</span>':'')+'</b>'+(it.desc?'<small>'+esc(it.desc)+'</small>':''));
+      b.type='button';b.setAttribute('role','menuitem');b.onclick=function(){closeMenu();it.run()};menu.appendChild(b)});
+    menu.hidden=false;menuFor=anchor;
+    var r=anchor.getBoundingClientRect(),vw=document.documentElement.clientWidth,vh=window.innerHeight;
+    var w=menu.offsetWidth,h=menu.offsetHeight,x=Math.min(Math.max(8,r.left),vw-w-8),y=r.bottom+4;
+    if(y+h>vh-8)y=Math.max(8,r.top-4-h);
+    menu.style.left=x+'px';menu.style.top=y+'px';
+    var f=menu.querySelector('button');if(f)f.focus()}
+  document.addEventListener('click',function(e){if(menu&&!menu.hidden&&!menu.contains(e.target)&&!(e.target.closest&&e.target.closest('.exsplit')))closeMenu()});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')closeMenu()});
+  addEventListener('resize',closeMenu);
+  W.examples=function(btn,list){
+    if(typeof btn==='string')btn=document.getElementById(btn);
+    if(!btn||!list||!list.length)return btn;
+    btn.type='button';
+    btn.onclick=function(){closeMenu();list[0].run()};
+    if(list.length<2)return btn;
+    var old=btn.parentNode;if(old.className==='exsplit'){old.parentNode.insertBefore(btn,old);old.remove()}   // called twice on one button (page, then start card): the last list replaces the first
+    var wrap=el('span','exsplit');btn.parentNode.insertBefore(wrap,btn);wrap.appendChild(btn);
+    var car=el('button','excar','▾');car.type='button';car.title='Choose an example';car.setAttribute('aria-label','Choose an example');car.setAttribute('aria-haspopup','true');
+    car.onclick=function(e){e.stopPropagation();openMenu(wrap,list)};wrap.appendChild(car);
+    btn.title=(btn.title?btn.title+' — ':'')+'default example: '+list[0].label;
+    return wrap};
+  // Replaces a <select> of named examples (first option = placeholder) by the same button + menu; picking runs the page's own change handler.
+  W.examplesFromSelect=function(sel){
+    if(typeof sel==='string')sel=document.getElementById(sel);
+    if(!sel)return;
+    var list=[].slice.call(sel.options).filter(function(o){return o.value!==''}).map(function(o){return{label:o.textContent,run:function(){sel.value=o.value;sel.dispatchEvent(new Event('change'))}}});
+    var b=el('button','','Example');b.id=sel.id+'Btn';b.title='Load an example';sel.parentNode.insertBefore(b,sel);sel.hidden=true;sel.style.display='none';
+    return W.examples(b,list)};
+  function chooseFn(c){if(typeof c==='function')return c;if(typeof c==='string')return function(){var i=document.getElementById(c);if(i)i.click()};return null}
+  W.startCard=function(cfg){
+    var s=el('section','intro rgm-start');
+    s.appendChild(el('h2','',esc(cfg.title)));
+    if(cfg.lead)s.appendChild(el('p','',esc(cfg.lead)));
+    var dz=el('div','dz');
+    dz.appendChild(el('b','',esc(cfg.drop||'Drop files here')));
+    if(cfg.note)dz.appendChild(el('div','dzn',esc(cfg.note)));
+    var row=el('div','row'),ch=chooseFn(cfg.choose);
+    if(ch){var b=el('button','pri',esc(cfg.chooseLabel||'Choose files…'));b.type='button';b.onclick=ch;row.appendChild(b)}
+    if(cfg.examples&&cfg.examples.length){var e=el('button','',esc(cfg.exLabel||'Try the example'));row.appendChild(e);W.examples(e,cfg.examples)}
+    if(row.childNodes.length)dz.appendChild(row);
+    s.appendChild(dz);
+    if(cfg.blocks&&cfg.blocks.length){var dl=el('dl');cfg.blocks.forEach(function(b){dl.appendChild(el('div','','<dt>'+esc(b[0])+'</dt><dd>'+esc(b[1])+'</dd>'))});s.appendChild(dl)}
+    return s};
+  W.start=function(cfg){
+    var host=typeof cfg.host==='string'?document.querySelector(cfg.host):(cfg.host||document.querySelector('main'));
+    if(!host)return;
+    if(cfg.sideExample!==false&&cfg.examples){var sb=document.getElementById(cfg.sideExample||'bExample');if(sb){sb.textContent='Example';sb.classList.remove('pri');W.examples(sb,cfg.examples)}}
+    var wrap=el('div','rgm-wrap');wrap.appendChild(W.startCard(cfg));host.appendChild(wrap);
+    var last=null;
+    function sync(){var e=!cfg.has();if(e===last)return;last=e;wrap.hidden=!e;host.classList.toggle('rgm-empty',e);host.style.minHeight=e?(wrap.firstChild.offsetHeight+12)+'px':''}
+    var q=0;function later(){if(!q)q=requestAnimationFrame(function(){q=0;sync()})}
+    new MutationObserver(later).observe(document.body,{childList:true,subtree:true,characterData:true});
+    document.addEventListener('change',later,true);document.addEventListener('click',function(){setTimeout(sync,0);later()},true);
+    if(window.ResizeObserver)new ResizeObserver(function(){if(!wrap.hidden)host.style.minHeight=(wrap.firstChild.offsetHeight+12)+'px'}).observe(wrap.firstChild);
+    sync();W.startSync=sync;return wrap};
+  addEventListener('dragover',function(){document.body.classList.add('dragging')});
+  addEventListener('dragleave',function(e){if(!e.relatedTarget)document.body.classList.remove('dragging')});
+  addEventListener('drop',function(){document.body.classList.remove('dragging')});
+})();
+</script><style id="rgm-fit-css">
+/* SPDX-License-Identifier: MIT */
+/* Window-fit layout: on a desktop window the page itself never scrolls vertically. The header keeps its height, .layout takes the rest of the window, and each column (left, centre, right) scrolls inside itself when its content is taller than the window. Below 901 px wide (phones) the normal stacked layout is kept. */
+@media (min-width:901px) and (min-height:460px){
+html{overflow-y:hidden}
+.layout{height:calc(100vh - var(--fitTop,60px));min-height:0;overflow:hidden;align-items:stretch;grid-template-rows:minmax(0,1fr)}
+.layout>.side,.layout>.rside{position:static;max-height:none;height:100%;align-self:stretch;overflow-y:auto}
+.layout>.rsz{position:static;align-self:stretch}
+.layout>main{height:100%;min-height:0;align-self:stretch;overflow-y:auto}
+}
+</style><script id="rgm-fit">
+// SPDX-License-Identifier: MIT
+/* --fitTop = distance from the top of the window to the top of the visible .layout (header height, which wraps on narrow windows) */
+(function(){var d=document.documentElement;function f(){var l=[].slice.call(document.querySelectorAll('.layout')).filter(function(e){return e.offsetParent!==null})[0];if(l)d.style.setProperty('--fitTop',Math.round(l.getBoundingClientRect().top+(window.pageYOffset||0))+'px')}
+addEventListener('resize',f);addEventListener('load',f);
+document.addEventListener('DOMContentLoaded',function(){f();var t=document.querySelector('.top');if(t&&window.ResizeObserver)new ResizeObserver(f).observe(t)})})();
+</script><script id="rgm-a11y">
+// SPDX-License-Identifier: MIT
+/* Accessible names for form controls. Source of truth for the <script id="rgm-a11y"> block copied into the tool pages by scripts/sync_a11y.mjs.
+   Every input / select / textarea that has no accessible name (no <label>, aria-label, aria-labelledby or title) gets an aria-label (data-a11y="auto"), taken from
+   its context: table column header + row label, else the text just before it, else the text of its container, else its placeholder, else its id.
+   Nothing visible changes. Controls created later by the page (tables rebuilt with innerHTML) are handled by a MutationObserver. */
+(function(){
+var SKIP={hidden:1,button:1,submit:1,reset:1,image:1};
+function clean(s){return(s||'').replace(/\s+/g,' ').replace(/[?:*]+\s*$/,'').trim()}
+function own(el){ // visible text of el without its controls, hints ("?"), scripts and styles
+  var c=el.cloneNode(true),k=c.querySelectorAll('select,textarea,input,button,script,style,.tt,svg,canvas,option');
+  for(var i=0;i<k.length;i++)k[i].parentNode.removeChild(k[i]);
+  return clean(c.textContent);
+}
+function named(e){
+  if((e.getAttribute('aria-label')||'').trim()||e.getAttribute('aria-labelledby')||(e.title||'').trim())return true;
+  return !!(e.labels&&e.labels.length&&[].some.call(e.labels,function(l){return clean(l.textContent)}));
+}
+function before(e){ // text of the previous siblings, nearest first, stopping at another control
+  var n=e.previousSibling,t='';
+  while(n){
+    if(n.nodeType===3)t=n.textContent+t;
+    else if(n.nodeType===1){
+      if(/^(INPUT|SELECT|TEXTAREA|BUTTON|BR|TABLE)$/.test(n.tagName)&&clean(t))break;
+      if(/^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(n.tagName)){n=n.previousSibling;continue}
+      t=own(n)+' '+t;
+    }
+    if(clean(t))break;
+    n=n.previousSibling;
+  }
+  return clean(t);
+}
+function cellName(e){
+  var td=e.closest('td,th'),tr=td&&td.parentNode,tb=tr&&tr.closest('table');
+  if(!td||!tb)return '';
+  var idx=0,c=td.previousElementSibling;while(c){idx+=c.colSpan||1;c=c.previousElementSibling}
+  var head='',rows=tb.tHead?tb.tHead.rows:[],hr=rows.length?rows[rows.length-1]:null;
+  if(!hr&&tb.rows.length&&tb.rows[0]!==tr&&tb.rows[0].querySelector('th'))hr=tb.rows[0];
+  if(hr){var p=0;for(var i=0;i<hr.cells.length;i++){var w=hr.cells[i].colSpan||1;if(idx>=p&&idx<p+w){head=own(hr.cells[i]);break}p+=w}}
+  var row='',f=tr.cells[0];
+  if(f&&f!==td){row=own(f);if(!row){var fi=f.querySelector('input[type=text],input:not([type]),select');if(fi)row=clean(fi.value||(fi.selectedOptions&&fi.selectedOptions[0]&&fi.selectedOptions[0].text))}}
+  var own1=td.children.length===1?'':before(e);
+  return clean([head,own1,row?'(row '+row+')':''].filter(Boolean).join(' '));
+}
+function nameOf(e){
+  var s=cellName(e);if(s)return s;
+  s=before(e);if(s)return s;
+  if(e.type==='checkbox'||e.type==='radio'){var a=e.nextSibling;s=a&&a.nodeType===3?clean(a.textContent):'';if(s)return s}
+  for(var p=e.parentElement,d=0;p&&d<3&&p!==document.body;p=p.parentElement,d++){s=own(p);if(s&&s.length<=70)return s}
+  if(e.placeholder)return clean(e.placeholder);
+  if(e.type==='file')return 'Open file';
+  return e.id||e.name||e.type||e.tagName.toLowerCase();
+}
+function run(root){
+  var a=(root||document).querySelectorAll('input,select,textarea');
+  for(var i=0;i<a.length;i++){var e=a[i];
+    if(SKIP[e.type]||named(e))continue;
+    var s=nameOf(e);if(s.length>90)s=s.slice(0,87)+'…';
+    e.setAttribute('aria-label',s);e.setAttribute('data-a11y','auto');
+  }
+}
+var tm=0;function later(){clearTimeout(tm);tm=setTimeout(function(){run()},120)}
+function start(){run();new MutationObserver(later).observe(document.body,{childList:true,subtree:true})}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+window.RGA11Y={run:run};
+})();
+</script><script src="../javascripts/figexport.js" defer></script>
+</head><body>
+<div class="top"><h1>Convex & concave hulls</h1>
+ <div class="bar"><span style="opacity:.85;font-size:.8rem">Export</span>
+  <button class="pri" id="bCsv" title="Vertices of every ring: group, polygon, ring (outer or hole), order, x, y">Vertices CSV</button>
+  <button id="bWkt" title="Copy the polygons as WKT, one line per group and hull type">Copy WKT</button>
+  <button id="bGeo" title="Download the polygons as a GeoJSON FeatureCollection (coordinates as in your table, no projection information)">GeoJSON</button>
+  <button id="bPng">PNG</button><span class="msg" id="exportMsg"></span>
+  <span class="tt" tabindex="0" data-tip="Everything runs locally in your browser: your data never leave it. The convex hull is the smallest convex polygon containing the points (Andrew's monotone chain). The concave hull is an alpha shape: the Delaunay triangulation keeps only triangles whose circumradius is below a threshold R; the boundary of what remains is the hull. Small R follows the point cloud closely and can split it into several polygons or leave holes; R → ∞ gives the convex hull. Geometry is planar: with longitude/latitude the areas and lengths are in degrees².">?</span></div>
+ <a href="https://romaingiboreau.github.io/My_Website/tools/">← All tools</a></div>
+<div class="layout">
+<aside class="side">
+ <section class="panel"><h2><span class="n">1</span>Data<i class="chev"></i></h2>
+  <div class="body"><textarea id="paste" rows="6" placeholder="X&#9;Y&#9;Group&#10;12.5&#9;40.1&#9;A&#10;…" spellcheck="false"></textarea>
+  <input type="file" id="file" accept=".csv,.txt,.tsv,.dat,text/*" hidden>
+  <div class="row"><button class="pri" id="bOpen">Open file…</button><button id="bExample">Example</button></div>
+  <div class="pg"><span>X</span><select id="cx"></select><span>Y</span><select id="cy"></select><span>Group</span><select id="cg"></select></div>
+  <div class="pg"><span>Units</span><select id="unit" title="Unit of the coordinates, used to label areas and perimeters"><option value="auto">auto</option><option value="m">metres</option><option value="km">kilometres</option><option value="ft">feet</option><option value="deg">degrees (lon/lat)</option><option value="data">data units</option></select><span>Null values</span><input id="nulls" type="text" value="-999, -999.25, -9999, 9999, 1e30, 1.70141e38" title="Coordinates equal to one of these values are excluded and counted. Empty the field to keep every value."></div>
+  <div class="msg" id="dataMsg">No data yet.</div></div></section>
+ <section class="panel"><h2><span class="n">2</span>Hulls<span class="tt" tabindex="0" data-tip="Triangles kept: share of Delaunay triangles retained, ranked by circumradius (smallest first). 100 % is the convex hull. Lower it until the outline follows the shape you want; the radius R that this corresponds to is shown in your data units. Fill holes keeps only the outer boundaries. Duplicated points are merged.">?</span><i class="chev"></i></h2>
+  <div class="body"><div class="pg"><span>Show</span><select id="mode"><option value="both">convex + concave</option><option value="cvx">convex only</option><option value="ccv">concave only</option></select></div>
+  <div class="hint" style="margin-top:8px">Triangles kept: <b id="keepV">90</b> %  ·  R = <b id="rV">–</b></div>
+  <input type="range" id="keep" min="30" max="100" step="1" value="90">
+  <div class="pg"><span>Rule</span><select id="rule" title="Threshold on the share of triangles kept, or directly on the circumradius in data units"><option value="share">share of triangles</option><option value="radius">radius R (data units)</option></select><span>R</span><input id="rad" type="number" min="0" step="any" placeholder="data units"><span>Min area</span><input id="minA" type="number" min="0" step="any" placeholder="drop smaller islands"></div>
+  <label class="inl"><input type="checkbox" id="holes">Fill holes (outer boundaries only)</label>
+  <div class="msg" id="runMsg"></div></div></section>
+ <section class="panel"><h2><span class="n">3</span>Display<i class="chev"></i></h2>
+  <div class="body"><label class="inl"><input type="checkbox" id="eq" checked>Equal axes</label>
+  <label class="inl"><input type="checkbox" id="tri">Show triangulation</label>
+  <label class="inl"><input type="checkbox" id="fill" checked>Fill concave hull</label></div></section>
+</aside>
+<main>
+ <div class="legend" id="legend"></div>
+ <div class="cards"><div class="card wide"><h3 id="tScat">Hulls<span class="sp"></span><button data-png="cv">PNG</button></h3><canvas id="cv" style="position:static;height:520px"></canvas></div></div>
+ <div class="card" style="margin-top:12px"><h3>Results<span class="tt" tabindex="0" data-tip="Areas are in squared data units, perimeters in data units. Perimeter of the concave hull includes the boundaries of holes. Solidity = concave area / convex area: 1 for a convex cloud, small for a crescent or a ring.">?</span></h3><div class="tw" id="resT"></div></div>
+</main></div>
+
+<script id="hull-core">
+function rng(seed){let s=seed>>>0;return()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+// ---- decoding numbers (shared contract A)
+const MISSING_RE=/^(nan|na|n\/a|nd|n\.d\.?|null|none|[-−–]+)$/i;
+function parseNumber(text,o){o=o||{};
+  let s=String(text==null?'':text).trim().replace(/[   ]/g,' ').replace(/[−–]/g,'-');
+  if(s===''||MISSING_RE.test(s))return{value:null,kind:'missing'};
+  const m=/^<\s*(.+)$/.exec(s);if(m){const l=parseNumber(m[1],o);return{value:null,kind:'below',limit:l.kind==='ok'?l.value:null}}
+  if(/^[-+]?\d{1,3}( \d{3})+([.,]\d+)?$/.test(s))s=s.replace(/ /g,'');
+  let amb=false,t=null;
+  if(/^[-+]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)){
+    if(/^[-+]?\d{1,3},\d{3}$/.test(s)){amb=true;t=o.decimalComma?s.replace(',','.'):s.replace(',','')}   // "1,234": thousands or decimal comma
+    else t=s.replace(/,/g,'')}
+  else if(/^[-+]?\d{1,3}(\.\d{3})+,\d+$/.test(s))t=s.replace(/\./g,'').replace(',','.');
+  else if(/^[-+]?\d{1,3}(\.\d{3}){2,}$/.test(s))t=s.replace(/\./g,'');
+  else if(/^[-+]?\d+,\d+([eE][-+]?\d+)?$/.test(s))t=s.replace(',','.');
+  else t=s;
+  if(!/^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(t))return{value:null,kind:'text'};
+  const v=+t;if(!isFinite(v))return{value:null,kind:'range'};
+  return amb?{value:v,kind:'ok',ambiguous:true}:{value:v,kind:'ok'}}
+function splitLine(l,sep){
+  if(sep==='ws')return l.trim().split(/\s+/).map(s=>s.replace(/^"|"$/g,''));
+  if(sep==='\t')return l.split('\t').map(s=>s.trim().replace(/^"|"$/g,''));
+  const o=[];let c='',q=false;for(const ch of l){if(ch==='"')q=!q;else if(ch===sep&&!q){o.push(c);c=''}else c+=ch}o.push(c);return o.map(s=>s.trim())}
+// choose the delimiter giving the same number (>= 2) of fields on the large majority of lines; a comma is not a delimiter
+// when it is the decimal comma of a file that has another usable delimiter
+function detectDelimiter(lines,minCols){minCols=minCols||2;
+  const ok=sep=>{const cnt=new Map();for(const l of lines){const n=splitLine(l,sep).length;cnt.set(n,(cnt.get(n)||0)+1)}let best=0,bn=0;for(const [n,c] of cnt)if(c>best){best=c;bn=n}return bn>=minCols&&best>=0.9*lines.length};
+  if(lines.some(l=>l.includes('\t'))&&ok('\t'))return'\t';
+  if(lines.some(l=>l.includes(';'))&&ok(';'))return';';
+  const c=ok(','),w=ok('ws');
+  if(c&&w)return lines.some(l=>/\d,\d{1,2}(?!\d)/.test(l))?'ws':',';
+  return c?',':w?'ws':null}
+const isNum=k=>k==='ok'||k==='missing'||k==='below';
+function parseTable(text,minCols){minCols=minCols||2;
+  const lines=[];text.replace(/\r/g,'').split('\n').forEach((l,i)=>{l=l.replace(/\s+$/,'');if(l.trim()&&!/^(#|\/\/)/.test(l.trim()))lines.push({s:l,no:i+1})});
+  if(!lines.length)return{err:'Empty input.'};
+  const sep=detectDelimiter(lines.map(l=>l.s),minCols);
+  if(!sep)return{err:`Could not find a delimiter giving at least ${minCols} columns on most lines (tab, semicolon, comma or spaces).`};
+  let rows=lines.map(l=>splitLine(l.s,sep));const nos=lines.map(l=>l.no),nc=Math.max(...rows.map(r=>r.length));
+  const numFrac=r=>r.filter(s=>s!==''&&isNum(parseNumber(s,{decimalComma:true}).kind)).length/Math.max(1,r.filter(s=>s!=='').length);
+  let head=null,units=null;if(numFrac(rows[0])<0.5){head=rows.shift();nos.shift();if(rows.length>1&&numFrac(rows[0])<0.34&&rows[0].every(s=>s===''||parseNumber(s,{decimalComma:true}).kind==='text')){units=rows.shift();nos.shift()}}
+  if(!head)head=Array.from({length:nc},(_,i)=>'col '+(i+1));while(head.length<nc)head.push('col '+(head.length+1));
+  rows=rows.map(r=>{while(r.length<nc)r.push('');return r});
+  return{head,units,rows,nos,nc,sep:sep==='ws'?' ':sep}}
+// default null values (shared contract C) and their parsing from the editable field
+const DEFAULT_NULLS='-999, -999.25, -9999, 9999, 1e30, 1.70141e38';
+function parseNulls(txt){return String(txt==null?'':txt).split(/[\s;,]+/).map(s=>parseNumber(s,{decimalComma:false})).filter(r=>r.kind==='ok').map(r=>r.value)}
+const isNull=(v,nulls)=>nulls.some(n=>Math.abs(v-n)<=1e-9*Math.max(1,Math.abs(n)));
+// ---- build the groups from the table: contract A (counted and shown skips), C (null values)
+function buildGroups(t,cx,cy,cg,nulls){
+  let dc=t.sep===';';if(!dc)for(const r of t.rows){for(const s of[r[cx],r[cy]]){const k=String(s).trim().replace(/ /g,'');if(/^[-+]?\d+,\d+$/.test(k)&&!/^[-+]?\d+,\d{3}$/.test(k)){dc=true;break}}if(dc)break}
+  const m=new Map(),sk={text:0,missing:0,below:0,sentinel:0,range:0},first={text:[],missing:[],below:[],sentinel:[],range:[]},nullHits=new Map(),cand=new Map();
+  let dup=0,amb=0,read=0;
+  const note=(k,no)=>{sk[k]++;if(first[k].length<5)first[k].push(no)};
+  t.rows.forEach((r,ri)=>{read++;const no=t.nos?t.nos[ri]:ri+1,a=parseNumber(r[cx],{decimalComma:dc}),b=parseNumber(r[cy],{decimalComma:dc});
+    if(a.ambiguous||b.ambiguous)amb++;
+    for(const [p,raw] of[[a,r[cx]],[b,r[cy]]])if(p.kind==='ok'&&!isNull(p.value,nulls)){const k=String(raw).trim().replace(/[−–]/g,'-');
+      if(/^[-+]?(9{3,}(\.\d*)?|99+\.9+|999\.25)$/.test(k)||Math.abs(p.value)>=1e29)cand.set(p.value,(cand.get(p.value)||0)+1)}
+    for(const p of[a,b])if(p.kind==='ok'&&isNull(p.value,nulls)){p.nv=p.value;p.kind='sentinel'}
+    const bad=a.kind!=='ok'?a:b.kind!=='ok'?b:null;
+    if(bad){if(bad.kind==='sentinel')nullHits.set(bad.nv,(nullHits.get(bad.nv)||0)+1);note(bad.kind,no);return}
+    const g=cg>=0?(r[cg]||'').trim()||'(blank)':'all';if(!m.has(g))m.set(g,{g,P:[],seen:new Set()});
+    const o=m.get(g),key=a.value+'|'+b.value;if(o.seen.has(key)){dup++;return}o.seen.add(key);o.P.push([a.value,b.value])});
+  const groups=[...m.values()],npts=groups.reduce((s,o)=>s+o.P.length,0),skipped=Object.values(sk).reduce((s,v)=>s+v,0);
+  return{groups,npts,read,skipped,sk,first,dup,nullHits:[...nullHits].map(([v,n])=>({v,n})),cands:[...cand].filter(([v,n])=>n>=3).map(([v,n])=>({v,n})),ambiguous:amb,decimalComma:dc}}
+function loadMessage(b){
+  const R={text:'non-numeric',missing:'missing',below:'below detection limit',sentinel:'null value',range:'out of range'};
+  let s=`${b.read} rows read, ${b.skipped} skipped`;
+  const why=Object.keys(R).filter(k=>b.sk[k]).map(k=>`${b.sk[k]} ${R[k]} (line${b.first[k].length>1?'s':''} ${b.first[k].join(', ')}${b.sk[k]>b.first[k].length?', …':''})`);
+  if(why.length)s+=': '+why.join('; ');
+  s+=` · ${b.npts} points · ${b.groups.length} group(s)`+(b.dup?` · ${b.dup} duplicate(s) merged`:'');
+  for(const h of b.nullHits)s+=` · ${h.n} row(s) with the null value ${h.v} excluded`;
+  return s}
+function loadWarnings(b){const w=[];for(const c of b.cands)w.push(`${c.v} appears ${c.n} times and is not in the null list (kept as data: add it to the null values if it is a null).`);
+  if(b.ambiguous)w.push(`${b.ambiguous} row(s) contain a value like 1,234, read as ${b.decimalComma?'a decimal comma (1.234)':'a thousands separator (1234)'} given the rest of the file.`);return w}
+// ---- units: the area is in squared data units; show which, and warn for degrees
+function unitInfo(sel,pts){
+  let geo=pts.length>0;for(const p of pts)if(Math.abs(p[0])>180.0001||Math.abs(p[1])>90.0001){geo=false;break}
+  const auto=!sel||sel==='auto',u=auto?(geo?'deg':'m'):sel,sq={m:'m²',km:'km²',ft:'ft²',deg:'deg²',data:'data units²'}[u]||u+'²',ln={m:'m',km:'km',ft:'ft',deg:'deg',data:'data units'}[u]||u;
+  return{unit:u,area:sq,len:ln,assumed:auto,warnDeg:u==='deg'||(geo&&auto)}}
+// =====================================================================================
+//  Convex hull (Andrew monotone chain) and concave hull (alpha shape from a Bowyer–Watson Delaunay triangulation).
+//  Geometry is planar and works on coordinates centred and scaled to unit size (internal scale s), so that
+//  circumcircle tests stay well conditioned for projected coordinates of order 1e6.
+// =====================================================================================
+const cross=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);
+function convexHull(P){const p=P.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1]);if(p.length<3)return p;
+  const lo=[],up=[];for(const q of p){while(lo.length>=2&&cross(lo[lo.length-2],lo[lo.length-1],q)<=0)lo.pop();lo.push(q)}
+  for(let i=p.length-1;i>=0;i--){const q=p[i];while(up.length>=2&&cross(up[up.length-2],up[up.length-1],q)<=0)up.pop();up.push(q)}
+  lo.pop();up.pop();return lo.concat(up)}   // counter-clockwise, no repeated first point
+const ringArea=r=>{let s=0;for(let i=0;i<r.length;i++){const a=r[i],b=r[(i+1)%r.length];s+=a[0]*b[1]-b[0]*a[1]}return s/2}   // signed: > 0 counter-clockwise
+const ringLen=r=>{let s=0;for(let i=0;i<r.length;i++){const a=r[i],b=r[(i+1)%r.length];s+=Math.hypot(a[0]-b[0],a[1]-b[1])}return s}
+// ---- Delaunay (Bowyer–Watson, O(n^2)): fine up to a few thousand points
+function delaunay(P){const n=P.length;let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;for(const p of P){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])}
+  const dm=Math.max(x1-x0,y1-y0)||1,mx=(x0+x1)/2,my=(y0+y1)/2,V=P.concat([[mx-2000*dm,my-dm],[mx,my+2000*dm],[mx+2000*dm,my-dm]]);
+  const mk=(a,b,c)=>{if(cross(V[a],V[b],V[c])<0){const t=b;b=c;c=t}const A=V[a],B=V[b],C=V[c],d=2*(A[0]*(B[1]-C[1])+B[0]*(C[1]-A[1])+C[0]*(A[1]-B[1]));
+    if(Math.abs(d)<1e-300)return{a,b,c,cx:0,cy:0,r2:-1};   // degenerate (collinear): never "contains" a point, removed at the end
+    const a2=A[0]*A[0]+A[1]*A[1],b2=B[0]*B[0]+B[1]*B[1],c2=C[0]*C[0]+C[1]*C[1],cx=(a2*(B[1]-C[1])+b2*(C[1]-A[1])+c2*(A[1]-B[1]))/d,cy=(a2*(C[0]-B[0])+b2*(A[0]-C[0])+c2*(B[0]-A[0]))/d;
+    return{a,b,c,cx,cy,r2:(A[0]-cx)**2+(A[1]-cy)**2}};
+  let T=[mk(n,n+1,n+2)];
+  for(let i=0;i<n;i++){const p=V[i],bad=[],keep=[];for(const t of T){const dx=p[0]-t.cx,dy=p[1]-t.cy;(dx*dx+dy*dy<t.r2*(1+1e-12)?bad:keep).push(t)}
+    const E=new Map();for(const t of bad)for(const [u,v] of[[t.a,t.b],[t.b,t.c],[t.c,t.a]]){const k=u<v?u+','+v:v+','+u,e=E.get(k);if(e)e.c++;else E.set(k,{u,v,c:1})}
+    for(const e of E.values())if(e.c===1)keep.push(mk(e.u,e.v,i));T=keep}
+  return{V,T:T.filter(t=>t.a<n&&t.b<n&&t.c<n&&t.r2>=0&&Math.abs(cross(V[t.a],V[t.b],V[t.c]))>1e-14*dm*dm)}}
+// ---- alpha shape: keep triangles with circumradius <= R; boundary = directed edges used once (triangles are CCW, so outer rings are CCW and holes CW)
+function alphaShape(V,T,R){const kept=T.filter(t=>Math.sqrt(t.r2)<=R),E=new Map();
+  for(const t of kept)for(const [u,v] of[[t.a,t.b],[t.b,t.c],[t.c,t.a]]){const k=u+','+v,rk=v+','+u;if(E.has(rk))E.delete(rk);else E.set(k,[u,v])}
+  const out=new Map();for(const [u,v] of E.values()){if(!out.has(u))out.set(u,[]);out.get(u).push(v)}
+  const rings=[];for(const [u0] of out){while(out.get(u0)&&out.get(u0).length){const ring=[u0];let u=u0;
+      for(let g=0;g<E.size+2;g++){const nx=out.get(u);if(!nx||!nx.length)break;const v=nx.pop();if(v===u0)break;ring.push(v);u=v}
+      if(ring.length>=3)rings.push(ring.map(i=>V[i]))}}
+  return{rings,kept:kept.length}}
+// ---- helpers
+const pip=(pt,ring)=>{let c=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],b=ring[j];if((a[1]>pt[1])!==(b[1]>pt[1])&&pt[0]<(b[0]-a[0])*(pt[1]-a[1])/(b[1]-a[1])+a[0])c=!c}return c};
+// group rings into polygons: each CCW ring is an exterior, each CW ring a hole of the smallest exterior containing it
+function polygons(rings){const ext=rings.filter(r=>ringArea(r)>0),hol=rings.filter(r=>ringArea(r)<0),P=ext.map(e=>({ext:e,holes:[]}));
+  for(const h of hol){let best=null;for(const p of P)if(pip(h[0],p.ext)&&(!best||ringArea(p.ext)<ringArea(best.ext)))best=p;if(best)best.holes.push(h)}return P}
+function hullOf(U,keepPct,fill,opt){opt=opt||{};// U: unique points [[x,y]] in data units
+  const out={n:U.length,cvx:null,ccv:null};if(U.length<3){out.cvx=U.slice();return out}
+  let cx=0,cy=0;for(const p of U){cx+=p[0]/U.length;cy+=p[1]/U.length}let s=0;for(const p of U)s=Math.max(s,Math.abs(p[0]-cx),Math.abs(p[1]-cy));s=s||1;
+  const N=U.map(p=>[(p[0]-cx)/s,(p[1]-cy)/s]),hull=convexHull(U);out.cvx=hull;
+  const dt=delaunay(N);out.tri=dt;out.s=s;out.cx=cx;out.cy=cy;if(!dt.T.length)return out;
+  const rr=dt.T.map(t=>Math.sqrt(t.r2)).sort((a,b)=>a-b),q=Math.min(rr.length-1,Math.max(0,Math.ceil(keepPct/100*rr.length)-1)),R=opt.radius>0?opt.radius/s:rr[q]*(1+1e-9);out.R=R*s;
+  const A=alphaShape(dt.V,dt.T,R);let rings=A.rings.map(r=>r.map(p=>[p[0]*s+cx,p[1]*s+cy]));if(keepPct>=100&&!(opt.radius>0))rings=[hull];   // 100 % is the convex hull by definition (the finite super-triangle of Bowyer–Watson can lose a near-collinear boundary sliver)
+  if(fill)rings=rings.filter(r=>ringArea(r)>0);
+  if(opt.minArea>0){const PP=polygons(rings),K=PP.filter(p=>ringArea(p.ext)>=opt.minArea);out.dropped=PP.length-K.length;rings=[];for(const p of K)rings.push(p.ext,...p.holes)}
+  out.ccv=rings;out.nkept=A.kept;out.ntri=dt.T.length;return out}
+var HC={rng,parseNumber,detectDelimiter,parseTable,parseNulls,isNull,buildGroups,loadMessage,loadWarnings,unitInfo,DEFAULT_NULLS,convexHull,delaunay,alphaShape,polygons,hullOf,ringArea,ringLen,pip};
+</script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=v=>!isFinite(v)?'–':(Math.abs(v)>=1e5||(Math.abs(v)<1e-3&&v!==0))?v.toExponential(2):String(+v.toPrecision(5));
+const f3=v=>isFinite(v)?String(+v.toFixed(3)):'';
+let banT=null;function banner(m,err){let b=$('banner');if(!b){b=document.createElement('div');b.id='banner';document.body.appendChild(b);b.style.cssText='position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:60;pointer-events:none;border-radius:6px;padding:7px 14px;font-size:.84rem;box-shadow:0 4px 14px rgba(0,0,0,.25);color:#f5f3ed;max-width:80%'}
+  b.textContent=m;b.style.background=err?'#a8623a':'#232220';b.style.display='block';clearTimeout(banT);banT=setTimeout(()=>{b.style.display='none'},err?9000:3500)}
+// download-begin
+function download(name,data,mime){const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type:mime||'text/plain;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+// download-end
+function copyText(t,ok){if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(()=>banner(ok||'Copied.'),()=>fallbackCopy(t,ok));else fallbackCopy(t,ok)}
+function fallbackCopy(t,ok){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');banner(ok||'Copied.')}catch(e){banner('Copy failed.',true)}a.remove()}
+const csvCell=(v,sep)=>{v=v==null?'':String(v);return(v.includes(sep)||v.includes('"')||v.includes('\n'))?'"'+v.replace(/"/g,'""')+'"':v};
+document.querySelectorAll('.panel>h2').forEach(h=>h.addEventListener('click',e=>{if(e.target.closest('.tt'))return;h.parentElement.classList.toggle('collapsed')}));
+const normName=s=>String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]/g,'');
+// ---- plotting engine ----------------------------------------------------------------
+// categorical palette (validated for colour-vision deficiencies, fixed order, never cycled): groups 1-8 in table order, the 9th and later fold into grey (identified by the table)
+const PAL=['#2a78d6','#eb6834','#1baf7a','#eda100','#e87ba4','#008300','#6250d6','#e34948'],GREY='#9a968a',gcol=i=>i<PAL.length?PAL[i]:GREY;
+function niceStep(r,n){const raw=r/n,p=Math.pow(10,Math.floor(Math.log10(raw))),m=raw/p;return(m<1.5?1:m<2.25?2:m<3.5?2.5:m<7.5?5:10)*p}
+function lin(lo,hi,n){const st=niceStep(hi-lo,n),a=Math.ceil(lo/st-1e-9)*st,t=[];for(let v=a;v<=hi+st*1e-9&&v+st>v;v+=st)t.push(+v.toPrecision(12));return t}
+function logt(lo,hi){const t=[];for(let e=Math.floor(Math.log10(lo));e<=Math.ceil(Math.log10(hi));e++)for(const m of[1,2,5]){const v=m*Math.pow(10,e);if(v>=lo*0.999&&v<=hi*1.001)t.push(v)}return t}
+const tickTxt=v=>(Math.abs(v)>=1e5||(Math.abs(v)<1e-2&&v!==0))?v.toExponential(0):String(+v.toPrecision(6));
+function tipEl(){let t=$('tip');if(!t){t=document.createElement('div');t.id='tip';document.body.appendChild(t)}return t}
+/* spec: {title, ylab, ylim, yrev, ylog, panels:[{xlab,xlim,xlog,pts:[{x,y,c,g(rey),info}],lines:[{x:[],y:[],c,w,dash,label}],vlines:[{v,c,label}],hlines:[{v,c,label}]}], sq(uare)} */
+function drawChart(cv,spec){
+  const dpr=window.devicePixelRatio||1,W=cv.clientWidth||600,H=cv.clientHeight||340;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.fillStyle='#fff';x.fillRect(0,0,W,H);
+  const P=spec.panels,np=P.length,L=58,R=10,T=spec.title?22:10,B=44,gap=np>1?10:0,pw=(W-L-R-gap*(np-1))/np,ph=H-T-B;
+  const fin=Number.isFinite;
+  // shared y range
+  let ys=[];for(const p of P){for(const q of p.pts)if(fin(q.y))ys.push(q.y);for(const l of p.lines||[])for(const v of l.y)if(fin(v))ys.push(v)}
+  let [y0,y1]=spec.ylim||[Math.min(...ys),Math.max(...ys)];if(!fin(y0)||!fin(y1)){y0=0;y1=1}if(Math.abs(y1-y0)<=1e-9*Math.max(Math.abs(y0),Math.abs(y1))){y0-=1;y1+=1}
+  if(!spec.ylim){const pd=(y1-y0)*0.04;if(spec.ylog){y0/=1.15;y1*=1.15}else{y0-=pd;y1+=pd}}
+  const fy=spec.ylog?Math.log10:v=>v,ya=fy(y0),yb=fy(y1),py=v=>spec.yrev?T+(fy(v)-ya)/(yb-ya)*ph:T+ph-(fy(v)-ya)/(yb-ya)*ph;
+  x.font='12px Inter,sans-serif';x.textBaseline='middle';cv._hits=[];
+  if(spec.title){x.fillStyle='#232220';x.font='600 12px "Space Grotesk",Inter,sans-serif';x.textAlign='left';x.fillText(spec.title,L,10)}
+  P.forEach((p,k)=>{
+    const ox=L+k*(pw+gap);let xs=[];for(const q of p.pts)if(fin(q.x))xs.push(q.x);
+    let [x0,x1]=p.xlim||[Math.min(...xs),Math.max(...xs)];if(!fin(x0)||!fin(x1)){x0=0;x1=1}if(Math.abs(x1-x0)<=1e-9*Math.max(Math.abs(x0),Math.abs(x1))){x0-=1;x1+=1}
+    if(!p.xlim){if(p.xlog){x0/=1.15;x1*=1.15}else{const pd=(x1-x0)*0.05;x0-=pd;x1+=pd}}
+    const fx=p.xlog?Math.log10:v=>v,xa=fx(x0),xb=fx(x1),px=v=>p.xrev?ox+pw-(fx(v)-xa)/(xb-xa)*pw:ox+(fx(v)-xa)/(xb-xa)*pw;
+    x.save();x.beginPath();x.rect(ox,T,pw,ph);x.clip();
+    // grid
+    const xt=p.xlog?logt(x0,x1):lin(x0,x1,Math.max(3,Math.floor(pw/70))),yt=spec.ylog?logt(y0,y1):lin(y0,y1,Math.max(3,Math.floor(ph/48)));
+    x.strokeStyle='#ece9df';x.lineWidth=1;x.beginPath();for(const t of xt){const u=Math.round(px(t))+.5;x.moveTo(u,T);x.lineTo(u,T+ph)}for(const t of yt){const u=Math.round(py(t))+.5;x.moveTo(ox,u);x.lineTo(ox+pw,u)}x.stroke();
+    for(const v of p.vlines||[]){const u=px(v.v);x.strokeStyle=v.c||'#a8623a';x.setLineDash([5,4]);x.beginPath();x.moveTo(u,T);x.lineTo(u,T+ph);x.stroke();x.setLineDash([]);if(v.label){x.fillStyle=v.c||'#a8623a';x.textAlign='left';x.fillText(v.label,u+3,T+9)}}
+    for(const v of p.hlines||[]){const u=py(v.v);x.strokeStyle=v.c||'#a8623a';x.setLineDash([5,4]);x.beginPath();x.moveTo(ox,u);x.lineTo(ox+pw,u);x.stroke();x.setLineDash([]);if(v.label){x.fillStyle=v.c||'#a8623a';x.textAlign='left';x.fillText(v.label,ox+3,u-7)}}
+    for(const l of p.lines||[]){x.strokeStyle=l.c||'#5c5a52';x.lineWidth=l.w||1.2;x.setLineDash(l.dash||[]);x.beginPath();let on=false,last=null,first=null;
+      for(let i=0;i<l.x.length;i++){if(!fin(l.x[i])||!fin(l.y[i])){on=false;continue}const a=px(l.x[i]),b=py(l.y[i]);if(on)x.lineTo(a,b);else x.moveTo(a,b);on=true;last=[a,b];if(!first)first=[a,b]}x.stroke();x.setLineDash([]);
+      if(l.label&&l.start&&first){x.fillStyle=l.c||'#5c5a52';x.textAlign='left';x.fillText(l.label,Math.max(first[0]+4,ox+4),Math.min(T+ph-8,first[1]-8))}else if(l.label&&last){x.fillStyle=l.c||'#5c5a52';x.textAlign='right';x.fillText(l.label,Math.min(last[0]-3,ox+pw-3),Math.max(T+8,last[1]-8))}}
+    // points: grey crosses first, then coloured
+    for(const q of p.pts){if(!q.g||!fin(q.x)||!fin(q.y))continue;const a=px(q.x),b=py(q.y);x.strokeStyle='#9a968a';x.lineWidth=1.3;x.beginPath();x.moveTo(a-3,b-3);x.lineTo(a+3,b+3);x.moveTo(a+3,b-3);x.lineTo(a-3,b+3);x.stroke();cv._hits.push({x:a,y:b,i:q.info})}
+    for(const q of p.pts){if(q.g||!fin(q.x)||!fin(q.y))continue;const a=px(q.x),b=py(q.y),r=q.r||4;x.beginPath();x.arc(a,b,r,0,7);x.fillStyle=q.c||'#4a5a4e';x.fill();x.lineWidth=q.ring?2:1;x.strokeStyle=q.ring||'#232220';x.stroke();cv._hits.push({x:a,y:b,i:q.info})}
+    x.restore();
+    x.strokeStyle='#8a8678';x.lineWidth=1;x.strokeRect(ox+.5,T+.5,pw,ph);
+    x.fillStyle='#5c5a52';x.textAlign='center';x.textBaseline='top';x.font='12px Inter,sans-serif';for(const t of xt){const u=px(t);if(u>=ox-1&&u<=ox+pw+1)x.fillText(tickTxt(t),u,T+ph+4)}
+    x.fillStyle='#232220';x.font='500 12px Inter,sans-serif';x.fillText(p.xlab||'',ox+pw/2,T+ph+22);
+    if(k===0){x.textAlign='right';x.textBaseline='middle';x.fillStyle='#5c5a52';x.font='12px Inter,sans-serif';for(const t of yt){const u=py(t);if(u>=T-1&&u<=T+ph+1)x.fillText(tickTxt(t),ox-5,u)}
+      x.save();x.translate(12,T+ph/2);x.rotate(-Math.PI/2);x.textAlign='center';x.fillStyle='#232220';x.font='500 12px Inter,sans-serif';x.fillText(spec.ylab||'',0,0);x.restore()}
+    x.textBaseline='middle'});
+  if(!cv._tip){cv._tip=true;cv.addEventListener('mousemove',e=>{const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;let best=null,bd=100;for(const h of cv._hits||[]){const d=(h.x-mx)**2+(h.y-my)**2;if(d<bd){bd=d;best=h}}
+      const t=tipEl();if(best&&best.i){t.innerHTML=best.i;t.style.display='block';t.style.left=Math.min(window.innerWidth-310,e.clientX+14)+'px';t.style.top=(e.clientY+14)+'px'}else t.style.display='none'});
+    cv.addEventListener('mouseleave',()=>{tipEl().style.display='none'})}}
+function pngOf(cv,name){cv.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)})}
+
+const D={table:null,pts:[],groups:[],res:[]};
+// ---- data
+function guess(head){const f=re=>head.findIndex(h=>re.test(normName(h)));let x=f(/^(x|lon|long|longitude|east|easting|xcoord)/),y=f(/^(y|lat|latitude|north|northing|ycoord)/),g=f(/^(group|class|facies|lith|well|unit|name|type|cluster|label)/);
+  if(x<0)x=0;if(y<0||y===x)y=head.findIndex((_,i)=>i!==x);return[x,y,g]}
+function fillCols(){const t=D.table,[x,y,g]=guess(t.head),opts=t.head.map((h,i)=>`<option value="${i}">${esc(h)}</option>`).join('');
+  $('cx').innerHTML=opts;$('cy').innerHTML=opts;$('cg').innerHTML='<option value="-1">— (single group)</option>'+opts;$('cx').value=x;$('cy').value=y;$('cg').value=g}
+function clearResults(msg,err){D.groups=[];D.res=[];D.npts=0;$('rV').textContent='–';$('runMsg').textContent='';$('runMsg').className='msg';$('legend').innerHTML='';$('resT').innerHTML='';$('tScat').firstChild.textContent='Hulls';draw();
+  if(msg!=null){$('dataMsg').textContent=msg;$('dataMsg').className='msg'+(err?' err':'')}}   // a failed load never leaves the previous hulls on screen
+function loadText(text){const t=parseTable(text,2);if(t.err){D.table=null;clearResults(t.err,true);return false}D.table=t;fillCols();build();return true}
+function build(){const t=D.table;if(!t)return;const b=buildGroups(t,+$('cx').value,+$('cy').value,+$('cg').value,parseNulls($('nulls').value));
+  D.groups=b.groups;D.npts=b.npts;D.load=b;const msg=loadMessage(b),w=loadWarnings(b);
+  if(b.npts<3){clearResults(msg+' · At least 3 distinct points are needed.',true);return}
+  $('dataMsg').className='msg';$('dataMsg').textContent=msg+(w.length?' · Warning: '+w.join(' '):'');
+  D.tri=null;compute()}
+function compute(){if(!D.groups.length)return;const keep=+$('keep').value,fill=$('holes').checked,useR=$('rule').value==='radius'&&+$('rad').value>0,minA=Math.max(0,+$('minA').value||0);$('keepV').textContent=keep;
+  $('keep').disabled=useR;
+  const opt={radius:useR?+$('rad').value:0,minArea:minA};
+  D.res=D.groups.map(o=>{try{return{g:o.g,P:o.P,h:hullOf(o.P,keep,fill,opt)}}catch(e){return{g:o.g,P:o.P,h:{n:o.P.length,cvx:convexHull(o.P),ccv:null,err:e.message}}}});
+  D.U=unitInfo($('unit').value,[].concat(...D.groups.map(o=>o.P)));
+  const Rs=D.res.map(r=>r.h.R).filter(isFinite);$('rV').textContent=Rs.length?(D.res.length>1?Rs.map(fmt).join(' / '):fmt(Rs[0])):'–';
+  const M=[];if(D.res.some(r=>r.h.err))M.push(D.res.find(r=>r.h.err).h.err);
+  if($('rule').value==='radius'&&!useR)M.push('Enter a radius greater than 0 (data units); the share of triangles is used meanwhile.');
+  if(D.U.warnDeg)M.push('The coordinates look like degrees (longitude/latitude): areas are in deg² and are not true areas. Project to metres first for areas in m².');
+  else if(D.U.assumed)M.push('Units assumed to be '+D.U.len+' (set the coordinate units in Data if not).');
+  for(const r of D.res){const np=r.h.ccv?r.h.ccv.filter(q=>ringArea(q)>0).length:0;
+    if(np>5)M.push((r.g==='all'?'The':'Group '+r.g+':')+' concave hull is fragmented into '+np+' polygons ('+r.h.n+' points): raise the share of triangles kept, use a larger radius, or drop small islands with a minimum area.');
+    if(r.h.dropped)M.push((r.g==='all'?'':r.g+': ')+r.h.dropped+' polygon(s) smaller than the minimum area dropped.')}
+  $('runMsg').className='msg';$('runMsg').textContent=M.join(' · ');draw();table()}
+// tick labels in plain decimals (projected coordinates such as 4200000 must not become 4e+6)
+const tk=(v,st)=>{const dec=Math.max(0,Math.min(8,-Math.floor(Math.log10(st||1)+1e-9)));return v.toFixed(dec)};
+// ---- drawing (own canvas: polygon fills, holes by even-odd rule)
+function draw(){const cv=$('cv'),dpr=window.devicePixelRatio||1,W=cv.clientWidth||600,H=cv.clientHeight||520;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.fillStyle='#fff';x.fillRect(0,0,W,H);
+  if(!D.res.length)return;const L=58,R=12,T=12,B=40,pw=W-L-R,ph=H-T-B;let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
+  for(const r of D.res)for(const p of r.P){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])}
+  const px_=(x1-x0)*0.05||1,py_=(y1-y0)*0.05||1;x0-=px_;x1+=px_;y0-=py_;y1+=py_;
+  if($('eq').checked){const sx=pw/(x1-x0),sy=ph/(y1-y0),s=Math.min(sx,sy),cx=(x0+x1)/2,cy=(y0+y1)/2;x0=cx-pw/s/2;x1=cx+pw/s/2;y0=cy-ph/s/2;y1=cy+ph/s/2}
+  const X=v=>L+(v-x0)/(x1-x0)*pw,Y=v=>T+ph-(v-y0)/(y1-y0)*ph;
+  x.strokeStyle='#ece9df';x.lineWidth=1;const xt=lin(x0,x1,Math.max(3,Math.floor(pw/80))),yt=lin(y0,y1,Math.max(3,Math.floor(ph/60)));
+  x.beginPath();for(const t of xt){const u=Math.round(X(t))+.5;x.moveTo(u,T);x.lineTo(u,T+ph)}for(const t of yt){const u=Math.round(Y(t))+.5;x.moveTo(L,u);x.lineTo(L+pw,u)}x.stroke();
+  x.save();x.beginPath();x.rect(L,T,pw,ph);x.clip();const mode=$('mode').value;
+  D.res.forEach((r,gi)=>{const c=gcol(gi),h=r.h;
+    if($('tri').checked&&h.tri){x.strokeStyle='rgba(90,88,80,.25)';x.lineWidth=.7;x.beginPath();for(const t of h.tri.T){for(const [a,b] of[[t.a,t.b],[t.b,t.c],[t.c,t.a]]){const A=h.tri.V[a],B=h.tri.V[b];x.moveTo(X(A[0]*h.s+h.cx),Y(A[1]*h.s+h.cy));x.lineTo(X(B[0]*h.s+h.cx),Y(B[1]*h.s+h.cy))}}x.stroke()}
+    const path=rings=>{x.beginPath();for(const rg of rings){rg.forEach((p,i)=>i?x.lineTo(X(p[0]),Y(p[1])):x.moveTo(X(p[0]),Y(p[1])));x.closePath()}};
+    if((mode==='both'||mode==='ccv')&&h.ccv&&h.ccv.length){path(h.ccv);if($('fill').checked){x.globalAlpha=.14;x.fillStyle=c;x.fill('evenodd');x.globalAlpha=1}x.strokeStyle=c;x.lineWidth=2.2;x.stroke()}
+    if((mode==='both'||mode==='cvx')&&h.cvx&&h.cvx.length>1){path([h.cvx]);x.strokeStyle=c;x.lineWidth=1.6;x.setLineDash([7,4]);x.stroke();x.setLineDash([])}
+    for(const p of r.P){x.beginPath();x.arc(X(p[0]),Y(p[1]),3.2,0,7);x.fillStyle=c;x.fill();x.lineWidth=1;x.strokeStyle='#232220';x.stroke()}});
+  x.restore();x.strokeStyle='#8a8678';x.lineWidth=1;x.strokeRect(L+.5,T+.5,pw,ph);
+  x.fillStyle='#5c5a52';x.font='12px Inter,sans-serif';x.textAlign='center';x.textBaseline='top';for(const t of xt){const u=X(t);if(u>=L-1&&u<=L+pw+1)x.fillText(tk(t,xt[1]-xt[0]),u,T+ph+4)}
+  x.textAlign='right';x.textBaseline='middle';for(const t of yt){const u=Y(t);if(u>=T-1&&u<=T+ph+1)x.fillText(tk(t,yt[1]-yt[0]),L-5,u)}
+  x.fillStyle='#232220';x.font='500 12px Inter,sans-serif';x.textAlign='center';x.textBaseline='top';x.fillText($('cx').selectedOptions[0].text,L+pw/2,T+ph+22);
+  x.save();x.translate(12,T+ph/2);x.rotate(-Math.PI/2);x.textBaseline='middle';x.fillText($('cy').selectedOptions[0].text,0,0);x.restore();
+  const nO=D.res.length-PAL.length;
+  $('legend').innerHTML=D.res.slice(0,PAL.length).map((r,i)=>`<span><i style="background:${gcol(i)}"></i>${esc(r.g==='all'?'points':r.g)} (${r.P.length})</span>`).join('')+(nO>0?`<span title="${esc(D.res.slice(PAL.length).map(r=>r.g).join(', '))}"><i style="background:${GREY}"></i>${nO} other group(s)</span>`:'')+'<span>── concave</span><span>- - convex</span>';
+  $('tScat').firstChild.textContent=D.npts+' points · '+D.res.length+' group(s)'}
+function table(){const U=D.U||unitInfo($("unit").value,[]);const rows=D.res.map((r,i)=>{const h=r.h,cv=h.cvx&&h.cvx.length>=3?{a:ringArea(h.cvx),p:ringLen(h.cvx),v:h.cvx.length}:{a:NaN,p:NaN,v:h.cvx?h.cvx.length:0};
+    let cc=null;if(h.ccv&&h.ccv.length){const ex=h.ccv.filter(q=>ringArea(q)>0),ho=h.ccv.filter(q=>ringArea(q)<0);cc={a:h.ccv.reduce((s,q)=>s+ringArea(q),0),p:h.ccv.reduce((s,q)=>s+ringLen(q),0),v:h.ccv.reduce((s,q)=>s+q.length,0),np:ex.length,nh:ho.length}}
+    r.stat={cv,cc};return`<tr><td class="l"><span class="dot" style="background:${gcol(i)}"></span> ${esc(r.g==='all'?'points':r.g)}</td><td>${h.n}</td><td>${cv.v}</td><td>${fmt(cv.a)}</td><td>${fmt(cv.p)}</td><td>${cc?cc.v:'–'}</td><td>${cc?fmt(cc.a):'–'}</td><td>${cc?fmt(cc.p):'–'}</td><td>${cc?cc.np+' / '+cc.nh:'–'}</td><td>${cc&&isFinite(cv.a)?(cc.a/cv.a).toFixed(3):'–'}</td></tr>`}).join('');
+  $('resT').innerHTML=`<table><thead><tr><th class="l">Group</th><th>points</th><th>convex vertices</th><th>convex area (${U.area})</th><th>convex perimeter (${U.len})</th><th>concave vertices</th><th>concave area (${U.area})</th><th>concave perimeter (${U.len})</th><th>polygons / holes</th><th>solidity</th></tr></thead><tbody>${rows}</tbody></table>`}
+// ---- exports
+const rg=r=>r.concat([r[0]]);
+function geom(r,which){const h=r.h;if(which==='cvx')return h.cvx&&h.cvx.length>=3?[{ext:h.cvx,holes:[]}]:[];return h.ccv&&h.ccv.length?polygons(h.ccv):[]}
+const wktRing=r=>'('+rg(r).map(p=>p[0]+' '+p[1]).join(', ')+')';
+function wkt(P){if(!P.length)return'';const one=p=>'('+[p.ext,...p.holes].map(wktRing).join(', ')+')';return P.length===1?'POLYGON '+one(P[0]):'MULTIPOLYGON ('+P.map(one).join(', ')+')'}
+function ccw(r){return ringArea(r)>0?r:r.slice().reverse()}
+$('bWkt').onclick=()=>{if(!D.res.length)return banner('Nothing to export.',true);const L=[];for(const r of D.res)for(const w of['cvx','ccv']){const s=wkt(geom(r,w));if(s)L.push(`${r.g}\t${w==='cvx'?'convex':'concave'}\t${s}`)}copyText('group\thull\twkt\n'+L.join('\n'),'WKT copied.')};
+$('bGeo').onclick=()=>{if(!D.res.length)return banner('Nothing to export.',true);const F=[];for(const r of D.res)for(const w of['cvx','ccv']){const P=geom(r,w);if(!P.length)continue;
+    const co=p=>[ccw(p.ext),...p.holes.map(h=>ccw(h).slice().reverse())].map(rg);   // RFC 7946: exterior counter-clockwise, holes clockwise
+    F.push({type:'Feature',properties:{group:r.g,hull:w==='cvx'?'convex':'concave'},geometry:P.length===1?{type:'Polygon',coordinates:co(P[0])}:{type:'MultiPolygon',coordinates:P.map(co)}})}
+  download('hulls.geojson',JSON.stringify({type:'FeatureCollection',features:F}),'application/geo+json')};
+$('bCsv').onclick=()=>{if(!D.res.length)return banner('Nothing to export.',true);const L=['group,hull,polygon,ring,order,x,y'];
+  for(const r of D.res)for(const w of['cvx','ccv'])geom(r,w).forEach((p,pi)=>[['outer',p.ext],...p.holes.map(h=>['hole',h])].forEach(([k,ring])=>ring.forEach((q,i)=>L.push([csvCell(r.g,','),w==='cvx'?'convex':'concave',pi+1,k,i+1,q[0],q[1]].join(',')))));
+  download('hull_vertices.csv',L.join('\n'))};
+// ---- events
+$('paste').addEventListener('input',()=>{clearTimeout(D.pt);D.pt=setTimeout(()=>{if($('paste').value.trim())loadText($('paste').value);else{D.table=null;clearResults('No data yet.')}},350)});
+$('bOpen').onclick=()=>$('file').click();
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$('paste').value=r.result.length>3e6?r.result.slice(0,3e6):r.result;loadText(r.result)};r.readAsText(f);e.target.value=''};
+document.addEventListener('dragover',e=>e.preventDefault());document.addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$('paste').value=r.result;loadText(r.result)};r.readAsText(f)});
+['cx','cy','cg'].forEach(i=>$(i).addEventListener('change',build));
+$('keep').addEventListener('input',()=>{$('keepV').textContent=$('keep').value;clearTimeout(D.kt);D.kt=setTimeout(compute,60)});
+['holes'].forEach(i=>$(i).addEventListener('change',compute));['mode','eq','tri','fill'].forEach(i=>$(i).addEventListener('change',draw));
+['rule','rad','minA','unit'].forEach(i=>$(i).addEventListener('change',compute));$('nulls').addEventListener('change',build);
+window.addEventListener('resize',()=>{clearTimeout(D.rt);D.rt=setTimeout(draw,150)});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-png]');if(b)pngOf($(b.dataset.png),'hulls.png')});$('bPng').onclick=()=>pngOf($('cv'),'hulls.png');
+// ---- example (synthetic): a crescent and a noisy ring (which has a hole), in projected-like units (m)
+function example(){const r=rng(9),g=()=>{let s=0;for(let i=0;i<6;i++)s+=r();return(s-3)/Math.sqrt(0.5)},L=['X (m)\tY (m)\tGroup'];
+  for(let i=0;i<220;i++){const a=Math.PI*(0.15+0.85*r()),rad=1500+200*g();L.push(`${(500000+rad*Math.cos(a)).toFixed(1)}\t${(4200000+rad*Math.sin(a)).toFixed(1)}\tCrescent`)}
+  for(let i=0;i<200;i++){const a=2*Math.PI*r(),rad=900+120*g();L.push(`${(504500+rad*Math.cos(a)).toFixed(1)}\t${(4200800+rad*Math.sin(a)).toFixed(1)}\tRing`)}
+  $('paste').value=L.join('\n');loadText($('paste').value)}
+$('bExample').onclick=example;
+window.DG={convexHull,delaunay,alphaShape,hullOf,ringArea,rng};
+
+</script><script id="start-cfg">
+RGM.start({
+  title:"What is the outline of these points?",
+  lead:"Drop point coordinates, with a group column if you have several clouds. The page computes the convex hull and the concave hull of each group.",
+  drop:"Drop a point table here", note:"X, Y and optionally a group — nothing is uploaded", choose:'file', chooseLabel:"Choose file…",
+  examples:[{label:"Synthetic clouds",desc:"A crescent and a noisy ring that has a hole, in metres",run:example}],
+  has:()=>D.table,
+  blocks:[["Hulls", "Convex hull, or concave hull (alpha shape) controlled by the share of triangles kept."], ["Numbers", "Area, perimeter and holes of each group."], ["Export", "Vertices as CSV, WKT, GeoJSON, and the plot as PNG."]]});
+</script>
+<script id="tt-fix">
+// Hints ("?"): placed below (or above, when the window is too short below) their "?", inside the window, never cut by the scrolling sidebar.
+(function(){
+  function place(t){
+    var r=t.getBoundingClientRect(),vw=document.documentElement.clientWidth,vh=window.innerHeight,cs=getComputedStyle(t,'::after');
+    var px=(parseFloat(cs.paddingLeft)||0)+(parseFloat(cs.paddingRight)||0),py=(parseFloat(cs.paddingTop)||0)+(parseFloat(cs.paddingBottom)||0);
+    var w=Math.min(300,vw-16),x=r.right+6-w;if(x<8)x=Math.max(8,r.left-6);if(x+w>vw-8)x=Math.max(8,vw-8-w);
+    var s=t.style;s.setProperty('--ttx',x+'px');s.setProperty('--ttw',(w-px)+'px');s.setProperty('--tty',(r.bottom+6)+'px');t.classList.add('ttfix');
+    var h=parseFloat(getComputedStyle(t,'::after').height)+py;if(!(h>0))h=vh*0.4;
+    if(r.bottom+6+h>vh-8){var y=r.top-6-h;if(y<8)y=Math.max(8,vh-8-h);s.setProperty('--tty',y+'px')}
+  }
+  function on(e){var t=e.target&&e.target.closest?e.target.closest('.tt'):null;if(t)place(t)}
+  document.addEventListener('mouseover',on);document.addEventListener('focusin',on);
+  document.addEventListener('scroll',function(){var a=document.querySelectorAll('.tt.ttfix');for(var i=0;i<a.length;i++)if(a[i].matches(':hover,:focus'))place(a[i])},true);
+})();
+</script>
+<script id="rgm-js">
+/* rgm: shared "Method & sources" panel for the tool pages. Data object D = {what, method:[html], sources:[[item,source,status]], validation:[html], limits:[html]} */
+(function(D){
+  const css=`
+.rgm-btn{font:inherit;font-size:.8rem;border:1px solid rgba(245,243,237,.55);background:transparent;color:#f5f3ed;border-radius:4px;padding:.2rem .6rem;cursor:pointer;margin-left:8px}
+.rgm-btn:hover,.rgm-btn.on{background:#f5f3ed;color:#4a5a4e;border-color:#f5f3ed}
+#rgm{position:fixed;left:0;right:0;bottom:0;top:56px;overflow:auto;background:var(--bg,#eeece6);color:var(--fg,#232220);z-index:40;display:none;font:14px/1.5 Inter,system-ui,sans-serif}
+#rgm.on{display:block}
+#rgm .rgdoc{max-width:1000px;margin:0 auto;padding:18px 18px 70px}
+#rgm h2{font:600 1.15rem "Space Grotesk",Inter,sans-serif;margin:26px 0 8px}
+#rgm h2:first-child{margin-top:4px}
+#rgm p{max-width:82ch;margin:6px 0}
+#rgm ul{max-width:82ch;margin:6px 0 6px 20px;padding:0}
+#rgm li{margin:4px 0}
+#rgm table{width:100%;border-collapse:collapse;background:var(--card,#f5f3ed);border:1px solid var(--line,#c9c4b6);font-size:.84rem;margin:8px 0 14px}
+#rgm th,#rgm td{text-align:left;vertical-align:top;padding:6px 9px;white-space:normal;border-bottom:1px solid var(--line,#c9c4b6)}
+#rgm th{background:var(--alt,#e2ded3);position:static}
+#rgm td.rgst{white-space:normal;width:12em;min-width:9em}
+#rgm .rgchip{display:inline-block;padding:0 7px;border-radius:9px;font-size:.72rem;font-weight:600;background:#e3dfd2;color:#5c5a52}
+#rgm .rgchip.ok{background:rgba(74,90,78,.2);color:#3a4a3e}
+#rgm .rgchip.warn{background:rgba(168,98,58,.2);color:#8a4e2c}
+#rgm .rgleg{color:var(--mut,#5c5a52);font-size:.78rem;max-width:90ch}
+@media(max-width:700px){#rgm table{display:block;overflow-x:auto}}`;
+  const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
+  const chip=s=>{const l=String(s).toLowerCase(),c=l.startsWith('published')?'ok':(/^(supplied|memory)|not retrieved|to add|to complete|to verify/.test(l)?'warn':'');return `<span class="rgchip ${c}">${s}</span>`};
+  let h='<div class="rgdoc">';
+  h+=`<h2>What it does</h2><p>${D.what}</p>`;
+  if(D.method&&D.method.length)h+='<h2>Method</h2><ul>'+D.method.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  if(D.sources&&D.sources.length){h+='<h2>Sources and status</h2><table><thead><tr><th>Item</th><th>Source</th><th>Status</th></tr></thead><tbody>'+D.sources.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td class="rgst">${chip(r[2])}</td></tr>`).join('')+'</tbody></table>';
+    h+='<p class="rgleg">Status tags: <b>published (read)</b> the content for the number or method concerned was read in the publication or standard; <b>published (metadata verified)</b> the reference exists and its citation (authors, year, title, journal, volume, pages) was checked in Crossref or another scholarly metadata service, but its content was not re-read; <b>to verify</b> a citation that could not be verified, with what is missing; <b>published (second hand)</b> as reported by a secondary page; <b>figure</b> values read off a published figure, not from a table; <b>supplied</b> numbers supplied by the site author, not checked against the paper; <b>derived</b> own derivation from a mass balance or first principles; <b>memory</b> written from memory, not checked; <b>existence confirmed</b> the reference exists (title, year), its content was not read; <b>classical</b> standard method, reference still to add; <b>on the page</b> the rule or default is shown and editable in the tool itself. A reference is listed only when its existence was confirmed; when only the record is known, the details are left out rather than guessed.</p>'}
+  /*checked*/h+='<h2>Compared with measurements?</h2><p>Not applicable. This tool reads, draws or ranks what you give it: there is no prediction to compare.</p>';if(D.validation&&D.validation.length)h+='<h2>Checks of the code</h2><ul>'+D.validation.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  if(D.limits&&D.limits.length)h+='<h2>Limits and not implemented</h2><ul>'+D.limits.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  h+=`<p class="rgleg">Last updated ${D.date||'12 October 2026'}.</p></div>`;
+  const box=document.createElement('div');box.id='rgm';box.innerHTML=h;document.body.appendChild(box);
+  const top=document.querySelector('.top'),btn=document.createElement('button');btn.type='button';btn.className='rgm-btn';btn.textContent='Method & sources';
+  const bar=top&&top.querySelector('.bar'),back=top&&Array.from(top.children).find(e=>e.tagName==='A');
+  if(bar)bar.appendChild(btn);else if(top)top.insertBefore(btn,back||null);else{btn.style.cssText='position:fixed;right:10px;top:10px;z-index:50;background:#4a5a4e';document.body.appendChild(btn)}
+  function set(on){box.classList.toggle('on',on);btn.classList.toggle('on',on);btn.textContent=on?'← Back to the tool':'Method & sources';
+    if(on){const r=top?top.getBoundingClientRect():{bottom:0};box.style.top=Math.max(0,Math.round(r.bottom))+'px';box.scrollTop=0}}
+  btn.onclick=()=>set(!box.classList.contains('on'));
+  // ---- Tools menu: switch between the tool pages without going back to the site
+  (function(){
+    const CAT=[['Workflow canvas',[['Workflow canvas','workflow']]],['0 · Prepare the data',[['LAS checker','las-checker'],['LAS merge','las-merge'],['Log predictor','logpred'],['ZMAP checker','zmap-checker'],['Plot digitizer','digitizer'],['Continuous map digitizer','mapdigitizer'],['Discrete map digitizer','discretemap'],['Well-log digitizer','logdigitizer']]],['1 · Stratigraphic and depositional framework',[['Log correlation (DTW)','logcorr'],['Lithology from well logs','lithology'],['Petrophysics from LAS','petrophysics'],['Multimineral solver','multimineral'],['TR cycles','tr-cycles'],['Forward stratigraphic model','fsm'],['GDE map generator','gdemap3']]],['2 · Map the play',[['Map interpolation','gridding'],['Facies mapping','facies'],['Variogram','variogram'],['Grid attributes','gridattr']]],['3 · Source rock and charge',[['Rock-Eval QC','rockeval'],['Source rock potential','source'],['TOC from well logs','toclog'],['Biomarkers','biomarkers'],['Chromatogram','chromatogram'],['Gas isotopes','gasiso'],['Ternary diagram','ternary'],['PVT fluid behaviour','pvt']]],['4 · Burial, heat and timing',[['BHT correction','bht'],['Compaction fit','compaction'],['Burial history (1D)','burial'],['Sandstone diagenesis','diagenesis'],['Source rock kinetics','kinetics'],['Thermal maturity','maturity'],['Petroleum system events','psec']]],['5 · Prospect: volumes and risk',[['Distribution fitting','distfit'],['Fault seal','faultseal'],['Contact and well POS','wellpos'],['Gas volumetrics','gasvol'],['Oil volumetrics','risking#oil-volumes'],['Prospect risking','risking'],['POS map','posmap'],['Traps and drainage areas','drainage'],['CO2 storage capacity','co2'],['Geothermal doublet','geothermal']]],['6 · Portfolio and decision',[['Portfolio consolidation','portfolio'],['Decision tree & VOI','voi'],['Fiscal regimes','fiscal'],['MCDA AHP','mcda-ahp'],['MCDA PROMETHEE','mcda-promethee'],['Field development screening','fdp'],['Decline curve analysis','dca']]],['7 · Utilities',[['Colour-blind check','cvd'],['Convex & concave hulls','hull'],['Clustering','clustering']]]];
+    const top=document.querySelector('.top');if(!top)return;
+    const cur=(location.pathname.replace(/\/index\.html$/,'/').split('/').filter(Boolean).pop()||'');
+    const st=document.createElement('style');st.textContent=`
+.rgnav{position:relative;display:inline-block}
+.rgnav>button{font:inherit;font-size:.8rem;border:1px solid rgba(245,243,237,.55);background:transparent;color:#f5f3ed;border-radius:4px;padding:.2rem .6rem;cursor:pointer}
+.rgnav>button:hover,.rgnav>button[aria-expanded=true]{background:#f5f3ed;color:#4a5a4e;border-color:#f5f3ed}
+.rgnav .rgmenu{display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:80;background:#f5f3ed;color:#232220;border:1px solid #c9c4b6;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.22);padding:12px 14px;width:max-content;max-width:min(92vw,760px);font:13px/1.4 Inter,system-ui,sans-serif;columns:2 230px;column-gap:22px}
+.rgnav.on .rgmenu{display:block}
+.rgnav .rgmenu h3{font:600 .72rem Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:#5c5a52;margin:0 0 4px;break-after:avoid}
+.rgnav .rgmenu div{break-inside:avoid;margin-bottom:12px}
+.rgnav .rgmenu a{display:block;color:#232220;text-decoration:none;border:0;opacity:1;font-size:.84rem;padding:3px 6px;border-radius:4px}
+.rgnav .rgmenu a:hover{background:#e2ded3}
+.rgnav .rgmenu a.cur{background:rgba(74,90,78,.18);font-weight:600}
+.rgnav .rgmenu a.home{margin-bottom:10px;border-bottom:1px solid #c9c4b6;border-radius:0;column-span:all}
+@media(max-width:700px){.rgnav{position:static}.rgnav .rgmenu{position:fixed;left:8px;right:8px;top:56px;width:auto;max-width:none;columns:1;max-height:calc(100vh - 70px);overflow:auto}}`;
+    document.head.appendChild(st);
+    const w=document.createElement('span');w.className='rgnav';
+    const b=document.createElement('button');b.type='button';b.textContent='Tools ▾';b.setAttribute('aria-haspopup','true');b.setAttribute('aria-expanded','false');
+    const m=document.createElement('nav');m.className='rgmenu';m.setAttribute('aria-label','Tools');
+    m.innerHTML='<a class="home" href="../">← Back to the site</a>'+CAT.map(([c,l])=>'<div><h3>'+c+'</h3>'+l.map(([n,s])=>'<a href="../'+s.replace(/(#.*)?$/,'/$1')+'"'+(s===cur?' class="cur" aria-current="page"':'')+'>'+n+'</a>').join('')+'</div>').join('');
+    w.appendChild(b);w.appendChild(m);
+    const h1=top.querySelector('h1');if(h1&&h1.nextSibling)top.insertBefore(w,h1.nextSibling);else top.appendChild(w);
+    const set=on=>{w.classList.toggle('on',on);b.setAttribute('aria-expanded',on?'true':'false')};
+    b.onclick=e=>{e.stopPropagation();set(!w.classList.contains('on'))};
+    document.addEventListener('click',e=>{if(!w.contains(e.target))set(false)});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&w.classList.contains('on')){set(false);b.focus()}});
+  })();
+
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&box.classList.contains('on'))set(false)});
+  window.addEventListener('resize',()=>{if(box.classList.contains('on'))set(true)});
+})
+({"what":"Runs entirely in your browser: nothing you load leaves your machine. Convex hull and alpha-shape concave hull per group, with area, perimeter, WKT and GeoJSON export.","method":["Convex hull: Andrew's monotone chain.","Concave hull: alpha shape from a Bowyer–Watson Delaunay triangulation. Only triangles whose circumradius is below a threshold R are kept; the boundary of what remains is the hull. The page sets R from the share of triangles retained (ranked by circumradius, smallest first); 100 % is the convex hull.","Geometry is planar: with longitude/latitude, areas and lengths are in degrees². The concave perimeter includes the boundaries of holes. Solidity = concave area / convex area.","The concave rule can also be a radius R in data units instead of a share of triangles, and a minimum area drops small islands. Numbers are read with decimal commas, thousands separators, &lt;detection-limit and missing markers; the load message gives rows read and skipped with the reasons and first line numbers. Coordinates equal to a null value (-999, -999.25, -9999, 9999, 1e30, 1.70141e38, editable) are excluded and counted, and a failed load clears the previous hulls."],"sources":[["Convex hull by Andrew’s monotone chain","Andrew, A. M. (1979), Another efficient algorithm for convex hulls in two dimensions, Information Processing Letters 9(5), 216–219, <a href=\"https://doi.org/10.1016/0020-0190(79)90072-3\" target=\"_blank\" rel=\"noopener\">doi:10.1016/0020-0190(79)90072-3</a>","published (metadata verified)"],["Delaunay triangulation by the Bowyer–Watson algorithm","Bowyer, A. (1981), Computing Dirichlet tessellations, The Computer Journal 24(2), 162–166, <a href=\"https://doi.org/10.1093/comjnl/24.2.162\" target=\"_blank\" rel=\"noopener\">doi:10.1093/comjnl/24.2.162</a>; Watson, D. F. (1981), Computing the n-dimensional Delaunay tessellation with application to Voronoi polytopes, The Computer Journal 24(2), 167–172, <a href=\"https://doi.org/10.1093/comjnl/24.2.167\" target=\"_blank\" rel=\"noopener\">doi:10.1093/comjnl/24.2.167</a>","published (metadata verified)"],["Alpha shape: keep the Delaunay triangles of circumradius below R (concave hull)","Edelsbrunner, H., Kirkpatrick, D. G. & Seidel, R. (1983), On the shape of a set of points in the plane, IEEE Transactions on Information Theory 29(4), 551–559, <a href=\"https://doi.org/10.1109/TIT.1983.1056714\" target=\"_blank\" rel=\"noopener\">doi:10.1109/TIT.1983.1056714</a>; Edelsbrunner, H. & Mücke, E. P. (1994), Three-dimensional alpha shapes, ACM Transactions on Graphics 13(1), 43–72, <a href=\"https://doi.org/10.1145/174462.156635\" target=\"_blank\" rel=\"noopener\">doi:10.1145/174462.156635</a>","published (metadata verified)"],["Setting R from the share of triangles retained (ranked by circumradius); filling of holes; merging of duplicated points","Choices of the page; the alpha shape itself is defined by R. Other concave-hull algorithms exist (for instance Duckham, M., Kulik, L., Worboys, M. & Galton, A. (2008), Pattern Recognition 41(10), 3224–3236, <a href=\"https://doi.org/10.1016/j.patcog.2008.03.023\" target=\"_blank\" rel=\"noopener\">doi:10.1016/j.patcog.2008.03.023</a>) and are not implemented","on the page (no publication)"],["Polygon area (shoelace formula) and perimeter","Braden, B. (1986), The surveyor’s area formula, The College Mathematics Journal 17(4), 326–337, <a href=\"https://doi.org/10.1080/07468342.1986.11972974\" target=\"_blank\" rel=\"noopener\">doi:10.1080/07468342.1986.11972974</a>","published (metadata verified)"],["Solidity = concave area / convex area","Ratio defined on the page; no publication behind this particular use","on the page (no publication)"],["GeoJSON export","Butler, H., Daly, M., Doyle, A., Gillies, S., Hagen, S. & Schaub, T. (2016), The GeoJSON Format, IETF RFC 7946, <a href=\"https://doi.org/10.17487/RFC7946\" target=\"_blank\" rel=\"noopener\">doi:10.17487/RFC7946</a>","published (metadata verified)"],["WKT export","OGC (2011), OpenGIS Implementation Standard for Geographic information – Simple feature access – Part 1: Common architecture, OGC 06-103r4, <a href=\"https://doi.org/10.62973/06-103r4\" target=\"_blank\" rel=\"noopener\">doi:10.62973/06-103r4</a>","published (metadata verified)"],["Comparison with scipy in the validation","Virtanen, P. et al. (2020), SciPy 1.0: fundamental algorithms for scientific computing in Python, Nature Methods 17, 261–272, <a href=\"https://doi.org/10.1038/s41592-019-0686-2\" target=\"_blank\" rel=\"noopener\">doi:10.1038/s41592-019-0686-2</a>; Qhull: Barber, C. B., Dobkin, D. P. & Huhdanpaa, H. (1996), The quickhull algorithm for convex hulls, ACM Transactions on Mathematical Software 22(4), 469–483, <a href=\"https://doi.org/10.1145/235815.235821\" target=\"_blank\" rel=\"noopener\">doi:10.1145/235815.235821</a>","published (metadata verified)"]],"validation":["Convex hull (17 vertices, 3 948 796 m²) and alpha shape (494 of 581 triangles, 1 283 546 m²) identical to scipy.","Regression test scripts/hull_test.mjs: convex area against gift wrapping on random sets; alpha-shape area against a brute-force Delaunay triangulation on 45 points at 100, 80, 60 and 40 % of triangles.","Changed on 26 November 2026: the Delaunay super-triangle is now 2000 times the data extent (it was 20 times), because a near-collinear boundary triangle could be lost, which shifted the triangle ranking by one and changed the concave area of small samples (up to a few percent on 45 points); 100 % now returns the convex hull exactly. Areas are labelled with their unit (m² assumed for projected coordinates, deg² when lon/lat are detected)."],"limits":["The geometry is planar: with longitude/latitude the areas are in deg² and are not true areas; project the coordinates first. The unit is only assumed for projected data.","Bowyer–Watson is O(n²): fine up to a few thousand points per group, slow beyond.","A concave hull of scattered points can be fragmented (about 100 rings for 3000 random points at 70 % of the triangles); raise the share, use a larger radius or a minimum area. The result depends on the share or radius chosen: there is no single correct concave hull.","A very rare near-collinear boundary sliver (about 1 sample in 300 random sets) can still be missing from the triangulation; it has a negligible area."],"date":"26 November 2026"});
+</script>
+<p id="build-stamp" style="margin:0;padding:14px 12px 18px;text-align:center;font:11px/1.4 system-ui,sans-serif;color:#8a867b;letter-spacing:.02em">Last updated <time datetime="2026-12-26T16:01:04Z">2026-12-26 16:01 UTC</time><span id="build-size"></span> · <a href="../privacy/" style="color:inherit">Privacy</a></p><style>@media print{#build-stamp{display:none}}</style><script>(function(){var t=document.querySelector('#build-stamp time');if(!t)return;var d=new Date(t.getAttribute('datetime'));if(isNaN(d))return;try{t.textContent=d.toLocaleString(undefined,{year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}catch(e){}})();(function(){var s=document.getElementById('build-size');if(!s||!window.fetch)return;fetch('../' + 'site-size.json').then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.bytes>0)s.textContent=' \u00b7 '+(j.bytes/1e6).toFixed(1)+' MB'}).catch(function(){})})()</script></body></html>

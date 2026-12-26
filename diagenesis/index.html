@@ -1,0 +1,466 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-Nf7Ukgj/IqFf3IGPaAHAmyI2/Xjgj8akRRha4EX8T54=' 'sha256-Zf/IGQzdTNGW3R7TJ/jDtvlk1+WaOxb349nARooCzBU=' 'sha256-6V9oTqxSXcn0mWzDupA0Hl0anqLNsjV45Q+IjEbhkV0=' 'sha256-PJm0LHzkPkCUX364//NLEEn6/9hhZFw9G6JqQ7bh7qE=' 'sha256-9ZAt1r2M3EUiQKX3tBwwMwNoDEwynqGms44Rthf0aRQ=' 'sha256-YoQ2oS4UXyKhR//pZuUGFzoSrQLKOwIrr45NTW6hxuc='; worker-src 'self' blob:; object-src 'none'; base-uri 'self'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sandstone diagenesis and reservoir quality</title>
+<link rel="canonical" href="https://RomainGiboreau.github.io/My_Website/diagenesis/">
+<meta name="description" content="Porosity and permeability of sandstone facies through burial and thermal history: mechanical compaction (IGV curve), kinetic quartz cementation after Walderhaug, chlorite grain coats, ductile grains, clay matrix and illite. Runs entirely in your browser.">
+<link rel="stylesheet" href="../stylesheets/fonts.css">
+<link rel="stylesheet" href="../stylesheets/tool.css">
+<style>
+html{overflow-x:clip;color-scheme:light only}
+:root{--bg:#eeece6;--card:#f5f3ed;--alt:#e2ded3;--fg:#232220;--mut:#5c5a52;--line:#c9c4b6;--acc:#4a5a4e;--acc2:#a8623a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,sans-serif}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;margin:0}
+.top{background:var(--acc);color:#f5f3ed;display:flex;gap:6px 24px;flex-wrap:wrap;align-items:baseline;justify-content:space-between;padding:12px 18px}
+.top h1{font-size:1.15rem;font-weight:700}
+.top .rgnav{margin-right:auto}
+.top a{color:#f5f3ed;opacity:.88;font-size:.85rem;text-decoration:none;border-bottom:1px solid rgba(245,243,237,.45)}
+.layout{display:grid;grid-template-columns:23.75rem minmax(0,1fr);gap:16px;padding:14px 16px 32px}
+.side{display:flex;flex-direction:column;gap:12px;min-width:0}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
+.panel h2{font-size:.95rem;font-weight:600;margin-bottom:6px}
+.hint{color:var(--mut);font-size:.78rem;margin:2px 0 8px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
+button,select,input,textarea{font:inherit;font-size:.85rem;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:4px;padding:.3rem .55rem}
+button{cursor:pointer;background:var(--card)}button:hover{border-color:var(--acc)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#f5f3ed}
+textarea{width:100%;height:120px;font-family:ui-monospace,Menlo,monospace;font-size:.78rem}
+label{font-size:.8rem;color:var(--mut)}
+input[type=number]{width:5.6em}
+table{border-collapse:collapse;width:100%;font-size:.8rem}
+th,td{border-bottom:1px solid var(--line);padding:3px 4px;text-align:right}th:first-child,td:first-child{text-align:left}
+td input[type=number]{width:4.6em;padding:.25rem .3rem}td input.nm{width:14em}.panel{overflow-x:auto}
+canvas{width:100%;height:280px;display:block;background:var(--card);border:1px solid var(--line);border-radius:6px}
+.msg{font-size:.8rem;color:var(--acc2)}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+@media(max-width:860px){.layout{grid-template-columns:1fr}}
+</style><script data-goatcounter="https://romaingiboreau.goatcounter.com/count" async src="../javascripts/count.js"></script>
+<script id="rgm-exchange">
+// SPDX-License-Identifier: MIT
+/* Exchange format between the tool pages: window.RGMX. Source of truth for the <script id="rgm-exchange"> block copied into every page by scripts/sync_exchange.mjs.
+   File = JSON object {format:'rgm-exchange', version:1, source:{tool, created}, name, blocks:[{type, ...}]}. Every number that has a unit is {value, unit}.
+   Documented in docs/exchange.md. Tested by scripts/exchange_test.mjs. No DOM access except in mount(), save() and the hand-off to another page. */
+(function(){
+const VERSION=1,FORMAT='rgm-exchange';
+// ---- units: name -> {dim, f: factor to the canonical unit of the dimension (value in canonical = value x f), off: offset added after the factor (temperature only)}
+// Standard conditions of the gas units: 15 degC and 1.01325 bar for the metric ones, 60 degF and 14.696 psia for the field ones (as in Gas volumetrics): 1 Gsm3 = 35.383 Bcf.
+const SM3_PER_STB=0.158987294928,SCF_PER_SM3=35.383,
+U={MMstb:['liq',1],Msm3:['liq',1],Bcf:['gas',1],Gsm3:['gas',SCF_PER_SM3],MMboe:['eq',1],
+ bar:['p',1],MPa:['p',10],kPa:['p',.01],psia:['p',1/14.503773773],
+ degC:['T',1,0],degF:['T',5/9,-32*5/9],K:['T',1,-273.15],
+ 'rm3/sm3':['fvf',1],'rb/STB':['fvf',1],'sm3/sm3':['gor',1],'scf/STB':['gor',1/5.614583],'rb/scf':['fvf',5.614583],
+ '%':['pct',1],fraction:['pct',100],'Mt/km2':['mass',1],'%wt':['wt',1],'mg/gTOC':['hi',1],degAPI:['api',1],'1':['num',1],
+ MMUSD:['usd',1],'USD/bbl':['price',1],'USD/boe':['price',1],yr:['time',1],'kboe/d':['rate',1],
+ // oil in barrels (bbl = STB here) and gas in scf, for Decline curve analysis whose volume unit is free text; M = thousand, MM = million, as in the oil field
+ bbl:['liq',1e-6],Mbbl:['liq',1e-3],Mstb:['liq',1e-3],MMbbl:['liq',1],scf:['gas',1e-9],Mscf:['gas',1e-6],MMscf:['gas',1e-3],Tcf:['gas',1000],
+ // activation energy (canonical kcal/mol; 1 kcal = 4.184 kJ) and frequency factor of the kinetics
+ m:['len',1],ft:['len',0.3048],
+ // rock volume (GRV), canonical 10^6 m3
+ Mm3:['rv',1],m3:['rv',1e-6],ft3:['rv',0.3048**3*1e-6],'acre-ft':['rv',1233.4818375e-6],
+ 'kcal/mol':['E',1],'kJ/mol':['E',1/4.184],'1/s':['freq',1]};
+// the liquid canonical unit is MMstb: 1 Msm3 (10^6 sm3) = 6.28981 MMstb. FVF canonical unit rm3/sm3 (= rb/STB); 1 rb/scf = 5.614583 rm3/sm3
+U.Msm3[1]=1/SM3_PER_STB;
+const UNITS={};for(const k in U)UNITS[k]={dim:U[k][0],f:U[k][1],off:U[k][2]||0};
+const VOLDIMS=['liq','gas','eq'];
+const isQ=q=>q&&typeof q==='object'&&typeof q.value==='number'&&isFinite(q.value)&&typeof q.unit==='string';
+const Q=(value,unit)=>({value:+(+value).toPrecision(8),unit});
+// conversion inside one dimension (volume units of different fluids are not interchangeable here: use toMMboe)
+function convert(q,to){const a=UNITS[q.unit],b=UNITS[to];if(!a||!b)throw new Error('unknown unit '+(a?to:q.unit));if(a.dim!==b.dim)throw new Error('cannot convert '+q.unit+' to '+to);
+  return((q.value*a.f+a.off)-b.off)/b.f}
+// any volume to MMboe: liquids 1 MMstb = 1 MMboe, gas at scfPerBoe (default 6000, i.e. 6 Bcf = 1 MMboe, same convention as Gas volumetrics and Prospect risking)
+function toMMboe(q,scfPerBoe){const u=UNITS[q.unit];if(!u||VOLDIMS.indexOf(u.dim)<0)throw new Error('not a volume unit: '+q.unit);const s=scfPerBoe>0?scfPerBoe:6000;
+  return u.dim==='gas'?q.value*u.f/(s/1000):q.value*u.f}
+// ---- schema: 'str' | 'num' | 'Q:<dim>[,<dim>]' | 'enum:a|b' | {object spec} | ['arr',itemSpec]; a trailing '?' makes a field optional
+const SCHEMA={
+ 'inplace-volumes':{fluid:'enum:oil|gas|oil+gas|unknown?',reservoirs:['arr',{name:'str',inPlace:'Q:liq,gas,eq',recoveryFactor:'Q:pct?',recoverable:'Q:liq,gas,eq?',note:'str?'}]},
+ 'recoverable-distribution':{fluid:'enum:oil|gas|oil+gas|unknown?',p90:'Q:liq,gas,eq',p50:'Q:liq,gas,eq',p10:'Q:liq,gas,eq',mean:'Q:liq,gas,eq?',basis:'enum:per-well|field?',note:'str?'},
+ 'grv-distribution':{name:'str?',trap:'str?',p90:'Q:rv',p50:'Q:rv',p10:'Q:rv',mean:'Q:rv?',basis:'str?',note:'str?'},
+ 'fluid-pvt':{fluid:'enum:oil|gas',reservoirPressure:'Q:p?',reservoirTemperature:'Q:T?',Bo:'Q:fvf?',Rs:'Q:gor?',CGR:'any?',bubblePoint:'Q:p?',Bg:'Q:fvf?',oilGravity:'Q:api?',gasGravity:'Q:num?',correlation:'str?',
+  // from the equation of state (PVT, Composition and Mixing tabs): fluid class, saturation, surface GOR and the range of Bo or Bg over the heavy-fraction sensitivity (Low <= value <= High)
+  fluidType:'str?',saturationType:'enum:bubble point|dew point?',saturationPressure:'Q:p?',saturationPressureLow:'Q:p?',saturationPressureHigh:'Q:p?',GOR:'Q:gor?',GORLow:'Q:gor?',GORHigh:'Q:gor?',BoLow:'Q:fvf?',BoHigh:'Q:fvf?',BgLow:'Q:fvf?',BgHigh:'Q:fvf?',heavySensitivity:'Q:pct?'},
+ // expelledOil + expelledGas = expelled, when the writer separates them; history: {age (Ma, older first, last 0), total, oil, gas (Mt/km2, cumulative)}, sum of the units, for the timing of the charge
+ // expelledLow / expelledHigh: P90 / P10 (P90 = low case); expelledQuantiles: numbers in Mt/km2 at evenly spaced cumulative probabilities 0..1 (written by the uncertainty page of Burial history)
+ 'charge-summary':{units:['arr',{name:'str',TOC:'Q:wt?',HI0:'Q:hi?',transformationRatio:'Q:num?',generated:'Q:mass?',expelled:'Q:mass?',expelledLow:'Q:mass?',expelledHigh:'Q:mass?',expelledQuantiles:'any?',expelledOil:'Q:mass?',expelledGas:'Q:mass?'}],history:'any?',trapAgeMa:'num?',note:'str?'},
+ // timingIncluded true: only the mass expelled after the trap formed is counted, so Prospect risking must not count the timing again; trappedOil / trappedGas {p90,p50,p10}: dissolved gas and condensate included
+ // charge-limited fill of one trap (Traps and drainage areas, charge budget): filled stock-tank volume P90/P50/P10, capacity to the spill point, fill fraction, chance that the fill reaches fillMin
+ // filled: over all the trials, those without enough charge included; filledSuccess {p90,p50,p10} (optional): over the trials whose fill reaches fillMin, the volume to use beside pCharge
+ 'charge-assessment':{trap:'str',fluid:'enum:oil|gas',filled:{p90:'Q:liq,gas',p50:'Q:liq,gas',p10:'Q:liq,gas'},filledSuccess:'any?',capacity:'Q:liq,gas',fillFractionP50:'Q:pct',fillMin:'Q:pct',pCharge:'Q:pct',recoveryP90:'Q:pct?',recoveryP50:'Q:pct?',recoveryP10:'Q:pct?',recoveryBasis:'str?',timingIncluded:'any?',trapAgeMa:'num?',chargeAfterTrap:'Q:pct?',trappedOil:'any?',trappedGas:'any?',trials:'num?',basis:'str?',note:'str?'},
+ 'production-profile':{oilPrice:'Q:price?',rows:['arr',{year:'num',oil:'Q:liq?',boe:'Q:eq?',gas:'Q:gas?',capex:'Q:usd?',opex:'Q:usd?',abex:'Q:usd?'}]},
+ 'economics-summary':{npv:'Q:usd',irr:'Q:pct?',payback:'Q:time?',breakevenPrice:'Q:price?',discountRate:'Q:pct?',governmentTake:'Q:pct?',regime:'str?'},
+ 'risk-summary':{name:'str?',gcos:'Q:pct',ecos:'Q:pct?',pPlay:'Q:pct?',pPros:'Q:pct?',pEconomic:'Q:pct?',mefv:'Q:eq?',emv:'Q:usd?',meanSuccess:'Q:eq?',riskedMean:'Q:eq?'},
+ 'portfolio-summary':{prospects:['arr',{name:'str',play:'str?',included:'str?',gcos:'Q:pct?',ecos:'Q:pct?',emv:'Q:usd?',wellCost:'Q:usd?',p50:'Q:eq?'}],sumEmv:'Q:usd?',capital:'Q:usd?',expectedNpv:'Q:usd?',note:'str?'},
+ // burial and temperature path of the middle point of each unit (Burial history, Forward stratigraphic model -> Sandstone diagenesis): times in Ma, older first, depth in m below the sediment surface, temperature in degC (all null when the writer has no thermal model), null before the unit exists;
+ // optional, written by the forward stratigraphic model: lithology = fractions of the solid {name: fraction}, thickness = present-day thickness (m)
+ 'burial-path':{times:'any',units:['arr',{name:'str',depth:'any',temperature:'any',lithology:'any?',thickness:'num?'}],note:'str?'},
+ // present-day column of a calibrated well (Forward stratigraphic model -> Burial history): depths in m below the sediment surface, youngest unit first, ages in Ma; a gap between two units is a hiatus
+ 'stratigraphic-column':{well:'str?',units:['arr',{name:'str',top:'num',base:'num',ageTop:'num',ageBase:'num',lithology:'str'}],note:'str?'},
+ // present-day porosity of each facies (Sandstone diagenesis -> Traps and drainage areas): fraction, permeability in mD as a plain number
+ // from logs (Petrophysics from LAS): one entry per zone, porosity and waterSaturation are those of the net pay (net 0: porosity 0, no waterSaturation), net and gross thickness
+ 'reservoir-quality':{unit:'str?',depth:'num?',facies:['arr',{name:'str',porosity:'Q:num',permeability_mD:'num?',waterSaturation:'Q:num?',net:'Q:len?',gross:'Q:len?'}],note:'str?'},
+ 'kinetic-model':{name:'str',A:'Q:freq?',reactions:['arr',{E:'Q:E',fraction:'num',A:'Q:freq?'}],lumps:'any?',composition:'any?',source:'str?'},
+ 'well-forecast':{model:'str',fluid:'enum:oil|gas',eur:'Q:liq,gas',remaining:'Q:liq,gas?',cumulative:'Q:liq,gas?',economicLimit:'str?',note:'str?'},
+ // monthly volume per well from first production (month 1, 2, ...), in the volume unit of the writer: one fitted well (p50 only) or the P90 / P50 / P10 type curves of several wells (P90 = low case); eur = cumulative of the rows
+ // regime fields (optional, one well split into regimes by the QC of the writer): the rows are the LAST regime only, row 1 is `startMonth` months after first production (0 or absent = rows start at first production), `regimes` = number of regimes found, `cumulativeBefore` = volume produced before the first row (eur counts the rows only)
+ 'well-profile':{fluid:'enum:oil|gas',basis:'enum:well|type-curve',model:'str',eur:'Q:liq,gas?',rows:['arr',{month:'num',p50:'Q:liq,gas',p90:'Q:liq,gas?',p10:'Q:liq,gas?'}],startMonth:'num?',regimes:'num?',cumulativeBefore:'Q:liq,gas?',note:'str?'},
+ 'decision-summary':{kind:'enum:voi|tree',name:'str?',chanceOfSuccess:'Q:pct?',valueWithoutTest:'Q:usd?',valueWithTest:'Q:usd?',voi:'Q:usd?',evpi:'Q:usd?',testCost:'Q:usd?',worthBuying:'str?',actionWithoutTest:'str?',treeValue:'Q:usd?',valueKind:'str?',firstChoice:'str?'},
+ // curves along depth (workflow page): depth in m or ft, one array per curve, null where there is no value; the unit of a curve is free text (LAS style: GAPI, G/CC, V/V)
+ 'well-logs':{well:'str?',depthUnit:'enum:m|ft',depth:'any',curves:['arr',{mnem:'str',unit:'str',v:'any'}],note:'str?'},
+ // samples along depth (Rock-Eval table of the geochemistry workflow): same layout as well-logs, one row per sample
+ 'core-data':{well:'str?',depthUnit:'enum:m|ft',depth:'any',curves:['arr',{mnem:'str',unit:'str',v:'any'}],note:'str?'},
+ 'log-interpretation':{well:'str?',depthUnit:'enum:m|ft',depth:'any',curves:['arr',{mnem:'str',unit:'str',v:'any'}],method:'str?',note:'str?'},
+ // one limit on the hydrocarbon contact (Fault seal -> Contact and well POS): presence = chance that it stops the contact above the spill point; depths m TVDSS in those cases, P90 = shallow; min, mode, max = triangle with the same P90 and P10
+ 'contact-limit':{name:'str',kind:'str',trap:'str?',presence:'Q:pct',p90:'Q:len',p50:'Q:len',p10:'Q:len',min:'Q:len',mode:'Q:len',max:'Q:len',crest:'Q:len?',spill:'Q:len?',basis:'str?',note:'str?'},
+ 'native':{tool:'str',format:'str',version:'num',data:'obj'}};
+function chk(spec,v,path,E){
+  if(typeof spec==='string'){const opt=spec.slice(-1)==='?',s=opt?spec.slice(0,-1):spec;
+    if(v===undefined||v===null){if(!opt)E.push(path+': missing');return}
+    if(s==='any'){}
+    else if(s==='str'){if(typeof v!=='string')E.push(path+': must be a string')}
+    else if(s==='num'){if(typeof v!=='number'||!isFinite(v))E.push(path+': must be a number')}
+    else if(s==='obj'){if(typeof v!=='object'||Array.isArray(v))E.push(path+': must be an object')}
+    else if(s.slice(0,5)==='enum:'){const o=s.slice(5).split('|');if(o.indexOf(v)<0)E.push(path+': "'+v+'" is not one of '+o.join(', '))}
+    else if(s.slice(0,2)==='Q:'){const dims=s.slice(2).split(',');
+      if(!isQ(v))E.push(path+': must be {"value": number, "unit": text}');
+      else if(!UNITS[v.unit])E.push(path+'.unit: unknown unit "'+v.unit+'"');
+      else if(dims.indexOf(UNITS[v.unit].dim)<0)E.push(path+'.unit: "'+v.unit+'" is a '+UNITS[v.unit].dim+' unit, expected '+dims.join(' / ')+' ('+Object.keys(UNITS).filter(k=>dims.indexOf(UNITS[k].dim)>=0).join(', ')+')')}
+    return}
+  if(Array.isArray(spec)){if(!Array.isArray(v)){E.push(path+': must be a list');return}if(!v.length)E.push(path+': the list is empty');v.forEach((x,i)=>chk(spec[1],x,path+'['+i+']',E));return}
+  if(!v||typeof v!=='object'||Array.isArray(v)){E.push(path+': must be an object');return}
+  for(const k in spec)chk(spec[k],v[k],path+'.'+k,E)}
+// depth and curves of a logs block: arrays of the same length, depth finite and increasing, curve values finite numbers or null
+function chkCurves(b,p,E){const d=b.depth;if(!Array.isArray(d)||d.length<2){E.push(p+'.depth: must be a list of at least 2 numbers');return}
+  for(let i=0;i<d.length;i++){if(typeof d[i]!=='number'||!isFinite(d[i])){E.push(p+'.depth['+i+']: not a finite number');return}if(i&&d[i]<=d[i-1]){E.push(p+'.depth['+i+']: depth must increase');return}}
+  b.curves.forEach((c,k)=>{const v=c.v;if(!Array.isArray(v)||v.length!==d.length){E.push(p+'.curves['+k+'].v: must be a list as long as depth ('+d.length+')');return}
+    for(let i=0;i<v.length;i++)if(v[i]!==null&&(typeof v[i]!=='number'||!isFinite(v[i]))){E.push(p+'.curves['+k+'].v['+i+']: must be a number or null');return}})}
+// times, depths and temperatures of a burial-path block: arrays of the same length, times finite and strictly decreasing, depth and temperature finite numbers or null (both null at the same index)
+function chkPath(b,p,E){const t=b.times;if(!Array.isArray(t)||t.length<2){E.push(p+'.times: must be a list of at least 2 ages (Ma)');return}
+  for(let i=0;i<t.length;i++){if(typeof t[i]!=='number'||!isFinite(t[i])){E.push(p+'.times['+i+']: not a finite number');return}if(i&&t[i]>=t[i-1]){E.push(p+'.times['+i+']: ages must decrease (older first)');return}}
+  b.units.forEach((u,k)=>['depth','temperature'].forEach(key=>{const v=u[key];if(!Array.isArray(v)||v.length!==t.length){E.push(p+'.units['+k+'].'+key+': must be a list as long as times ('+t.length+')');return}
+    for(let i=0;i<v.length;i++)if(v[i]!==null&&(typeof v[i]!=='number'||!isFinite(v[i]))){E.push(p+'.units['+k+'].'+key+'['+i+']: must be a number or null');return}
+    if(key==='depth')for(let i=0;i<v.length;i++)if(v[i]!==null&&v[i]<0){E.push(p+'.units['+k+'].depth['+i+']: negative depth');return}}))}
+// a block that says fluid oil or gas must carry its volumes in a unit of that fluid: Msm3 and MMstb are LIQUID units here, a gas volume of 10^6 sm3 written "Msm3" would be read 1067 times too large (6.29 MMboe instead of 0.0059)
+function chkFluid(b,p,E){const f=b.fluid;if(f!=='oil'&&f!=='gas')return;const bad=f==='gas'?'liq':'gas';let done=false;
+  (function walk(v,path){if(done||!v||typeof v!=='object')return;
+    if(isQ(v)){const u=UNITS[v.unit];if(u&&u.dim===bad){done=true;E.push(path+'.unit: "'+v.unit+'" is a '+(bad==='liq'?'liquid':'gas')+' volume unit, but the block says fluid "'+f+'"'+(f==='gas'&&v.unit==='Msm3'?' (Msm3 is 10^6 sm3 of liquid: write a gas volume in Gsm3, Bcf or Mscf)':''))}return}
+    for(const k in v)if(k!=='trappedOil'&&k!=='trappedGas')walk(v[k],path+(Array.isArray(v)?'['+k+']':'.'+k))})(b,p)}   // these two name their own phase
+const LEGACY={gasvol:'Gas volumetrics',pvt:'PVT',burial:'Burial history','fdp-case':'Field development screening','fdp-link':'Field development screening','fiscal-case':'Fiscal regimes','prospect-risk':'Prospect risking',kinetics:'Source rock kinetics','kinetics-page':'Source rock kinetics','portfolio-risk':'Portfolio consolidation','dca-case':'Decline curve analysis','decision-tree':'Decision tree & value of information'};
+// validate(obj) -> {errors:[...], warnings:[...]}; messages name the path of the faulty field
+function validate(o){const E=[],W=[];
+  if(!o||typeof o!=='object'||Array.isArray(o))return{errors:['The file is not a JSON object.'],warnings:W};
+  if(o.format!==FORMAT){E.push(o.format&&LEGACY[o.format]?'This is a "'+o.format+'" file of '+LEGACY[o.format]+', not an exchange file: open it with the Open button of that tool.':'Not an exchange file: "format" is '+(o.format===undefined?'missing':'"'+o.format+'"')+', expected "'+FORMAT+'".');return{errors:E,warnings:W}}
+  if(!Number.isInteger(o.version))E.push('version: missing or not an integer');else if(o.version>VERSION)E.push('version: '+o.version+' is newer than this page understands ('+VERSION+'): update the page or re-export from an older tool');
+  if(!o.source||typeof o.source.tool!=='string')E.push('source.tool: missing (name of the tool that wrote the file)');
+  else if(typeof o.source.created!=='string'||isNaN(Date.parse(o.source.created)))W.push('source.created: missing or not an ISO date');
+  if(!Array.isArray(o.blocks)||!o.blocks.length){E.push('blocks: must be a non-empty list');return{errors:E,warnings:W}}
+  o.blocks.forEach((b,i)=>{const p='blocks['+i+']';if(!b||typeof b.type!=='string'){E.push(p+'.type: missing');return}
+    if(!SCHEMA[b.type]){W.push(p+': block type "'+b.type+'" is unknown to this page and is ignored');return}
+    const e0=E.length;chk(SCHEMA[b.type],b,p,E);if(E.length===e0&&(b.type==='well-logs'||b.type==='log-interpretation'||b.type==='core-data'))chkCurves(b,p,E);if(E.length===e0&&b.type==='burial-path')chkPath(b,p,E);if(E.length===e0)chkFluid(b,p,E)});
+  return{errors:E,warnings:W}}
+function make(tool,name,blocks){return{format:FORMAT,version:VERSION,source:{tool,created:new Date().toISOString()},name:name||'',blocks:blocks.filter(Boolean)}}
+const block=(o,type)=>(o.blocks||[]).find(b=>b.type===type)||null;
+const nativeOf=(o,tool,format)=>{const b=(o.blocks||[]).find(b=>b.type==='native'&&b.tool===tool&&(!format||b.format===format));return b?b.data:null};
+const native=(tool,format,version,data)=>({type:'native',tool,format,version,data});
+// parse(text) -> {obj, errors, warnings}
+function parse(text){let o;try{o=JSON.parse(text)}catch(e){return{obj:null,errors:['Cannot read the file as JSON: '+e.message],warnings:[]}}
+  const r=validate(o);return{obj:o,errors:r.errors,warnings:r.warnings}}
+function blockTypes(o){return(o.blocks||[]).map(b=>b.type).filter((t,i,a)=>a.indexOf(t)===i)}
+// volumetric inputs carried by a reservoir-quality block from logs: {ntg, phi, sw}, each {lo, mode, hi} (lo and hi null when the zones give one value). null = the block has no net, gross and Sw (diagenesis).
+// The modes are thickness- and pore-volume-weighted, so ntg x phi x (1 - sw) = sum(net phi (1 - Sw)) / sum(gross): the hydrocarbon column of the well is kept exactly. lo and hi are the zone values, not an uncertainty.
+function rockInputs(b){const F=b.facies||[];if(!F.length||!F.every(f=>f.net&&f.gross))return null;let G=0,N=0,PV=0,WV=0;const v={ntg:[],phi:[],sw:[]};
+  for(const f of F){const g=convert(f.gross,'m'),n=convert(f.net,'m'),p=convert(f.porosity,'1');if(!(g>0&&n>=0&&n<=g*1.0001))throw new Error('zone '+f.name+': 0 <= net <= gross expected');G+=g;v.ntg.push(n/g);if(!(n>0))continue;
+    if(!f.waterSaturation)return null;const s=convert(f.waterSaturation,'1');if(!(p>0&&p<1&&s>=0&&s<=1))throw new Error('zone '+f.name+': porosity or water saturation outside 0 to 1');N+=n;PV+=n*p;WV+=n*p*s;v.phi.push(p);v.sw.push(s)}
+  if(!(N>0))throw new Error('no zone has net pay');const m={ntg:Math.min(1,N/G),phi:PV/N,sw:WV/PV},o={};
+  for(const k in m){const a=Math.min(...v[k]),c=Math.max(...v[k]),two=c-a>1e-4*c;o[k]={lo:two?+a.toPrecision(4):null,mode:+m[k].toPrecision(4),hi:two?+c.toPrecision(4):null}}
+  return o}
+// ---- hand-off to another page of the site (localStorage, same origin): the target takes it once when it opens; 10 minutes of life
+const KEY=t=>'rgm-exchange-to-'+t;
+function sendTo(target,obj){try{localStorage.setItem(KEY(target),JSON.stringify({t:Date.now(),obj}));return true}catch(e){return false}}
+function take(target,maxAge){try{const s=localStorage.getItem(KEY(target));if(!s)return null;localStorage.removeItem(KEY(target));const h=JSON.parse(s);return Date.now()-h.t<(maxAge||6e5)?h.obj:null}catch(e){return null}}
+function fileName(o){return((o.name||o.source.tool).replace(/[^\w.-]+/g,'_')||'rgm')+'_'+o.source.tool+'_exchange.json'}
+function save(o){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o,null,1)],{type:'application/json'}));a.download=fileName(o);document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+// ---- same three buttons on every page. cfg: {tool, build():obj|{error}, apply(obj,validation):message|{error}, legacy(text):message|null, sends:[{to (key of the target page: fdp, fiscal), name (shown), label, href, build?}], say(msg,isError)}
+// legacy(text) gets the raw text first and returns a message when the file is one of the page's own older save formats (then nothing else is done).
+function mount(host,cfg){
+  const mk=(t,title,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.title=title;b.className='rgmx-b';b.onclick=fn;host.appendChild(b);return b};
+  const say=(m,e)=>cfg.say?cfg.say(m,!!e):0;
+  mk('Export JSON','Exchange file (format rgm-exchange): values with units, readable by the other tools of the site',()=>{const o=cfg.build();if(o.error)return say(o.error,true);save(o);say('Exchange file written ('+blockTypes(o).join(', ')+').')});
+  const f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.hidden=true;host.appendChild(f);
+  mk('Import JSON','Open an exchange file written by any tool of the site (or one of this page\'s own save files)',()=>f.click());
+  f.onchange=()=>{const file=f.files[0];f.value='';if(file)file.text().then(t=>importText(cfg,t,say))};
+  for(const s of cfg.sends||[])mk(s.label,'Opens '+s.name+' with the values of this page (exchange format, through the browser local storage; if blocked, the file is saved instead)',()=>{const o=(s.build||cfg.build)();if(o.error)return say(o.error,true);
+    if(sendTo(s.to,o)){window.open(s.href,'_blank');say('Sent to '+s.name+'.')}else{save(o);say('The browser blocks local storage: the exchange file was saved, open it in '+s.name+' with Import JSON.',true)}})}
+function importText(cfg,text,say){let m=cfg.legacy?cfg.legacy(text):null;if(m)return say(m.error||m,!!m.error);
+  const r=parse(text);if(r.errors.length)return say(r.errors.slice(0,4).join(' · ')+(r.errors.length>4?' · … ('+r.errors.length+' problems)':''),true);
+  m=cfg.apply(r.obj,r);if(m&&m.error)return say(m.error,true);say((m||'File imported.')+(r.warnings.length?' Note: '+r.warnings.join(' · '):''))}
+// at page opening: takes what another page sent, applies it, reports it
+function intake(cfg,tool){const o=take(tool);if(!o)return false;const r=validate(o);if(r.errors.length){cfg.say('Hand-off refused: '+r.errors[0],true);return true}
+  const m=cfg.apply(o,{obj:o,errors:[],warnings:r.warnings});cfg.say(m&&m.error?m.error:'Received from '+o.source.tool+': '+(m||'ok'),!!(m&&m.error));return true}
+window.RGMX={VERSION,FORMAT,UNITS,SCHEMA,Q,isQ,rockInputs,convert,toMMboe,validate,make,block,nativeOf,native,parse,blockTypes,sendTo,take,save,mount,importText,intake,SM3_PER_STB,SCF_PER_SM3};
+})();
+</script><script id="rgm-a11y">
+// SPDX-License-Identifier: MIT
+/* Accessible names for form controls. Source of truth for the <script id="rgm-a11y"> block copied into the tool pages by scripts/sync_a11y.mjs.
+   Every input / select / textarea that has no accessible name (no <label>, aria-label, aria-labelledby or title) gets an aria-label (data-a11y="auto"), taken from
+   its context: table column header + row label, else the text just before it, else the text of its container, else its placeholder, else its id.
+   Nothing visible changes. Controls created later by the page (tables rebuilt with innerHTML) are handled by a MutationObserver. */
+(function(){
+var SKIP={hidden:1,button:1,submit:1,reset:1,image:1};
+function clean(s){return(s||'').replace(/\s+/g,' ').replace(/[?:*]+\s*$/,'').trim()}
+function own(el){ // visible text of el without its controls, hints ("?"), scripts and styles
+  var c=el.cloneNode(true),k=c.querySelectorAll('select,textarea,input,button,script,style,.tt,svg,canvas,option');
+  for(var i=0;i<k.length;i++)k[i].parentNode.removeChild(k[i]);
+  return clean(c.textContent);
+}
+function named(e){
+  if((e.getAttribute('aria-label')||'').trim()||e.getAttribute('aria-labelledby')||(e.title||'').trim())return true;
+  return !!(e.labels&&e.labels.length&&[].some.call(e.labels,function(l){return clean(l.textContent)}));
+}
+function before(e){ // text of the previous siblings, nearest first, stopping at another control
+  var n=e.previousSibling,t='';
+  while(n){
+    if(n.nodeType===3)t=n.textContent+t;
+    else if(n.nodeType===1){
+      if(/^(INPUT|SELECT|TEXTAREA|BUTTON|BR|TABLE)$/.test(n.tagName)&&clean(t))break;
+      if(/^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(n.tagName)){n=n.previousSibling;continue}
+      t=own(n)+' '+t;
+    }
+    if(clean(t))break;
+    n=n.previousSibling;
+  }
+  return clean(t);
+}
+function cellName(e){
+  var td=e.closest('td,th'),tr=td&&td.parentNode,tb=tr&&tr.closest('table');
+  if(!td||!tb)return '';
+  var idx=0,c=td.previousElementSibling;while(c){idx+=c.colSpan||1;c=c.previousElementSibling}
+  var head='',rows=tb.tHead?tb.tHead.rows:[],hr=rows.length?rows[rows.length-1]:null;
+  if(!hr&&tb.rows.length&&tb.rows[0]!==tr&&tb.rows[0].querySelector('th'))hr=tb.rows[0];
+  if(hr){var p=0;for(var i=0;i<hr.cells.length;i++){var w=hr.cells[i].colSpan||1;if(idx>=p&&idx<p+w){head=own(hr.cells[i]);break}p+=w}}
+  var row='',f=tr.cells[0];
+  if(f&&f!==td){row=own(f);if(!row){var fi=f.querySelector('input[type=text],input:not([type]),select');if(fi)row=clean(fi.value||(fi.selectedOptions&&fi.selectedOptions[0]&&fi.selectedOptions[0].text))}}
+  var own1=td.children.length===1?'':before(e);
+  return clean([head,own1,row?'(row '+row+')':''].filter(Boolean).join(' '));
+}
+function nameOf(e){
+  var s=cellName(e);if(s)return s;
+  s=before(e);if(s)return s;
+  if(e.type==='checkbox'||e.type==='radio'){var a=e.nextSibling;s=a&&a.nodeType===3?clean(a.textContent):'';if(s)return s}
+  for(var p=e.parentElement,d=0;p&&d<3&&p!==document.body;p=p.parentElement,d++){s=own(p);if(s&&s.length<=70)return s}
+  if(e.placeholder)return clean(e.placeholder);
+  if(e.type==='file')return 'Open file';
+  return e.id||e.name||e.type||e.tagName.toLowerCase();
+}
+function run(root){
+  var a=(root||document).querySelectorAll('input,select,textarea');
+  for(var i=0;i<a.length;i++){var e=a[i];
+    if(SKIP[e.type]||named(e))continue;
+    var s=nameOf(e);if(s.length>90)s=s.slice(0,87)+'…';
+    e.setAttribute('aria-label',s);e.setAttribute('data-a11y','auto');
+  }
+}
+var tm=0;function later(){clearTimeout(tm);tm=setTimeout(function(){run()},120)}
+function start(){run();new MutationObserver(later).observe(document.body,{childList:true,subtree:true})}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+window.RGA11Y={run:run};
+})();
+</script></head><body>
+<div class="top"><h1>Sandstone diagenesis and reservoir quality</h1>
+ <span><a href="../burial/index.html">Burial history (1D)</a> · <a href="../compaction/index.html">Compaction fit</a> · <a href="#method" id="toMethod">Method &amp; sources</a> · <a href="../tools/index.html">← All tools</a></span></div>
+<div class="layout">
+<div class="side">
+ <div class="panel"><h2>1 · Burial and temperature path</h2>
+  <p class="hint">Older first: age (Ma), depth (m), temperature (°C), one row per line. Paste the depth and temperature of one unit from Burial history (1D), or generate a straight burial below.</p>
+  <textarea id="path" spellcheck="false" aria-label="Path table"></textarea>
+  <div class="row"><label>Start age (Ma) <input type="number" id="g0" value="60"></label><label>End age <input type="number" id="g1" value="0"></label>
+   <label>Final depth (m) <input type="number" id="gz" value="4500"></label><label>Gradient (°C/km) <input type="number" id="gg" value="30"></label><label>Surface T (°C) <input type="number" id="gs" value="10"></label>
+   <button id="bgen">Generate</button></div>
+  <div class="row"><span id="rgmx-host" style="display:contents"></span><label>Unit <select id="usel" aria-label="Unit of the burial file" disabled></select></label></div>
+  <div class="msg" id="xmsg"></div>
+  <p class="hint">Import JSON reads the burial and temperature path written by Burial history (1D): Export JSON in its File menu, or Send path to Diagenesis in its Send to menu (temperatures on, model run). The middle point of the chosen unit gives the path.</p></div>
+ <div class="panel"><h2>3 · Kinetics and permeability</h2>
+  <div class="row"><label>Lowest T of cementation (°C) <input type="number" id="ton" value="80"></label>
+   <label>Percolation φc <input type="number" id="phic" value="0" step="0.005"></label>
+   <label>Kozeny–Carman factor <input type="number" id="kcf" value="0.012" step="0.001"></label>
+   <label>Clay microporosity <input type="number" id="dmic" value="0.25" step="0.05"></label></div>
+  <p class="hint">Factor 0.012: calibrated on cores of unknown composition. Use 0.03 to 0.1 when ductile grains and matrix are entered from thin sections. Factor 1 is the plain formula, about 35 times too high on average on the wells kept aside. One factor cannot fit every sand: with 0.012, very clean sands come out too low (about 70 times in the Etive of 33/9-3) and tight argillaceous ones too high.</p>
+  <div class="row"><label><input type="checkbox" id="sg" checked> grain growth raises surface</label><label><input type="checkbox" id="pc" checked> pore closure lowers surface</label></div>
+  <div class="row"><button class="pri" id="brun">Run</button><button id="bcsv">Results CSV</button><span class="msg" id="msg"></span></div></div>
+</div>
+<div class="side">
+ <div class="panel"><h2>2 · Facies</h2>
+  <p class="hint">d: grain diameter (µm). Qz: fraction of grains that are quartz available for overgrowth. Coat: fraction of quartz surface covered by chlorite. IGV0 and IGVmin: intergranular volume at surface and at the compaction plateau for rigid grains. Ductile: fraction of the grains that are ductile (mica, shale or slate clasts). Matrix: detrital clay in the pores, fraction of the rock. Kaol. and Kfs: initial kaolinite and K-feldspar, fraction of the rock; both are needed to form illite. Ductile grains and matrix must come from a thin section: guessing them from grain size made the blind test worse. Coat 0.35 on the clean facies is the average found on the cores, not a chlorite measurement.</p>
+  <table id="ft"><thead><tr><th>Facies</th><th>d µm</th><th>Qz</th><th>Coat</th><th>IGV0</th><th>IGVmin</th><th>Ductile</th><th>Ductile type</th><th>Matrix</th><th>Kaol.</th><th>Kfs</th><th></th></tr></thead><tbody></tbody></table>
+  <div class="row"><button id="badd">Add facies</button></div></div>
+ <div class="charts"><div class="panel"><h2>Porosity through time</h2><canvas id="c1" width="640" height="560"></canvas></div>
+  <div class="panel"><h2>Permeability against porosity</h2><canvas id="c2" width="640" height="560"></canvas></div></div>
+ <div class="panel"><h2>Present day</h2><div id="res"></div>
+  <p class="hint">Porosity = IGV(max depth) − matrix − quartz cement − clays + clay micropores; permeability uses the porosity without micropores. Measured on 3 Norwegian wells kept aside (1178 plugs, 49 to 123 °C): error of 5.8 porosity points and 1.5 decades of permeability (a factor of about 30). A plain porosity–depth trend does about as well (6.4 points, 1.4 decades): use this page to compare scenarios, not to predict a well.</p></div>
+ <div class="panel" id="method"><h2>Method and sources</h2>
+  <p class="hint"><b>Compared with measurements.</b> On three Norwegian wells kept aside, the error on porosity is 5.8 points, against 6.4 for a trend with depth: hardly better. <a style="color:inherit" href="../case-studies/does-it-work/#predicting-a-sandstone-before-drilling-hardly-better-than-its-depth">The test</a></p>
+  <p class="hint">Compaction: IGV(z) = IGVmin + (IGV0 − IGVmin)·exp(−z/λ), λ = 744 m, fitted by me on three points from the abstract of Paxton et al. (2002), AAPG Bulletin 86(12), 2047–2067 (IGV ≈ 41 % at surface, 28 % at 1500 m, plateau ≈ 26 %). Quartz cement: dV/dt = r(T)·A·V<sub>m</sub>, r(T) = a·10<sup>bT</sup>, a = 1.98·10⁻²² mol cm⁻² s⁻¹, b = 0.022 °C⁻¹ (T in °C), zero below 80 °C: Walderhaug (1996), AAPG Bulletin 80(5), 731–745, taken from a quotation in Oye et al. (2018), Marine and Petroleum Geology (doi 10.1016/j.marpetgeo.2018.09.017), not read in the original (paywalled). They give 1.1·10⁻²⁰ at 80 °C and 2.4·10⁻¹⁹ at 140 °C, consistent with the abstract of Walderhaug (1994), J. Sedimentary Research 64A(2), 324–333 (27 samples, 9.8·10⁻²¹ to 1.9·10⁻¹⁸). Surface area after Lander &amp; Walderhaug (1999), AAPG Bulletin 83(3), 433–449; the pore-closing law is mine. Chlorite coats preserve porosity (Bloch, AAPG Search and Discovery 91021, abstract); coverage is free. Not modelled: feldspar dissolution, carbonate cements, overpressure, dissolution at clay contacts. Details: specs/2026-12-22-diagenese-qualite-reservoir.md.</p>
+  <p class="hint">Ductile grains: IGVmin is scaled by IGVf(D)/IGVf(0) from Table 3 of Lander &amp; Walderhaug (1999) (28 % rigid; 22, 6, 0 % with 25, 50, 75 % shale grains; 24, 19, 13 % with slate), calibrated on Pittman &amp; Larese (1991), AAPG Bulletin 75(8), 1279–1299 (abstract only). Kept because it reduces the error on both wells with thin sections (15/9-1, 30/2-1, 64 samples). Illite: kaolinite + K-feldspar → illite + 2 quartz + water, 73.2 kJ/mol and clay microporosities from Lander &amp; Bonnell (2010), AAPG Bulletin (authors at Geocosm, publisher of the commercial Touchstone model). The Avrami form (n = 4) and its rate (95 % at 138 °C for 1 °C/Ma) are my reduction. It did not reduce the error on the cores: off unless kaolinite and K-feldspar are entered. Cores: Norwegian Offshore Directorate well reports.</p></div>
+</div></div>
+<script id="dg-core">
+window.DG=(function(){
+'use strict';
+// Constants. Sources: see specs/2026-12-22-diagenese-qualite-reservoir.md
+// r(T) = A_R * 10^(B_R * T), T in C: Walderhaug (1996) standard parameters as quoted by Oye et al. 2018, Mar. Pet. Geol. (free accepted manuscript).
+// Consistency check: r(80 C) = 1.1e-20 and r(140 C) = 2.4e-19 mol cm-2 s-1, same order as the 1994 abstract (~1e-20 and ~5e-19).
+const A_R=1.98e-22;                    // mol cm-2 s-1
+const B_R=0.022;                       // C-1, decimal-log slope
+const R80=A_R*Math.pow(10,B_R*80);     // mol cm-2 s-1 at 80 C
+const R140=A_R*Math.pow(10,B_R*140);   // mol cm-2 s-1 at 140 C
+const VM=60.084/2.648;                 // cm3 mol-1, molar volume of quartz (M / rho)
+const SEC_MA=3.15576e13;               // s per Ma (Julian year)
+const LAMBDA=1500/Math.log(0.15/0.02); // m: IGV(1500 m)=0.28 with IGV0=0.41, IGVmin=0.26 (Paxton et al. 2002 abstract)
+// Ductile grains: relative value of the stable packing intergranular volume, IGVf(D)/IGVf(0), against the fraction D of ductile grains. Calibrated IGVf of Lander & Walderhaug (1999), Table 3
+// (compaction experiments of Pittman & Larese 1991): rigid 28 %; shale grains 25/50/75 % -> 22/6/0 %; slate grains -> 24/19/13 %. Linear between the points (my assumption), constant beyond 75 %.
+const DUCT={x:[0,.25,.5,.75],shale:[1,22/28,6/28,0],slate:[1,24/28,19/28,13/28]};
+// Illite: kaolinite + K-feldspar -> illite + 2 quartz + water. Densities, illite and kaolinite microporosity, activation energy of nucleation and of growth (73.2 kJ/mol): Lander & Bonnell (2010).
+// Reduction (mine): crystals nucleate at a rate prop. to k(T) and grow in three proportional dimensions at a rate prop. to k(T), hence volume prop. to (integral of k dt)^4 and X = 1 - exp(-theta^4), dtheta/dt = k (Avrami, n = 4).
+// K_ILL is the only calibrated number: X = 0.95 at 138 C for a heating of 1 C/Ma (their K-feldspar buffered case ends at 138 C; their heating rate is only in a figure, 1 C/Ma is my assumption).
+const RGAS=8.314462,E_ILL=73200,X_REF={T:138,X:.95,H:1};
+const VKAO=258.16/2.60,VKFS=278.33/2.56,VILL=398.31/2.75;               // cm3 mol-1 (ideal formulas: kaolinite Al2Si2O5(OH)4, KAlSi3O8, muscovite as the illite proxy)
+const MIC={kao:.50,ill:.65};                                            // fraction of the clay volume (solid + micropores) that is micropore
+function arr(T){return Math.exp(-E_ILL/RGAS*(1/(T+273.15)-1/(X_REF.T+273.15)))}   // k(T)/k(T_REF)
+const K_ILL=(()=>{let s=0;const h=.05;for(let T=0;T<X_REF.T;T+=h)s+=arr(T+h/2)*h/X_REF.H;return Math.pow(-Math.log(1-X_REF.X),1/4)/s})();   // Ma-1 at T_REF
+function kIll(T){return K_ILL*arr(T)}                                   // Ma-1
+function ductile(D,type){const y=DUCT[type]||DUCT.shale,x=DUCT.x;if(!(D>0))return 1;for(let i=1;i<4;i++)if(D<=x[i])return y[i-1]+(y[i]-y[i-1])*(D-x[i-1])/(x[i]-x[i-1]);return y[3]}
+const DEF={igv0:0.41,igvMin:0.26,lambda:LAMBDA,tOn:80,surfGrowth:true,poreClosure:true,phiC:0,kcf:0.012,duct:0,dtype:'shale',mtx:0,dmic:0.25,kao:0,kfs:0};
+// kcf (dimensionless): factor on Kozeny-Carman, calibrated on the core plugs of 18 Norwegian wells (data/diagenesis) whose composition is unknown, then checked on 3 wells kept aside. With the measured ductile
+// and matrix contents of two wells the calibration gives 0.03 and 0.11. dmic = 0.25: micropore share of ductile grains and matrix, 0.27 and 0.31 when calibrated separately on these two wells, 0.24 to 0.26 with a coarser variant of the integration.
+function rate(T,tOn){return T<(tOn==null?DEF.tOn:tOn)?0:A_R*Math.pow(10,B_R*T)}   // mol cm-2 s-1
+function igv(zmax,f){f=f||{};const a=f.igv0!=null?f.igv0:DEF.igv0,b=f.igvMin!=null?f.igvMin:DEF.igvMin,l=f.lambda||DEF.lambda;return b+(a-b)*Math.exp(-Math.max(zmax,0)/l)}
+// Kozeny-Carman, k in m2, d in m, kcf dimensionless. phiC=0 and kcf=1 give the formula used by Burial history (1D).
+function perm(phi,d,phiC,kcf){const pe=Math.max(phi-(phiC==null?DEF.phiC:phiC),0);return pe<=0?0:(kcf==null?DEF.kcf:kcf)*pe*pe*pe*d*d/(180*(1-pe)*(1-pe))}
+const toMD=k=>k/9.869233e-16;
+function check(path,f){const E=[];
+ if(!Array.isArray(path)||path.length<2)E.push('path: at least 2 rows (age, depth, temperature)');
+ else{for(let i=0;i<path.length;i++){const p=path[i];if(!(p&&isFinite(p.age)&&isFinite(p.z)&&isFinite(p.T)))E.push('path row '+(i+1)+': age, depth and temperature must be numbers');else if(p.z<0)E.push('path row '+(i+1)+': negative depth');
+   if(i&&p.age>=path[i-1].age)E.push('path row '+(i+1)+': ages must decrease (older first)')}}
+ if(!(f.d>0))E.push('grain diameter must be > 0');
+ if(!(f.qf>=0&&f.qf<=1))E.push('quartz fraction must be in [0,1]');
+ if(!(f.c>=0&&f.c<=1))E.push('coat coverage must be in [0,1]');
+ for(const [k,n] of [['duct','ductile grain fraction'],['mtx','matrix volume'],['dmic','microporosity of ductile grains and matrix'],['kao','kaolinite volume'],['kfs','K-feldspar volume']])if(f[k]!=null&&!(f[k]>=0&&f[k]<=1))E.push(n+' must be in [0,1]');
+ if(f.kcf!=null&&!(f.kcf>0))E.push('Kozeny-Carman factor must be > 0');
+ if((f.kao||0)>0.12)E.push('kaolinite volume: at most 0.12 of the rock (it must fit in the pores with its micropores)');
+ const a=f.igv0!=null?f.igv0:DEF.igv0,b=f.igvMin!=null?f.igvMin:DEF.igvMin;if(!(b>0&&a>=b&&a<=0.7))E.push('IGV: need 0 < IGVmin <= IGV0 <= 0.7');
+ return E}
+// Volumes per volume of rock when a fraction X of the illite reaction is done. kao, kfs: initial solid volumes per rock volume; kaolinite sits in the pores, K-feldspar is framework (its dissolution opens a pore).
+function clays(o,X){const n=Math.min(o.kao/VKAO,o.kfs/VKFS)*X,vk=o.kao-n*VKAO,vi=n*VILL,vq=2*n*VM;    // mol per cm3 of rock x cm3 mol-1
+ return{kao:vk,ill:vi,qz:vq,net:vk+vi+vq-n*VKFS,mic:vk*MIC.kao/(1-MIC.kao)+vi*MIC.ill/(1-MIC.ill)}}
+// path: [{age Ma (decreasing), z m, T C}], facies f: {name,d (m),qf,c,igv0,igvMin,lambda,tOn,phiC,surfGrowth,poreClosure,kcf,duct,dtype,mtx,dmic,kao,kfs}
+//  duct: fraction of the grains that are ductile; mtx: detrital clay matrix in the pores, volume (with its micropores) per rock volume; dmic: micropore share of ductile grains and matrix; kao, kfs: initial kaolinite and K-feldspar, solid volume per rock volume
+// returns {t[],z[],T[],igv[],vc[],ill[],phi[] (total), phiM[] (without the micropores of clays and ductile grains),k[] (m2, from phiM)}; time grid step <= dtMax Ma, midpoint (RK2) integration
+function run(path,f,dtMax){const E=check(path,f);if(E.length)throw new Error(E[0]);
+ dtMax=dtMax>0?dtMax:0.1;const o={};for(const k in DEF)o[k]=f[k]!=null?f[k]:DEF[k];
+ const gr=o.surfGrowth!==false,cl=o.poreClosure!==false,d=f.d*100;      // d in cm
+ const at=(t,key)=>{let i=0;while(i<path.length-2&&path[i+1].age>t)i++;const p=path[i],q=path[i+1],w=Math.max(0,Math.min(1,(p.age-t)/(p.age-q.age)));return p[key]+w*(q[key]-p[key])};
+ o.igvMin=Math.min(o.igvMin*ductile(o.duct,o.dtype),o.igv0);
+ const out={t:[],z:[],T:[],igv:[],vc:[],kao:[],ill:[],phi:[],phiM:[],k:[]};let vc=0,zmax=0,th=0,cy=clays(o,0);
+ const t0=path[0].age,t1=path[path.length-1].age,n=Math.max(1,Math.ceil((t0-t1)/dtMax)),h=(t0-t1)/n;
+ const dVdt=(T,I,v)=>{const r=rate(T,o.tOn);if(r<=0)return 0;const vq=f.qf*(1-I);if(vq<=0)return 0;
+   let A=6*vq/d*(1-f.c);if(gr)A*=Math.pow(1+v/vq,2/3);if(cl)A*=Math.max(I-o.mtx-v-cy.net,0)/I;
+   return r*A*VM*SEC_MA}                                                // volume fraction per Ma: [mol cm-2 s-1][cm2 cm-3][cm3 mol-1][s Ma-1]
+ for(let i=0;i<=n;i++){const t=t0-i*h;zmax=Math.max(zmax,at(t,'z'));const I=igv(zmax,o),mt=Math.min(o.mtx,I);   // the matrix cannot exceed the intergranular volume (excess ignored)
+  if(i>0){const tm=t+h/2,zm=Math.max(zmax,at(tm,'z')),Im=igv(zm,o),Tp=at(t+h,'T'),Tm=at(tm,'T');
+   const v1=Math.min(vc+0.5*h*dVdt(Tp,igv(Math.max(zmax,at(t+h,'z')),o),vc),Math.max(Im-mt,0));vc=Math.max(vc,Math.min(vc+h*dVdt(Tm,Im,v1),I-mt));
+   if(o.kao>0&&o.kfs>0){th+=h*kIll(Tm);cy=clays(o,1-Math.exp(-Math.pow(th,4)))}}      // midpoint rule for theta
+  vc=Math.min(vc,I-mt);const inter=Math.max(I-mt-vc-cy.net,0),dm=(o.duct*(1-I)+mt)*o.dmic,phi=inter+dm,phiM=Math.max(inter-cy.mic,0);
+  out.t.push(t);out.z.push(at(t,'z'));out.T.push(at(t,'T'));out.igv.push(I);out.vc.push(vc);out.kao.push(cy.kao);out.ill.push(cy.ill);out.phi.push(phi);out.phiM.push(phiM);out.k.push(perm(phiM,f.d,o.phiC,o.kcf))}
+ return out}
+// straight burial from age0 to age1 at constant rate, then constant depth; geothermal gradient in C/km, surface temperature in C
+function simplePath(age0,age1,zEnd,gradient,Ts,steps){const p=[];steps=steps||30;for(let i=0;i<=steps;i++){const a=age0-(age0-age1)*i/steps,z=zEnd*i/steps;p.push({age:a,z,T:Ts+gradient*z/1000})}return p}
+return{A_R,B_R,R80,R140,VM,SEC_MA,LAMBDA,DEF,DUCT,MIC,VKAO,VKFS,VILL,X_REF,K_ILL,kIll,ductile,clays,rate,igv,perm,toMD,check,run,simplePath}})();
+</script>
+<script>
+(function(){
+const $=id=>document.getElementById(id),PAL=['#4a5a4e','#a8623a','#3b6ea5','#c9a227','#7b4f9d','#2a9d8f'];
+// name, d (um), quartz fraction, coat, IGV0, IGVmin, ductile fraction, type, matrix, kaolinite, K-feldspar. The last two rows are examples: ductile 0.25 and matrix 0.10 are in the range counted at 15/9-1 and 30/2-1; kaolinite 0.03 and K-feldspar 0.032 are the base case of Lander & Bonnell (2010)
+const FAC=[['Fine, clean',100,.7,.35,.41,.26,0,'shale',0,0,0],['Medium, clean',250,.7,.35,.41,.26,0,'shale',0,0,0],['Coarse, clean',400,.7,.35,.41,.26,0,'shale',0,0,0],['Medium, chlorite-coated',250,.7,.8,.41,.26,0,'shale',0,0,0],['Fine, ductile and argillaceous',100,.7,.35,.41,.26,.25,'shale',.1,0,0],['Medium, illite-prone',250,.7,.35,.41,.26,0,'shale',0,.03,.032]];
+let last=null;
+function addRow(v){const tr=document.createElement('tr');tr.innerHTML='<td><input class="nm" type="text" aria-label="Facies name"></td>'+['d','Qz','Coat','IGV0','IGVmin','Ductile','type','Matrix','Kaolinite','K-feldspar'].map(n=>n==='type'?'<td><select aria-label="Ductile type"><option>shale</option><option>slate</option></select></td>':'<td><input type="number" step="any" aria-label="'+n+'"></td>').join('')+'<td><button title="Remove" aria-label="Remove facies">×</button></td>';
+ const i=tr.querySelectorAll('input,select');for(let k=0;k<11;k++)i[k].value=v[k];tr.querySelector('button').onclick=()=>{tr.remove();run()};i.forEach(x=>x.onchange=run);$('ft').tBodies[0].appendChild(tr)}
+function readPath(){return $('path').value.split(/\n/).map(s=>s.trim()).filter(s=>s&&!/^[#a-z]/i.test(s)).map(s=>{const a=s.split(/[\s,;\t]+/).map(Number);return{age:a[0],z:a[1],T:a[2]}})}
+function gen(){const p=DG.simplePath(+$('g0').value,+$('g1').value,+$('gz').value,+$('gg').value,+$('gs').value,12);$('path').value='# age_Ma depth_m T_C\n'+p.map(r=>[r.age,r.z,r.T].map(x=>+x.toFixed(2)).join(' ')).join('\n')}
+function facies(){return[...$('ft').tBodies[0].rows].map(tr=>{const i=tr.querySelectorAll('input,select');return{name:i[0].value||'facies',d:i[1].value*1e-6,qf:+i[2].value,c:+i[3].value,igv0:+i[4].value,igvMin:+i[5].value,duct:+i[6].value,dtype:i[7].value,mtx:+i[8].value,kao:+i[9].value,kfs:+i[10].value,dmic:+$('dmic').value,kcf:+$('kcf').value,tOn:+$('ton').value,phiC:+$('phic').value,surfGrowth:$('sg').checked,poreClosure:$('pc').checked}})}
+function plot(cv,series,xl,yl,o){const dpr=Math.min(devicePixelRatio||1,2),W=cv.clientWidth||320,H=cv.clientHeight||280;cv.width=W*dpr;cv.height=H*dpr;const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
+ const L=52,R=10,T=10,B=36;let x0=1e99,x1=-1e99,y0=1e99,y1=-1e99;series.forEach(s=>s.x.forEach((x,i)=>{const y=s.y[i];if(!isFinite(x)||!isFinite(y))return;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}));
+ if(o.ylog){y0=Math.max(y0,o.ymin||1e-3);y1=Math.max(y1,y0*10)}else{y0=Math.min(0,y0)}if(o.xrev){}
+ if(!(x1>x0))x1=x0+1;if(!(y1>y0))y1=y0+1;const fx=x=>L+(o.xrev?(x1-x):(x-x0))/(x1-x0)*(W-L-R),yv=y=>o.ylog?Math.log10(Math.max(y,y0)):y,fy=y=>H-B-(yv(y)-yv(y0))/(yv(y1)-yv(y0))*(H-B-T);
+ g.strokeStyle='#c9c4b6';g.fillStyle='#5c5a52';g.font='12px Inter,sans-serif';g.strokeRect(L,T,W-L-R,H-B-T);
+ for(let i=0;i<=4;i++){const x=x0+(x1-x0)*i/4;g.fillText(+x.toPrecision(3),fx(x)-10,H-B+14)}
+ if(o.ylog){for(let e=Math.ceil(Math.log10(y0));e<=Math.floor(Math.log10(y1));e++){const y=fy(Math.pow(10,e));g.beginPath();g.moveTo(L,y);g.lineTo(W-R,y);g.stroke();g.textAlign='right';g.fillText('1e'+e,L-4,y+4);g.textAlign='left'}}
+ else for(let i=0;i<=4;i++){const y=y0+(y1-y0)*i/4;g.textAlign='right';g.fillText(+y.toPrecision(2),L-4,fy(y)+4);g.textAlign='left'}
+ g.fillText(xl,L+(W-L-R)/2-30,H-6);g.save();g.translate(12,T+(H-B-T)/2+20);g.rotate(-Math.PI/2);g.fillText(yl,0,0);g.restore();
+ series.forEach((s,k)=>{g.strokeStyle=PAL[k%PAL.length];g.lineWidth=2;g.beginPath();let on=false;s.x.forEach((x,i)=>{const y=s.y[i];if(!isFinite(y)||(o.ylog&&y<=0)){on=false;return}const px=fx(x),py=fy(y);if(on)g.lineTo(px,py);else{g.moveTo(px,py);on=true}});g.stroke();g.fillStyle=PAL[k%PAL.length];g.textAlign=o.lr?'right':'left';g.fillText(s.name,o.lr?W-R-8:L+8,H-B-8-(series.length-1-k)*14);g.textAlign='left'})}
+function run(){const msg=$('msg');msg.textContent='';try{const p=readPath(),F=facies();if(!F.length)throw new Error('add at least one facies');const R=F.map(f=>({f,r:DG.run(p,f)}));last=R;
+ plot($('c1'),R.map(x=>({name:x.f.name,x:x.r.t,y:x.r.phi.map(v=>v*100)})),'Age (Ma)','Porosity (%)',{xrev:true,ymin:0});
+ plot($('c2'),R.map(x=>({name:x.f.name,x:x.r.phi.map(v=>v*100),y:x.r.k.map(DG.toMD)})),'Porosity (%)','Permeability (mD)',{ylog:true,ymin:1e-3,lr:true});
+ const e=R[0].r,n=e.t.length-1;$('res').innerHTML='<p class="hint">Present day: depth '+e.z[n].toFixed(0)+' m, temperature '+e.T[n].toFixed(0)+' °C, max depth '+Math.max(...e.z).toFixed(0)+' m.</p><table><thead><tr><th>Facies</th><th>IGV %</th><th>Quartz cement %</th><th>Porosity %</th><th>Perm. (mD)</th><th>Without micropores %</th><th>Illite %</th></tr></thead><tbody>'+R.map(x=>{const r=x.r;return'<tr><td>'+x.f.name.replace(/[<&]/g,'')+'</td><td>'+(r.igv[n]*100).toFixed(1)+'</td><td>'+(r.vc[n]*100).toFixed(1)+'</td><td>'+(r.phi[n]*100).toFixed(1)+'</td><td>'+(DG.toMD(r.k[n])).toPrecision(2)+'</td><td>'+(r.phiM[n]*100).toFixed(1)+'</td><td>'+(r.ill[n]*100).toFixed(1)+'</td></tr>'}).join('')+'</tbody></table>'}catch(err){msg.textContent=err.message}}
+function csv(){if(!last)return;const rows=['facies,age_Ma,depth_m,T_C,IGV,cement,porosity,perm_mD,macroporosity,kaolinite,illite'];last.forEach(x=>x.r.t.forEach((t,i)=>rows.push([x.f.name.replace(/,/g,' '),t,x.r.z[i],x.r.T[i],x.r.igv[i],x.r.vc[i],x.r.phi[i],DG.toMD(x.r.k[i]),x.r.phiM[i],x.r.kao[i],x.r.ill[i]].join(','))));
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.join('\n')],{type:'text/csv'}));a.download='diagenesis_results.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+// ---- exchange: burial-path block of Burial history (1D) -> path table. A save file of Burial (JSON of its inputs) holds no result and cannot be used here.
+let BP=null;
+const xsay=(m,e)=>{const x=$('xmsg');x.textContent=m;x.style.color=e?'#a8623a':'#4a5a4e'};
+const NOPATH='This file holds the inputs of a Burial model, not its results. Open it in Burial history (1D), switch the temperatures on, run, then use Export JSON or Send path to Diagenesis.';
+// A unit without any temperature (written by a model with no thermal model, e.g. the forward stratigraphic model) gets the geotherm of this page: T = surface T + gradient x depth (fields above), constant in time.
+function loadUnit(k){const u=BP.units[k],rows=[],noT=u.temperature.every(v=>v==null),Ts=+$('gs').value,G=+$('gg').value;BP.times.forEach((t,i)=>{if(u.depth[i]!=null&&(noT||u.temperature[i]!=null))rows.push([t,u.depth[i],noT?Ts+G*u.depth[i]/1000:u.temperature[i]])});
+  if(rows.length<2)return{error:'unit "'+u.name+'": fewer than 2 ages with '+(noT?'a depth':'both a depth and a temperature')};
+  $('path').value='# age_Ma depth_m T_C  (unit '+u.name+', '+BP.src+(noT?'; T from the geotherm of this page: '+Ts+' °C + '+G+' °C/km, not from the source':'')+')\n'+rows.map(r=>r.map(x=>+x.toFixed(3)).join(' ')).join('\n');run();
+  const lt=u.lithology?'; lithology '+Object.keys(u.lithology).map(n=>n+' '+Math.round(100*u.lithology[n])+' %').join(', '):'',th=u.thickness!=null?'; present-day thickness '+u.thickness.toFixed(0)+' m':'';
+  return rows.length+' ages from '+rows[0][0]+' to '+rows[rows.length-1][0]+' Ma'+(noT?', temperature from this page\'s geotherm ('+Ts+' °C, '+G+' °C/km): edit the gradient fields and pick the unit again to change it':'')+lt+th}
+function exchangeIn(o){const b=RGMX.block(o,'burial-path');
+  if(!b)return{error:RGMX.nativeOf(o,'burial','burial-history')?NOPATH:'This exchange file comes from '+o.source.tool+' and holds '+RGMX.blockTypes(o).join(', ')+': Sandstone diagenesis reads a burial-path block (Burial history).'};
+  BP=Object.assign({},b,{src:o.source&&o.source.tool==='fsm'?'Forward stratigraphic model':'Burial history'});const s=$('usel');s.innerHTML='';b.units.forEach((u,k)=>{const e=document.createElement('option');e.value=k;e.textContent=u.name;s.appendChild(e)});
+  const nn=u=>u.depth.filter(x=>x!=null).length,ok=b.units.map((u,i)=>i).filter(i=>nn(b.units[i])>=2),sd=ok.filter(i=>/sand|grès|gres/i.test(b.units[i].name));   // default unit: the longest path, among the sandstones if any
+  let k=(sd.length?sd:ok).reduce((m,i)=>m<0||nn(b.units[i])>nn(b.units[m])?i:m,-1);if(k<0)return{error:'No unit has a burial path of at least 2 ages.'};s.value=k;s.disabled=false;
+  const m=loadUnit(k);return m.error?m:'unit "'+b.units[k].name+'": '+m+'. Choose another unit in the list.'}
+$('usel').onchange=()=>{const m=loadUnit(+$('usel').value);xsay(m.error||('unit "'+BP.units[+$('usel').value].name+'": '+m),!!m.error)};
+RGMX.mount($('rgmx-host'),{tool:'diagenesis',build:()=>{const p=readPath();if(p.length<2)return{error:'Nothing to export: need a path of at least 2 rows.'};
+  return RGMX.make('diagenesis','Burial and temperature path',[{type:'burial-path',note:'Path typed or imported on the Sandstone diagenesis page.',times:p.map(r=>r.age),units:[{name:'path',depth:p.map(r=>r.z),temperature:p.map(r=>r.T)}]},
+    last&&last.length?{type:'reservoir-quality',unit:BP&&$('usel').selectedOptions[0]?$('usel').selectedOptions[0].textContent:'path',depth:+last[0].r.z[last[0].r.z.length-1].toFixed(1),note:'Present day, model of this page: compaction, quartz cement, ductile grains, matrix and illite as entered; no carbonate cement, no secondary porosity.',
+      facies:last.map(x=>({name:x.f.name,porosity:RGMX.Q(x.r.phi[x.r.phi.length-1],'1'),permeability_mD:+DG.toMD(x.r.k[x.r.k.length-1]).toPrecision(3)}))}:null])},
+  apply:exchangeIn,say:xsay,legacy:t=>{try{const o=JSON.parse(t);if(o&&o.app==='burial-history')return{error:NOPATH}}catch(x){}return null}});
+RGMX.intake({apply:exchangeIn,say:xsay},'diagenesis');
+window.rgmxPage={apply:exchangeIn,units:()=>BP?BP.units.map(u=>u.name):[]};   // hook for scripts/exchange_pages_test.mjs
+FAC.forEach(addRow);gen();$('bgen').onclick=()=>{gen();run()};$('brun').onclick=run;$('bcsv').onclick=csv;$('badd').onclick=()=>{addRow(['New facies',200,.7,.35,.41,.26,0,'shale',0,0,0]);run()};
+['path','ton','phic','kcf','dmic','sg','pc'].forEach(i=>$(i).onchange=run);addEventListener('resize',()=>{if(last)run()});run();
+})();
+</script>
+<script id="rgm-menu">
+// SPDX-License-Identifier: MIT
+  // ---- Tools menu: switch between the tool pages without going back to the site
+  (function(){
+    const CAT=[['Workflow canvas',[['Workflow canvas','workflow']]],['0 · Prepare the data',[['LAS checker','las-checker'],['LAS merge','las-merge'],['Log predictor','logpred'],['ZMAP checker','zmap-checker'],['Plot digitizer','digitizer'],['Continuous map digitizer','mapdigitizer'],['Discrete map digitizer','discretemap'],['Well-log digitizer','logdigitizer']]],['1 · Stratigraphic and depositional framework',[['Log correlation (DTW)','logcorr'],['Lithology from well logs','lithology'],['Petrophysics from LAS','petrophysics'],['Multimineral solver','multimineral'],['TR cycles','tr-cycles'],['Forward stratigraphic model','fsm'],['GDE map generator','gdemap3']]],['2 · Map the play',[['Map interpolation','gridding'],['Facies mapping','facies'],['Variogram','variogram'],['Grid attributes','gridattr']]],['3 · Source rock and charge',[['Rock-Eval QC','rockeval'],['Source rock potential','source'],['TOC from well logs','toclog'],['Biomarkers','biomarkers'],['Chromatogram','chromatogram'],['Gas isotopes','gasiso'],['Ternary diagram','ternary'],['PVT fluid behaviour','pvt']]],['4 · Burial, heat and timing',[['BHT correction','bht'],['Compaction fit','compaction'],['Burial history (1D)','burial'],['Sandstone diagenesis','diagenesis'],['Source rock kinetics','kinetics'],['Thermal maturity','maturity'],['Petroleum system events','psec']]],['5 · Prospect: volumes and risk',[['Distribution fitting','distfit'],['Fault seal','faultseal'],['Contact and well POS','wellpos'],['Gas volumetrics','gasvol'],['Oil volumetrics','risking#oil-volumes'],['Prospect risking','risking'],['POS map','posmap'],['Traps and drainage areas','drainage'],['CO2 storage capacity','co2'],['Geothermal doublet','geothermal']]],['6 · Portfolio and decision',[['Portfolio consolidation','portfolio'],['Decision tree & VOI','voi'],['Fiscal regimes','fiscal'],['MCDA AHP','mcda-ahp'],['MCDA PROMETHEE','mcda-promethee'],['Field development screening','fdp'],['Decline curve analysis','dca']]],['7 · Utilities',[['Colour-blind check','cvd'],['Convex & concave hulls','hull'],['Clustering','clustering']]]];
+    const top=document.querySelector('.top');if(!top)return;
+    const cur=(location.pathname.replace(/\/index\.html$/,'/').split('/').filter(Boolean).pop()||'');
+    const st=document.createElement('style');st.textContent=`
+.rgnav{position:relative;display:inline-block}
+.rgnav>button{font:inherit;font-size:.8rem;border:1px solid rgba(245,243,237,.55);background:transparent;color:#f5f3ed;border-radius:4px;padding:.2rem .6rem;cursor:pointer}
+.rgnav>button:hover,.rgnav>button[aria-expanded=true]{background:#f5f3ed;color:#4a5a4e;border-color:#f5f3ed}
+.rgnav .rgmenu{display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:80;background:#f5f3ed;color:#232220;border:1px solid #c9c4b6;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.22);padding:12px 14px;width:max-content;max-width:min(92vw,760px);font:13px/1.4 Inter,system-ui,sans-serif;columns:2 230px;column-gap:22px}
+.rgnav.on .rgmenu{display:block}
+.rgnav .rgmenu h3{font:600 .72rem Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:#5c5a52;margin:0 0 4px;break-after:avoid}
+.rgnav .rgmenu div{break-inside:avoid;margin-bottom:12px}
+.rgnav .rgmenu a{display:block;color:#232220;text-decoration:none;border:0;opacity:1;font-size:.84rem;padding:3px 6px;border-radius:4px}
+.rgnav .rgmenu a:hover{background:#e2ded3}
+.rgnav .rgmenu a.cur{background:rgba(74,90,78,.18);font-weight:600}
+.rgnav .rgmenu a.home{margin-bottom:10px;border-bottom:1px solid #c9c4b6;border-radius:0;column-span:all}
+@media(max-width:700px){.rgnav{position:static}.rgnav .rgmenu{position:fixed;left:8px;right:8px;top:56px;width:auto;max-width:none;columns:1;max-height:calc(100vh - 70px);overflow:auto}}`;
+    document.head.appendChild(st);
+    const w=document.createElement('span');w.className='rgnav';
+    const b=document.createElement('button');b.type='button';b.textContent='Tools ▾';b.setAttribute('aria-haspopup','true');b.setAttribute('aria-expanded','false');
+    const m=document.createElement('nav');m.className='rgmenu';m.setAttribute('aria-label','Tools');
+    m.innerHTML='<a class="home" href="../">← Back to the site</a>'+CAT.map(([c,l])=>'<div><h3>'+c+'</h3>'+l.map(([n,s])=>'<a href="../'+s.replace(/(#.*)?$/,'/$1')+'"'+(s===cur?' class="cur" aria-current="page"':'')+'>'+n+'</a>').join('')+'</div>').join('');
+    w.appendChild(b);w.appendChild(m);
+    const h1=top.querySelector('h1');if(h1&&h1.nextSibling)top.insertBefore(w,h1.nextSibling);else top.appendChild(w);
+    const set=on=>{w.classList.toggle('on',on);b.setAttribute('aria-expanded',on?'true':'false')};
+    b.onclick=e=>{e.stopPropagation();set(!w.classList.contains('on'))};
+    document.addEventListener('click',e=>{if(!w.contains(e.target))set(false)});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&w.classList.contains('on')){set(false);b.focus()}});
+  })();
+</script>
+<p id="build-stamp" style="margin:0;padding:14px 12px 18px;text-align:center;font:11px/1.4 system-ui,sans-serif;color:#8a867b;letter-spacing:.02em">Last updated <time datetime="2026-12-26T16:01:04Z">2026-12-26 16:01 UTC</time><span id="build-size"></span> · <a href="../privacy/" style="color:inherit">Privacy</a></p><style>@media print{#build-stamp{display:none}}</style><script>(function(){var t=document.querySelector('#build-stamp time');if(!t)return;var d=new Date(t.getAttribute('datetime'));if(isNaN(d))return;try{t.textContent=d.toLocaleString(undefined,{year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}catch(e){}})();(function(){var s=document.getElementById('build-size');if(!s||!window.fetch)return;fetch('../' + 'site-size.json').then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.bytes>0)s.textContent=' \u00b7 '+(j.bytes/1e6).toFixed(1)+' MB'}).catch(function(){})})()</script></body></html>

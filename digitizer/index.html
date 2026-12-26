@@ -1,0 +1,838 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-5fV6/zPqNaac+W1RKL40jihx61pfcf/SDP/3RAkjJMo=' 'sha256-Zf/IGQzdTNGW3R7TJ/jDtvlk1+WaOxb349nARooCzBU=' 'sha256-N9NQz43mBMlt+TW1QWvJgjpuynYWziIJvhoR6VCz3ow=' 'sha256-EqDu61L9WOINxYyC9BPUV58CCo9eHwwaWJBWh1rzG1c=' 'sha256-sOcJuCtMSMvQo8Fwb0maA81T+/k6qVu2Nbqo92vtB+s=' 'sha256-jeFi25BDrxk4CGE+g8KX8uDojlrrHrMe52fb990xVjc=' 'sha256-DqzM9tWM4ngjeXEcDwaw0bdFIyuN/S9Vc+VxGRAlqRU=' 'sha256-YoQ2oS4UXyKhR//pZuUGFzoSrQLKOwIrr45NTW6hxuc='; worker-src 'self' blob:; object-src 'none'; base-uri 'self'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Plot digitizer</title>
+<link rel="canonical" href="https://RomainGiboreau.github.io/My_Website/digitizer/">
+<meta name="description" content="Extract numerical data from a chart image: calibrate the axes, click or auto-extract points, export CSV. Runs entirely in your browser.">
+<link rel="stylesheet" href="../stylesheets/fonts.css">
+<link rel="stylesheet" href="../stylesheets/tool.css">
+<style>
+:root{--bg:#eeece6;--card:#f5f3ed;--alt:#e2ded3;--fg:#232220;--mut:#5c5a52;--line:#c9c4b6;--acc:#4a5a4e;--acc2:#a8623a}
+html{color-scheme:light only}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,sans-serif}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;margin:0}
+.top{background:var(--acc);color:#f5f3ed;display:flex;gap:6px 24px;flex-wrap:wrap;align-items:baseline;justify-content:space-between;padding:12px 18px}
+.top h1{font-size:1.15rem;font-weight:700}
+.top a{color:#f5f3ed;opacity:.88;font-size:.85rem;text-decoration:none;border-bottom:1px solid rgba(245,243,237,.45)}
+.layout{display:grid;grid-template-columns:21.25rem minmax(0,1fr);gap:16px;padding:14px 16px 32px}
+.side{display:flex;flex-direction:column;gap:12px;min-width:0}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.panel h2{font-size:.95rem;font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:8px}
+.panel h2 .n{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--acc);color:#f5f3ed;font-size:.72rem}
+.hint{color:var(--mut);font-size:.78rem;margin:2px 0 8px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
+button,select,input[type=text],input[type=number]{font:inherit;font-size:.85rem;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:4px;padding:.3rem .55rem}
+button{cursor:pointer;background:var(--card)}
+button:hover{border-color:var(--acc)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#f5f3ed}
+button.on{background:var(--alt);border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+button:disabled{opacity:.5;cursor:default}
+.grid2{display:grid;grid-template-columns:auto 1fr 90px;gap:4px 8px;align-items:center;font-size:.82rem}
+.grid2 input{width:100%}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--line)}
+.dot.ok{background:var(--acc)}
+.stage{position:relative;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;height:max(430px,64vh);touch-action:none}
+canvas#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tools{position:absolute;left:8px;top:8px;display:flex;gap:6px;z-index:2}
+.tools button{background:rgba(245,243,237,.94)}
+#loupe{position:absolute;right:8px;top:8px;width:150px;height:150px;border:2px solid var(--acc);border-radius:6px;background:#fff;z-index:2;display:none;image-rendering:pixelated}
+.ro{position:absolute;left:8px;bottom:8px;background:rgba(245,243,237,.94);border:1px solid var(--line);border-radius:4px;padding:2px 8px;font-size:.78rem;color:var(--mut);z-index:2;font-variant-numeric:tabular-nums}
+.drop{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--mut);pointer-events:none;padding:24px}
+.drop b{font-family:"Space Grotesk",Inter,sans-serif;font-size:1.1rem;color:var(--fg)}
+.msg{font-size:.8rem;color:var(--mut);min-height:1.2em}
+.msg.err{color:var(--acc2)}
+.dpanel{margin-top:12px}
+.tw{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:6px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:.8rem;font-variant-numeric:tabular-nums}
+th,td{padding:3px 8px;text-align:right;border-bottom:1px solid var(--line)}
+th{position:sticky;top:0;background:#d6d1c2;font-family:"Space Grotesk",Inter,sans-serif;font-weight:600}
+tbody tr{cursor:pointer}tbody tr.sel{background:rgba(74,90,78,.16)}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.sw{display:inline-block;width:22px;height:22px;border-radius:4px;border:1px solid var(--line);vertical-align:middle;background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/8px 8px}
+label.inl{display:flex;gap:6px;align-items:center;font-size:.82rem}
+.note{color:var(--mut);font-size:.74rem;line-height:1.4;margin-top:10px}
+.panel h2{cursor:pointer;user-select:none;margin-bottom:0}
+.panel h2 .tt{margin-left:auto}
+.panel h2 .chev{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--mut);transition:transform .15s}
+.panel.collapsed h2 .chev{transform:rotate(-90deg)}
+.panel .body{margin-top:6px}
+.panel.collapsed .body{display:none}
+.tt{position:relative;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--mut);font:600 .68rem Inter,sans-serif;cursor:help;flex:none}
+.tt:hover,.tt:focus{border-color:var(--acc);color:var(--acc);outline:none}
+.tt::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);right:-6px;width:260px;padding:8px 10px;background:var(--fg);color:#f5f3ed;border-radius:6px;font:400 .76rem/1.4 Inter,sans-serif;text-align:left;white-space:normal;box-shadow:0 4px 14px rgba(0,0,0,.22);z-index:20;opacity:0;visibility:hidden;transition:opacity .12s;pointer-events:none}
+.tt:hover::after,.tt:focus::after{opacity:1;visibility:visible}
+.top .tt{background:transparent;border-color:rgba(245,243,237,.55);color:#f5f3ed}
+.top .tt:hover,.top .tt:focus{border-color:#fff;color:#fff}
+.top .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.top .bar select,.top .bar button{padding:.2rem .5rem;font-size:.8rem}
+.top .bar button.pri{background:#f5f3ed;color:var(--acc);border-color:#f5f3ed}
+.top .bar label{display:flex;gap:4px;align-items:center;font-size:.8rem}
+.top .bar .msg{color:#f5f3ed;opacity:.9;min-height:0;font-size:.78rem}
+.top{align-items:center}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+[hidden]{display:none!important}
+/* three-column layout: second sidebar on the right so that the panels fit without scrolling */
+.layout.l3{grid-template-columns:300px minmax(0,1fr) 300px}
+.layout.l3 #method{min-width:0;max-width:100%}
+.layout.l3 .side{position:sticky;top:8px;align-self:start;max-height:calc(100vh - 16px);overflow-y:auto;padding-right:2px}
+@media (max-width:1279px){.layout.l3{grid-template-columns:340px minmax(0,1fr)}.layout.l3 main{grid-column:2;grid-row:1/span 2}.layout.l3 .side{grid-column:1;grid-row:1;position:static;max-height:none}.layout.l3 .side2{grid-row:2}}
+@media (max-width:900px){.layout.l3{grid-template-columns:1fr}.layout.l3 main,.layout.l3 .side,.layout.l3 .side2{grid-column:1;grid-row:auto}}
+/* Hints: the sticky sidebar scrolls (overflow-y:auto also clips x) and some "?" sit near the window edges, so the tt-fix script places every hint in fixed position inside the window */
+.tt.ttfix::after{position:fixed!important;left:var(--ttx)!important;right:auto!important;top:var(--tty)!important;bottom:auto!important;width:var(--ttw)!important;margin:0!important;z-index:60}
+</style><script data-goatcounter="https://romaingiboreau.goatcounter.com/count" async src="../javascripts/count.js"></script>
+<style id="rgm-start-css">
+/* SPDX-License-Identifier: MIT */
+/* Shared start screen and example menu (scripts/shared/start.css, synced into every tool page by scripts/sync_start.mjs). Do not edit inside a page. */
+.rgm-wrap{position:absolute;inset:0;z-index:20;background:var(--bg);overflow:auto;padding:0 0 12px}
+.rgm-empty{position:relative}
+.intro{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:28px 30px;max-width:900px}
+.intro h2{font:700 1.7rem/1.2 "Space Grotesk",Inter,sans-serif;margin:0 0 8px}
+.intro p{color:var(--mut);max-width:62ch;margin:0 0 18px}
+.intro .dz{border:2px dashed var(--line);border-radius:10px;padding:26px 18px;text-align:center;margin-bottom:22px}
+.intro .dz b{font:600 .95rem "Space Grotesk",Inter,sans-serif;color:var(--fg)}
+.intro .dz .dzn{color:var(--mut);font-size:.84rem}
+.intro .dz .row{justify-content:center;margin-top:10px}
+.intro .dz button{padding:.45rem 1rem;font-size:.9rem}
+.intro dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px 26px;margin:0}
+.intro dt{font:600 .9rem "Space Grotesk",Inter,sans-serif;margin-bottom:2px}
+.intro dd{margin:0;color:var(--mut);font-size:.82rem}
+body.dragging .intro .dz{border-color:var(--acc);background:rgba(74,90,78,.08)}
+.exsplit{display:inline-flex;vertical-align:middle}
+.exsplit>button:first-child{border-top-right-radius:0;border-bottom-right-radius:0}
+.exsplit>.excar{border-top-left-radius:0;border-bottom-left-radius:0;border-left-width:0;padding-left:.45rem;padding-right:.45rem;font-size:.7rem;line-height:1}
+.exmenu{position:fixed;z-index:1000;min-width:240px;max-width:340px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 22px rgba(0,0,0,.18);padding:4px;display:flex;flex-direction:column;text-align:left}
+.exmenu[hidden]{display:none}
+.exmenu button.exitem{display:block;width:100%;text-align:left;background:transparent;border:0;border-radius:6px;padding:6px 9px;font:inherit;color:var(--fg);cursor:pointer}
+.exmenu button.exitem:hover,.exmenu button.exitem:focus{background:var(--alt);outline:0}
+.exmenu .exitem b{display:block;font-weight:600;font-size:.84rem}
+.exmenu .exitem small{display:block;color:var(--mut);font-size:.74rem;line-height:1.3;margin-top:1px}
+.exmenu .extag{display:inline-block;margin-left:6px;padding:0 .4rem;border:1px solid var(--line);border-radius:999px;font-size:.66rem;font-weight:500;color:var(--mut);vertical-align:1px}
+.exmenu .exsep{font-size:.68rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);padding:6px 9px 2px}
+</style><script id="rgm-start">
+// SPDX-License-Identifier: MIT
+// Shared start screen and example menu (scripts/shared/start.js, synced into every tool page by scripts/sync_start.mjs). Do not edit inside a page.
+// RGM.examples(button, list): one example -> the button runs it; several -> the same button runs list[0] (the default) and a caret opens the menu of all.
+//   list item: {label, desc, tag, run}.   RGM.startCard(cfg): the card as a DOM node.   RGM.start(cfg): card laid over the page's main area while cfg.has() is false.
+//   cfg: {title, lead, drop, note, choose (function, or id of an <input type=file>, or null), chooseLabel, examples, exLabel, blocks:[[title,text]], has, host, sideExample (button id)}
+(function(){
+  var W=window.RGM=window.RGM||{};
+  function el(t,c,h){var e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e}
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  var menu=null,menuFor=null;
+  function closeMenu(){if(menu){menu.hidden=true;menuFor=null}}
+  function openMenu(anchor,list){
+    if(!menu){menu=el('div','exmenu');menu.hidden=true;menu.setAttribute('role','menu');document.body.appendChild(menu)}
+    if(menuFor===anchor&&!menu.hidden){closeMenu();return}
+    menu.innerHTML='';var group=null;
+    list.forEach(function(it){
+      if(it.group&&it.group!==group){group=it.group;menu.appendChild(el('div','exsep',esc(group)))}
+      var b=el('button','exitem','<b>'+esc(it.label)+(it.tag?'<span class="extag">'+esc(it.tag)+'</span>':'')+'</b>'+(it.desc?'<small>'+esc(it.desc)+'</small>':''));
+      b.type='button';b.setAttribute('role','menuitem');b.onclick=function(){closeMenu();it.run()};menu.appendChild(b)});
+    menu.hidden=false;menuFor=anchor;
+    var r=anchor.getBoundingClientRect(),vw=document.documentElement.clientWidth,vh=window.innerHeight;
+    var w=menu.offsetWidth,h=menu.offsetHeight,x=Math.min(Math.max(8,r.left),vw-w-8),y=r.bottom+4;
+    if(y+h>vh-8)y=Math.max(8,r.top-4-h);
+    menu.style.left=x+'px';menu.style.top=y+'px';
+    var f=menu.querySelector('button');if(f)f.focus()}
+  document.addEventListener('click',function(e){if(menu&&!menu.hidden&&!menu.contains(e.target)&&!(e.target.closest&&e.target.closest('.exsplit')))closeMenu()});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')closeMenu()});
+  addEventListener('resize',closeMenu);
+  W.examples=function(btn,list){
+    if(typeof btn==='string')btn=document.getElementById(btn);
+    if(!btn||!list||!list.length)return btn;
+    btn.type='button';
+    btn.onclick=function(){closeMenu();list[0].run()};
+    if(list.length<2)return btn;
+    var old=btn.parentNode;if(old.className==='exsplit'){old.parentNode.insertBefore(btn,old);old.remove()}   // called twice on one button (page, then start card): the last list replaces the first
+    var wrap=el('span','exsplit');btn.parentNode.insertBefore(wrap,btn);wrap.appendChild(btn);
+    var car=el('button','excar','▾');car.type='button';car.title='Choose an example';car.setAttribute('aria-label','Choose an example');car.setAttribute('aria-haspopup','true');
+    car.onclick=function(e){e.stopPropagation();openMenu(wrap,list)};wrap.appendChild(car);
+    btn.title=(btn.title?btn.title+' — ':'')+'default example: '+list[0].label;
+    return wrap};
+  // Replaces a <select> of named examples (first option = placeholder) by the same button + menu; picking runs the page's own change handler.
+  W.examplesFromSelect=function(sel){
+    if(typeof sel==='string')sel=document.getElementById(sel);
+    if(!sel)return;
+    var list=[].slice.call(sel.options).filter(function(o){return o.value!==''}).map(function(o){return{label:o.textContent,run:function(){sel.value=o.value;sel.dispatchEvent(new Event('change'))}}});
+    var b=el('button','','Example');b.id=sel.id+'Btn';b.title='Load an example';sel.parentNode.insertBefore(b,sel);sel.hidden=true;sel.style.display='none';
+    return W.examples(b,list)};
+  function chooseFn(c){if(typeof c==='function')return c;if(typeof c==='string')return function(){var i=document.getElementById(c);if(i)i.click()};return null}
+  W.startCard=function(cfg){
+    var s=el('section','intro rgm-start');
+    s.appendChild(el('h2','',esc(cfg.title)));
+    if(cfg.lead)s.appendChild(el('p','',esc(cfg.lead)));
+    var dz=el('div','dz');
+    dz.appendChild(el('b','',esc(cfg.drop||'Drop files here')));
+    if(cfg.note)dz.appendChild(el('div','dzn',esc(cfg.note)));
+    var row=el('div','row'),ch=chooseFn(cfg.choose);
+    if(ch){var b=el('button','pri',esc(cfg.chooseLabel||'Choose files…'));b.type='button';b.onclick=ch;row.appendChild(b)}
+    if(cfg.examples&&cfg.examples.length){var e=el('button','',esc(cfg.exLabel||'Try the example'));row.appendChild(e);W.examples(e,cfg.examples)}
+    if(row.childNodes.length)dz.appendChild(row);
+    s.appendChild(dz);
+    if(cfg.blocks&&cfg.blocks.length){var dl=el('dl');cfg.blocks.forEach(function(b){dl.appendChild(el('div','','<dt>'+esc(b[0])+'</dt><dd>'+esc(b[1])+'</dd>'))});s.appendChild(dl)}
+    return s};
+  W.start=function(cfg){
+    var host=typeof cfg.host==='string'?document.querySelector(cfg.host):(cfg.host||document.querySelector('main'));
+    if(!host)return;
+    if(cfg.sideExample!==false&&cfg.examples){var sb=document.getElementById(cfg.sideExample||'bExample');if(sb){sb.textContent='Example';sb.classList.remove('pri');W.examples(sb,cfg.examples)}}
+    var wrap=el('div','rgm-wrap');wrap.appendChild(W.startCard(cfg));host.appendChild(wrap);
+    var last=null;
+    function sync(){var e=!cfg.has();if(e===last)return;last=e;wrap.hidden=!e;host.classList.toggle('rgm-empty',e);host.style.minHeight=e?(wrap.firstChild.offsetHeight+12)+'px':''}
+    var q=0;function later(){if(!q)q=requestAnimationFrame(function(){q=0;sync()})}
+    new MutationObserver(later).observe(document.body,{childList:true,subtree:true,characterData:true});
+    document.addEventListener('change',later,true);document.addEventListener('click',function(){setTimeout(sync,0);later()},true);
+    if(window.ResizeObserver)new ResizeObserver(function(){if(!wrap.hidden)host.style.minHeight=(wrap.firstChild.offsetHeight+12)+'px'}).observe(wrap.firstChild);
+    sync();W.startSync=sync;return wrap};
+  addEventListener('dragover',function(){document.body.classList.add('dragging')});
+  addEventListener('dragleave',function(e){if(!e.relatedTarget)document.body.classList.remove('dragging')});
+  addEventListener('drop',function(){document.body.classList.remove('dragging')});
+})();
+</script><script id="rgm-a11y">
+// SPDX-License-Identifier: MIT
+/* Accessible names for form controls. Source of truth for the <script id="rgm-a11y"> block copied into the tool pages by scripts/sync_a11y.mjs.
+   Every input / select / textarea that has no accessible name (no <label>, aria-label, aria-labelledby or title) gets an aria-label (data-a11y="auto"), taken from
+   its context: table column header + row label, else the text just before it, else the text of its container, else its placeholder, else its id.
+   Nothing visible changes. Controls created later by the page (tables rebuilt with innerHTML) are handled by a MutationObserver. */
+(function(){
+var SKIP={hidden:1,button:1,submit:1,reset:1,image:1};
+function clean(s){return(s||'').replace(/\s+/g,' ').replace(/[?:*]+\s*$/,'').trim()}
+function own(el){ // visible text of el without its controls, hints ("?"), scripts and styles
+  var c=el.cloneNode(true),k=c.querySelectorAll('select,textarea,input,button,script,style,.tt,svg,canvas,option');
+  for(var i=0;i<k.length;i++)k[i].parentNode.removeChild(k[i]);
+  return clean(c.textContent);
+}
+function named(e){
+  if((e.getAttribute('aria-label')||'').trim()||e.getAttribute('aria-labelledby')||(e.title||'').trim())return true;
+  return !!(e.labels&&e.labels.length&&[].some.call(e.labels,function(l){return clean(l.textContent)}));
+}
+function before(e){ // text of the previous siblings, nearest first, stopping at another control
+  var n=e.previousSibling,t='';
+  while(n){
+    if(n.nodeType===3)t=n.textContent+t;
+    else if(n.nodeType===1){
+      if(/^(INPUT|SELECT|TEXTAREA|BUTTON|BR|TABLE)$/.test(n.tagName)&&clean(t))break;
+      if(/^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(n.tagName)){n=n.previousSibling;continue}
+      t=own(n)+' '+t;
+    }
+    if(clean(t))break;
+    n=n.previousSibling;
+  }
+  return clean(t);
+}
+function cellName(e){
+  var td=e.closest('td,th'),tr=td&&td.parentNode,tb=tr&&tr.closest('table');
+  if(!td||!tb)return '';
+  var idx=0,c=td.previousElementSibling;while(c){idx+=c.colSpan||1;c=c.previousElementSibling}
+  var head='',rows=tb.tHead?tb.tHead.rows:[],hr=rows.length?rows[rows.length-1]:null;
+  if(!hr&&tb.rows.length&&tb.rows[0]!==tr&&tb.rows[0].querySelector('th'))hr=tb.rows[0];
+  if(hr){var p=0;for(var i=0;i<hr.cells.length;i++){var w=hr.cells[i].colSpan||1;if(idx>=p&&idx<p+w){head=own(hr.cells[i]);break}p+=w}}
+  var row='',f=tr.cells[0];
+  if(f&&f!==td){row=own(f);if(!row){var fi=f.querySelector('input[type=text],input:not([type]),select');if(fi)row=clean(fi.value||(fi.selectedOptions&&fi.selectedOptions[0]&&fi.selectedOptions[0].text))}}
+  var own1=td.children.length===1?'':before(e);
+  return clean([head,own1,row?'(row '+row+')':''].filter(Boolean).join(' '));
+}
+function nameOf(e){
+  var s=cellName(e);if(s)return s;
+  s=before(e);if(s)return s;
+  if(e.type==='checkbox'||e.type==='radio'){var a=e.nextSibling;s=a&&a.nodeType===3?clean(a.textContent):'';if(s)return s}
+  for(var p=e.parentElement,d=0;p&&d<3&&p!==document.body;p=p.parentElement,d++){s=own(p);if(s&&s.length<=70)return s}
+  if(e.placeholder)return clean(e.placeholder);
+  if(e.type==='file')return 'Open file';
+  return e.id||e.name||e.type||e.tagName.toLowerCase();
+}
+function run(root){
+  var a=(root||document).querySelectorAll('input,select,textarea');
+  for(var i=0;i<a.length;i++){var e=a[i];
+    if(SKIP[e.type]||named(e))continue;
+    var s=nameOf(e);if(s.length>90)s=s.slice(0,87)+'…';
+    e.setAttribute('aria-label',s);e.setAttribute('data-a11y','auto');
+  }
+}
+var tm=0;function later(){clearTimeout(tm);tm=setTimeout(function(){run()},120)}
+function start(){run();new MutationObserver(later).observe(document.body,{childList:true,subtree:true})}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+window.RGA11Y={run:run};
+})();
+</script></head><body>
+<div class="top"><h1>Plot digitizer</h1>
+ <div class="bar"><span style="opacity:.85;font-size:.8rem">Export</span>
+  <select id="exWhich"><option value="all" selected>All datasets</option><option value="active">Active dataset</option></select>
+  <label><input type="checkbox" id="sortX">Sort by X</label>
+  <label title="Adds # comment lines to the CSV with the calibration points, the axis scales and the extraction parameters (audit trail). Untick for a file without comment lines."><input type="checkbox" id="hdr" checked>Calibration header</label>
+  <button class="pri" id="bCopy" title="Copy as tab-separated text, ready to paste into Excel">Copy</button>
+  <button id="bCsv">Download CSV</button>
+  <button id="bJson" title="Calibration, parameters and points in one JSON file (audit trail)">Download JSON</button>
+  <span class="msg" id="exportMsg"></span>
+  <span class="tt" tabindex="0" data-tip="Everything runs locally in your browser: the image is never uploaded. Points are stored in image pixels, so re-calibrating the axes updates every value. Without calibration the table shows pixel coordinates.">?</span>
+ </div>
+ <a href="https://romaingiboreau.github.io/My_Website/tools/">← All tools</a></div>
+<div class="layout l3">
+<aside class="side">
+ <section class="panel"><h2><span class="n">1</span>Image<span class="tt" tabindex="0" data-tip="Open a file, drop it on the canvas, or paste a screenshot with Ctrl+V. The image never leaves your browser.">?</span><i class="chev"></i></h2>
+  <div class="body">
+  <div class="row"><button class="pri" id="bOpen">Open image…</button><button id="bExample">Try an example</button></div>
+  <input type="file" id="file" accept="image/*" hidden>
+  <div class="msg" id="imgMsg"></div>
+  </div>
+ </section>
+ <section class="panel"><h2><span class="n">2</span>Axes<span class="tt" tabindex="0" data-tip="Click two points on the X axis, then two on the Y axis (ticks or grid lines), then type their values. Axes may be slightly rotated.">?</span><i class="chev"></i></h2>
+  <div class="body">
+  <div class="row"><label class="inl">X scale <select id="xs"><option value="lin">linear</option><option value="log">log</option></select></label>
+   <label class="inl">Y scale <select id="ys"><option value="lin">linear</option><option value="log">log</option></select></label></div>
+  <div class="row"><button id="bCal">Calibrate axes</button><button id="bCalReset">Reset</button></div>
+  <div class="grid2" id="calGrid"></div>
+  <div class="msg" id="calMsg"></div>
+  </div>
+ </section>
+ <section class="panel"><h2><span class="n">3</span>Points<span class="tt" tabindex="0" data-tip="Click to add a point (drag to fine-tune before releasing). Drag an existing point to move it. Delete removes the selected point, arrows nudge it (Shift = 10 px), Ctrl+Z undoes. Hold Space or use the middle button to pan; the wheel zooms.">?</span><i class="chev"></i></h2>
+  <div class="body">
+  <div class="row"><select id="dsSel" style="flex:1"></select><button id="dsNew">New</button><button id="dsDel">Delete</button></div>
+  <div class="row"><input type="text" id="dsName" style="flex:1" aria-label="Dataset name"><input type="color" id="dsColor" aria-label="Dataset color" style="width:38px;height:28px;padding:1px"></div>
+  <div class="row"><button id="tEdit" class="on">Add / move</button><button id="tPan">Pan</button><button id="tRegion">Region</button><button id="bClear">Clear dataset</button></div>
+  </div>
+ </section>
+</aside>
+<main>
+ <div class="stage" id="stage">
+  <div class="drop" id="drop"></div>
+  <canvas id="cv"></canvas>
+  <div class="tools"><button id="zIn" title="Zoom in">+</button><button id="zOut" title="Zoom out">−</button><button id="zFit" title="Fit to window">Fit</button><button id="z11" title="Actual size">1:1</button></div>
+  <canvas id="loupe" width="150" height="150"></canvas>
+  <div class="ro" id="ro">—</div>
+ </div>
+ <div class="dpanel">
+  <div class="tw"><table><thead><tr><th>#</th><th id="thX">X</th><th id="thY">Y</th></tr></thead><tbody id="tb"></tbody></table></div>
+ </div>
+</main>
+<aside class="side side2">
+ <section class="panel"><h2><span class="n">4</span>Auto-extract<span class="tt" tabindex="0" data-tip="Pick the colour on the curve, adjust the tolerance until only the curve is highlighted, optionally draw a Region around the plot area, then extract.">?</span><i class="chev"></i></h2>
+  <div class="body">
+  <div class="row"><button id="bPick">Pick curve colour</button><span class="sw" id="sw"></span><span id="swTxt" class="hint" style="margin:0">no colour</span></div>
+  <label class="inl" style="margin-top:6px">Tolerance <input type="range" id="tol" min="5" max="200" value="60"><span id="tolV" style="width:28px;text-align:right">60</span></label>
+  <div class="row"><label class="inl" style="min-width:0">Mode <select id="mode"><option value="curve">Curve (one point per column)</option><option value="blobs">Scatter (blob centres)</option></select></label></div>
+  <div class="row"><label class="inl">Step <input type="number" id="step" min="1" max="100" value="2" style="width:56px">px</label>
+   <label class="inl">Min area <input type="number" id="minA" min="1" max="10000" value="6" style="width:60px">px</label></div>
+  <label class="inl" title="Keeps only the pixels linked to the point you picked, so axes, text and other objects of the same colour are ignored (Curve mode only)"><input type="checkbox" id="conn" checked>Keep only the curve connected to the picked point</label>
+  <label class="inl" title="A gap of up to this many pixels does not break the curve (dashed lines, anti-aliasing, crossings by a thin line)">Bridge gaps up to <input type="number" id="gap" min="0" max="20" value="2" style="width:52px">px</label>
+  <label class="inl"><input type="checkbox" id="showMask" checked>Show matching pixels</label>
+  <div class="row"><button class="pri" id="bExtract">Extract into dataset</button><button id="bRegionClear">Clear region</button></div>
+  <div class="msg" id="exMsg"></div>
+  </div>
+ </section>
+</aside>
+</div>
+<script id="dg-core">
+var DGC=(function(){
+  // Pure image / colour logic of the Plot digitizer (no DOM): colour picking, colour mask, connected part, curve tracker, blobs,
+  // plausibility checks, pixel size, export precision, audit header. Tested by scripts/digitizer_test.mjs.
+  const med=a=>{const s=a.slice().sort((p,q)=>p-q),n=s.length;return n%2?s[(n-1)/2]:(s[n/2-1]+s[n/2])/2};
+  // background = the most frequent colour of the image (4-bit quantised bins, mean colour of the winning bin)
+  function bgColor(d,w,h){
+    const cnt=new Uint32Array(4096),sr=new Float64Array(4096),sg=new Float64Array(4096),sb=new Float64Array(4096),n=w*h;
+    for(let i=0;i<n;i+=2){const p=i*4,k=((d[p]>>4)<<8)|((d[p+1]>>4)<<4)|(d[p+2]>>4);cnt[k]++;sr[k]+=d[p];sg[k]+=d[p+1];sb[k]+=d[p+2]}
+    let b=0;for(let k=1;k<4096;k++)if(cnt[k]>cnt[b])b=k;
+    return cnt[b]?[sr[b]/cnt[b],sg[b]/cnt[b],sb[b]/cnt[b]]:[255,255,255]}
+  // colour of the curve = the purest pixel near the click, i.e. the one farthest from the background (median of the 3 farthest, to resist noise).
+  // The mean of the 3x3 around the click mixed the line with the background (a 2 px #c0392b line gave #d57a71).
+  function pickColor(d,w,h,x,y,bg){
+    bg=bg||[255,255,255];const c=[];
+    for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++){const xx=x+i,yy=y+j;if(xx<0||yy<0||xx>=w||yy>=h)continue;const o=(yy*w+xx)*4;
+      c.push({v:[d[o],d[o+1],d[o+2]],q:(d[o]-bg[0])**2+(d[o+1]-bg[1])**2+(d[o+2]-bg[2])**2})}
+    c.sort((a,b)=>b.q-a.q);const t=c.slice(0,3);
+    return[0,1,2].map(k=>med(t.map(e=>e.v[k])))}
+  function colorMask(d,w,h,col,tol,box){const m=new Uint8Array(w*h),t2=tol*tol,cr=col[0],cg=col[1],cb=col[2];
+    for(let y=box.y0;y<box.y1;y++)for(let x=box.x0;x<box.x1;x++){const i=y*w+x,p=i*4;if((d[p]-cr)**2+(d[p+1]-cg)**2+(d[p+2]-cb)**2<=t2)m[i]=1}return m}
+  // keep only the pixels linked to the picked pixel (8-neighbourhood widened by `gap` px, so thin breaks do not cut the curve)
+  function keepConnected(m,w,box,seed,gap){
+    const sx=Math.floor(seed[0]),sy=Math.floor(seed[1]);let si=-1;
+    for(let r=0;r<=8&&si<0;r++){let best=1e9;       // nearest matching pixel to the click (the clicked pixel itself may be anti-aliased)
+      for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const x=sx+dx,y=sy+dy;if(x<box.x0||y<box.y0||x>=box.x1||y>=box.y1)continue;
+        const i=y*w+x;if(m[i]){const q=dx*dx+dy*dy;if(q<best){best=q;si=i}}}}
+    if(si<0)return m;                                // nothing matches near the click: keep everything
+    const out=new Uint8Array(m.length),st=new Int32Array(m.length),R=1+gap;let sp=0;st[sp++]=si;out[si]=1;
+    while(sp){const j=st[--sp],jx=j%w,jy=(j/w)|0;
+      for(let dy=-R;dy<=R;dy++){const y=jy+dy;if(y<box.y0||y>=box.y1)continue;
+        for(let dx=-R;dx<=R;dx++){const x=jx+dx;if(x<box.x0||x>=box.x1)continue;const k=y*w+x;if(m[k]&&!out[k]){out[k]=1;st[sp++]=k}}}}
+    return out}
+  // Curve mode: one point per column. Runs of matching pixels separated by <=2 px are one segment. Tracking starts at the picked pixel and goes
+  // right then left. When a column holds several segments (crossing curves, grid, text) the one closest to the line fitted through the last
+  // accepted points is taken (continuity prior), and the column is counted as ambiguous.
+  function extractCurve(m,w,box,step,seed){
+    const cols=[];for(let x=box.x0;x<box.x1;x+=step)cols.push(x);
+    const runsAt=x=>{const runs=[];let y=box.y0;
+      while(y<box.y1){if(m[y*w+x]){let y2=y;while(y2+1<box.y1&&m[(y2+1)*w+x])y2++;
+          const L=runs[runs.length-1];
+          if(L&&y-L.y2-1<=2){L.y2=y2;L.c=(L.y1+y2+1)/2;L.n=y2-L.y1+1}else runs.push({y1:y,y2,c:(y+y2+1)/2,n:y2-y+1});
+          y=y2+1}else y++}
+      return runs};
+    const R=cols.map(runsAt);let amb=0;const ambFirst=[];
+    // starting column: the one nearest to the click that holds matching pixels (else the first)
+    const sxc=seed&&seed[0]>=box.x0&&seed[0]<box.x1?seed[0]:null;let k0=-1,bd=1e9;
+    R.forEach((r,k)=>{if(r.length){const dd=sxc==null?k:Math.abs(cols[k]-sxc);if(dd<bd){bd=dd;k0=k}}});
+    if(k0<0)return{pts:[],amb:0,ambFirst:[]};
+    const pick=(runs,hist,x)=>{
+      if(runs.length===1)return runs[0];
+      if(!hist.length){if(seed)return runs.reduce((a,b)=>Math.abs(b.c-seed[1])<Math.abs(a.c-seed[1])?b:a);return runs.reduce((a,b)=>b.n>a.n?b:a)}
+      const k=hist.slice(-6),n=k.length,mx=k.reduce((s,p)=>s+p[0],0)/n,mc=k.reduce((s,p)=>s+p[1],0)/n;
+      let sxx=0,sxc2=0;k.forEach(p=>{sxx+=(p[0]-mx)**2;sxc2+=(p[0]-mx)*(p[1]-mc)});
+      const sl=n>=3&&sxx>0?sxc2/sxx:0,pred=mc+sl*(x-mx);
+      return runs.reduce((a,b)=>Math.abs(b.c-pred)<Math.abs(a.c-pred)?b:a)};
+    const walk=(from,to,dir,hist)=>{const o=[];
+      for(let k=from;k!==to;k+=dir){const runs=R[k];if(!runs.length)continue;
+        if(runs.length>1){amb++;if(ambFirst.length<5)ambFirst.push(cols[k])}
+        const r=pick(runs,hist,cols[k]);hist.push([cols[k],r.c]);o.push([cols[k]+.5,r.c])}
+      return o};
+    const fwd=walk(k0,cols.length,1,[]),first=fwd[0];
+    const back=walk(k0-1,-1,-1,[[first[0]-.5,first[1]]]).reverse();
+    return{pts:back.concat(fwd),amb,ambFirst:ambFirst.sort((p,q)=>p-q)}}
+  // Scatter mode: centres of the 4-connected blobs of at least minA pixels
+  function extractBlobs(m,w,box,minA){
+    const out=[],seen=new Uint8Array(m.length),stack=new Int32Array(m.length);
+    for(let y=box.y0;y<box.y1;y++)for(let x=box.x0;x<box.x1;x++){const i=y*w+x;if(!m[i]||seen[i])continue;
+      let sp=0,n=0,sx=0,sy=0;stack[sp++]=i;seen[i]=1;
+      while(sp){const j=stack[--sp],jx=j%w,jy=(j/w)|0;n++;sx+=jx+.5;sy+=jy+.5;
+        if(jx>box.x0){const k=j-1;if(m[k]&&!seen[k]){seen[k]=1;stack[sp++]=k}}
+        if(jx<box.x1-1){const k=j+1;if(m[k]&&!seen[k]){seen[k]=1;stack[sp++]=k}}
+        if(jy>box.y0){const k=j-w;if(m[k]&&!seen[k]){seen[k]=1;stack[sp++]=k}}
+        if(jy<box.y1-1){const k=j+w;if(m[k]&&!seen[k]){seen[k]=1;stack[sp++]=k}}}
+      if(n>=minA)out.push([sx/n,sy/n])}
+    return out}
+  // Plausibility checks after an extraction. o: {mode,pts,mask,w,box,tol,tolAtPick,step,amb,ambFirst,plotW,plotH} (plotW/plotH: plot size in px, may be null)
+  function assess(o){
+    const W=[],n=o.pts.length,b=o.box,bw=b.x1-b.x0,bh=b.y1-b.y0,pw=o.plotW||bw,ph=o.plotH||bh;
+    const rows=new Int32Array(bh),cols=new Int32Array(bw);let cnt=0;
+    for(let y=b.y0;y<b.y1;y++)for(let x=b.x0;x<b.x1;x++)if(o.mask[y*o.w+x]){cnt++;rows[y-b.y0]++;cols[x-b.x0]++}
+    const area=o.plotW&&o.plotH?o.plotW*o.plotH:bw*bh,coverage=cnt/area;
+    const groups=(a,lim)=>{let g=0,on=false;for(let i=0;i<a.length;i++){const f=a[i]>=lim;if(f&&!on)g++;on=f}return g};
+    const hg=groups(rows,.7*pw),vg=groups(cols,.7*ph);
+    if(coverage>0.04)W.push(`The mask covers ${(coverage*100).toFixed(1)} % of the plot area (a curve normally covers well under 4 %): the tolerance is probably too high, so background, grid or text is matched.`);
+    if(hg+vg>=2||vg>=1)W.push(`The mask contains long straight lines (${hg} horizontal, ${vg} vertical: grid lines or axes of the same colour): lower the tolerance or draw a Region inside the axes.`);
+    if(o.mode==='curve'&&n>1){let mj=0,at=0;for(let i=1;i<n;i++){const j=Math.abs(o.pts[i][1]-o.pts[i-1][1]);if(j>mj){mj=j;at=o.pts[i][0]}}
+      if(mj>0.25*ph)W.push(`Vertical jump of ${mj.toFixed(0)} px (${(100*mj/ph).toFixed(0)} % of the plot height) between consecutive points near x = ${at.toFixed(0)} px: the tracker may have jumped to another object or curve.`);}
+    if(o.mode==='curve'&&o.plotW&&n*o.step<0.5*o.plotW)W.push(`Fewer points than expected: ${n} points cover about ${Math.round(n*o.step)} px of a plot ${Math.round(o.plotW)} px wide (the curve may be broken: raise the tolerance or the gap, or it is only partly matched).`);
+    if(o.amb>0)W.push(`${o.amb} column${o.amb>1?'s':''} hold several candidate segments (first at x = ${o.ambFirst.map(v=>Math.round(v)).join(', ')} px): crossing curves of the same colour, grid or text; the one that continues the previous slope was taken, check the result.`);
+    if(o.tol!==o.tolAtPick)W.push(`The tolerance was changed after the colour was picked (${o.tolAtPick} to ${o.tol}); the colour itself was not picked again.`);
+    return{warnings:W,coverage,n}}
+  // size of one image pixel in data units at image point p (largest change of each coordinate for a one-pixel move; the axes may be rotated or log)
+  function pixelSize(f,p){const a=f(p),bx=f([p[0]+1,p[1]]),by=f([p[0],p[1]+1]);
+    return[Math.max(Math.abs(bx[0]-a[0]),Math.abs(by[0]-a[0])),Math.max(Math.abs(bx[1]-a[1]),Math.abs(by[1]-a[1]))]}
+  // number rounded to a tenth of the pixel size (no 15-digit doubles); res not usable: 7 significant digits
+  function fmtRes(v,res){if(!isFinite(v))return'';if(!(res>0)||!isFinite(res))return String(+v.toPrecision(7));
+    const dec=Math.min(12,Math.max(0,Math.ceil(-Math.log10(res/10))));return String(+v.toFixed(dec))}
+  // audit trail as '#' comment lines: calibration, axis scales and extraction parameters of each dataset
+  function auditLines(s){
+    const L=['# Plot digitizer export, '+(s.date||'')+(s.image?'; image '+s.image[0]+' x '+s.image[1]+' px':'')];
+    L.push('# X axis: '+(s.xlog?'log':'linear')+'; Y axis: '+(s.ylog?'log':'linear'));
+    ['X1','X2','Y1','Y2'].forEach((l,i)=>{const p=s.cal.pts[i];L.push('# '+l+': pixel '+(p?p[0].toFixed(1)+', '+p[1].toFixed(1):'not set')+' = '+(s.cal.vals[i]===''||s.cal.vals[i]==null?'(no value)':s.cal.vals[i]))});
+    if(s.res)L.push('# pixel size in data units at the image centre: '+s.res[0].toPrecision(3)+' (x) by '+s.res[1].toPrecision(3)+' (y); values are rounded to a tenth of it');
+    (s.sets||[]).forEach(d=>{const e=d.extract;
+      L.push('# dataset "'+d.name.replace(/[\r\n]/g,' ')+'": '+d.n+' points'+(e?'; auto-extraction colour rgb('+e.color.map(v=>Math.round(v)).join(',')+'), tolerance '+e.tol+', mode '+e.mode+(e.mode==='curve'?', step '+e.step+' px, connected part only '+(e.conn?'yes, gap '+e.gap+' px':'no'):', min area '+e.minA+' px')+(e.warnings&&e.warnings.length?'; '+e.warnings.length+' warning(s) at extraction':'')+'; points may have been edited by hand afterwards':'; placed by hand'))});
+    return L}
+  // Illustrative example (Tmax-HI diagram): geometry shared by the page (canvas drawing) and the regression test.
+  // Pixel mapping is linear: px = left + (Tmax-xmin)/(xmax-xmin)*(right-left), py = bottom - (HI-ymin)/(ymax-ymin)*(bottom-top).
+  // All values are invented for illustration (no measured sample, no published figure); the Ro lines are generic, not calibrated.
+  const EXAMPLE={W:900,H:640,left:100,right:840,top:40,bottom:560,xmin:400,xmax:500,ymin:0,ymax:800,   // Tmax in degC, HI in mg HC/g TOC
+    pts:[[421,720],[428,610],[433,480],[438,390],[445,250],[452,170],[463,95],[478,40]],
+    ro:[[0.5,430],[0.7,441],[1.3,470]]};
+  EXAMPLE.toPx=(t,h)=>[EXAMPLE.left+(t-EXAMPLE.xmin)/(EXAMPLE.xmax-EXAMPLE.xmin)*(EXAMPLE.right-EXAMPLE.left),EXAMPLE.bottom-(h-EXAMPLE.ymin)/(EXAMPLE.ymax-EXAMPLE.ymin)*(EXAMPLE.bottom-EXAMPLE.top)];
+  return{bgColor,pickColor,colorMask,keepConnected,extractCurve,extractBlobs,assess,pixelSize,fmtRes,auditLines,EXAMPLE}
+})();
+</script><script>
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d'),loupe=$('loupe'),lg=loupe.getContext('2d');
+// dataset identity: validated categorical palette, fixed order, never cycled; a new dataset takes the first colour no dataset uses, grey once all 8 are taken
+// (the colour stays editable). Overlay marks get a white halo and a dark ring so they stay visible on any image.
+const COLORS=['#2a78d6','#eb6834','#1baf7a','#eda100','#e87ba4','#008300','#6250d6','#e34948'],OTHER='#9a968a';
+const nextColor=sets=>COLORS.find(c=>!sets.some(d=>(d.color||'').toLowerCase()===c))||OTHER;
+const S={img:null,imgC:null,imgData:null,w:0,h:0,s:1,tx:0,ty:0,tool:'edit',
+  cal:{pts:[null,null,null,null],vals:['','','',''],step:-1},
+  sets:[{name:'Dataset 1',color:COLORS[0],pts:[]}],active:0,sel:null,
+  color:null,mask:null,maskC:null,region:null,undo:[],space:false,hover:null};
+document.querySelectorAll('.panel h2').forEach(h=>h.addEventListener('click',e=>{if(e.target.closest('.tt'))return;h.parentElement.classList.toggle('collapsed')}));
+const LABELS=['X1','X2','Y1','Y2'];
+
+// ---------- calibration ----------
+function buildCal(){
+  const c=S.cal;if(c.pts.some(p=>!p))return null;
+  const v=c.vals.map(t=>parseFloat(String(t).replace(',','.')));if(v.some(x=>!isFinite(x)))return null;
+  const xl=$('xs').value==='log',yl=$('ys').value==='log';
+  let [x1,x2,y1,y2]=v;
+  if(xl){if(x1<=0||x2<=0)return{err:'X log scale needs positive values'};x1=Math.log10(x1);x2=Math.log10(x2)}
+  if(yl){if(y1<=0||y2<=0)return{err:'Y log scale needs positive values'};y1=Math.log10(y1);y2=Math.log10(y2)}
+  if(x1===x2||y1===y2)return{err:'The two values of an axis must differ'};
+  const [X1,X2,Y1,Y2]=c.pts,dx=[X2[0]-X1[0],X2[1]-X1[1]],dy=[Y2[0]-Y1[0],Y2[1]-Y1[1]];
+  const det=dy[0]*dx[1]-dx[0]*dy[1];                         // intersection of the two axis lines
+  if(Math.abs(det)<1e-9)return{err:'The X and Y axes are parallel'};
+  const d=[Y1[0]-X1[0],Y1[1]-X1[1]],a=(d[0]*(-dy[1])+dy[0]*d[1])/det,b=(dx[0]*d[1]-dx[1]*d[0])/det;
+  const O=[X1[0]+a*dx[0],X1[1]+a*dx[1]],det2=dx[0]*dy[1]-dx[1]*dy[0];
+  // P-O = u*dx + v*dy ; u(X1)=-a, u(X2)=1-a ; v(Y1)=-b, v(Y2)=1-b
+  return{xl,yl,f(p){const q=[p[0]-O[0],p[1]-O[1]],u=(q[0]*dy[1]-dy[0]*q[1])/det2,w=(dx[0]*q[1]-dx[1]*q[0])/det2;
+    let X=x1+(u+a)*(x2-x1),Y=y1+(w+b)*(y2-y1);return[xl?Math.pow(10,X):X,yl?Math.pow(10,Y):Y]}};
+}
+let CAL=null;
+function recal(){CAL=buildCal();const ok=CAL&&!CAL.err;
+  $('calMsg').textContent=CAL&&CAL.err?CAL.err:ok?'Calibrated ✓':(S.cal.step>=0&&S.cal.step<4?`Click the position of ${LABELS[S.cal.step]} on the image`:'Place the 4 points and enter their values');
+  $('calMsg').className='msg'+(CAL&&CAL.err?' err':'');
+  $('thX').textContent=ok?'X':'X (px)';$('thY').textContent=ok?'Y':'Y (px)';
+  document.querySelectorAll('#calGrid .dot').forEach((d,i)=>d.classList.toggle('ok',!!S.cal.pts[i]));
+  renderTable();draw()}
+(function(){const g=$('calGrid');LABELS.forEach((l,i)=>{g.insertAdjacentHTML('beforeend',`<span>${l}</span><span><span class="dot"></span> <span class="px" id="px${i}">not set</span></span><input type="text" id="cv${i}" placeholder="value" aria-label="${l} value">`);
+  $('cv'+i).addEventListener('input',e=>{S.cal.vals[i]=e.target.value;recal()})})})();
+function updCalPx(){S.cal.pts.forEach((p,i)=>$('px'+i).textContent=p?`${p[0].toFixed(1)}, ${p[1].toFixed(1)}`:'not set')}
+$('xs').onchange=$('ys').onchange=recal;
+$('bCal').onclick=()=>{if(!S.img)return;S.cal.pts=[null,null,null,null];S.cal.step=0;setTool('cal');updCalPx();recal()};
+function resetCal(){S.cal.pts=[null,null,null,null];S.cal.step=-1;S.cal.vals=['','','',''];[0,1,2,3].forEach(i=>$('cv'+i).value='');if(S.tool==='cal')setTool('edit');updCalPx();recal()}
+$('bCalReset').onclick=resetCal;
+
+// ---------- image ----------
+function showImgMsg(t,err){const e=$('imgMsg');e.textContent=t||'';e.className='msg'+(err?' err':'')}
+// a failed load must not leave the previous image, points, calibration or mask on screen
+function clearImage(msg){S.img=null;S.imgC=null;S.imgData=null;S.w=0;S.h=0;S.bg=null;S.mask=null;S.maskC=null;S.region=null;S.color=null;S.seed=null;
+  S.sets.forEach(d=>{d.pts=[];d.extract=null});S.sel=null;S.undo=[];resetCal();
+  $('swTxt').textContent='no colour';$('sw').style.background='';$('exMsg').textContent='';$('drop').style.display='';loupe.style.display='none';
+  showImgMsg(msg,true);renderDs();renderTable();draw()}
+function setImage(img){
+  let c,g;
+  try{c=document.createElement('canvas');c.width=img.naturalWidth||img.width;c.height=img.naturalHeight||img.height;g=c.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0);S.imgData=g.getImageData(0,0,c.width,c.height)}
+  catch(e){clearImage('The image could not be read ('+e.message+'). The previous image and points were cleared.');return}
+  S.img=img;S.imgC=c;S.w=c.width;S.h=c.height;S.bg=DGC.bgColor(S.imgData.data,S.w,S.h);
+  S.mask=null;S.maskC=null;S.region=null;S.color=null;S.seed=null;$('swTxt').textContent='no colour';$('sw').style.background='';
+  S.sets.forEach(d=>{d.pts=[];d.extract=null});S.sel=null;S.undo=[];resetCal();showImgMsg('');$('exMsg').textContent='';
+  $('drop').style.display='none';fit();recal();updMask();renderDs();
+}
+function loadFile(f){if(!f)return;
+  if(!f.type.startsWith('image/')){clearImage('“'+f.name+'” is not an image file (type '+(f.type||'unknown')+'). The previous image and points were cleared.');return}
+  const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{setImage(i);URL.revokeObjectURL(u)};
+  i.onerror=()=>{URL.revokeObjectURL(u);clearImage('“'+f.name+'” could not be decoded as an image. The previous image and points were cleared.')};i.src=u}
+$('bOpen').onclick=()=>$('file').click();$('file').onchange=e=>{loadFile(e.target.files[0]);e.target.value=''};
+// Example chart drawn by code (never a copied figure): illustrative Tmax-HI kerogen quality / maturity diagram. Nothing here is measured or published.
+function drawExample(){
+  const E=DGC.EXAMPLE,c=document.createElement('canvas');c.width=E.W;c.height=E.H;const g=c.getContext('2d',{willReadFrequently:true});
+  const P=(t,h)=>DGC.EXAMPLE.toPx(t,h),F='13px system-ui,Arial,sans-serif';
+  g.fillStyle='#fff';g.fillRect(0,0,E.W,E.H);
+  // generic kerogen fields: HI boundaries I/II, II/III, III/IV fall with Tmax beyond 430 degC (illustrative shapes)
+  const bnd=(h0,t)=>h0*Math.exp(-Math.max(0,t-430)/38),T=[];for(let t=E.xmin;t<=E.xmax;t+=2)T.push(t);
+  const edge=(h0)=>T.map(t=>P(t,bnd(h0,t)));
+  const tops=[null,700,350,90,0];
+  for(let k=0;k<4;k++){
+    const up=k===0?T.map(t=>P(t,E.ymax)):edge(tops[k]),lo=edge(tops[k+1]);
+    g.beginPath();up.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));lo.slice().reverse().forEach(q=>g.lineTo(q[0],q[1]));g.closePath();
+    g.fillStyle=['#e6eefa','#e7f4ec','#fbf1de','#efeded'][k];g.fill()}
+  // grid and ticks: every 10 degC (labelled every 10), every 100 mg HC/g TOC
+  g.lineWidth=1;g.font=F;g.fillStyle='#222';g.textAlign='center';g.textBaseline='top';
+  for(let t=E.xmin;t<=E.xmax;t+=10){const x=Math.round(P(t,0)[0])+.5;g.strokeStyle='#c9c9c9';g.beginPath();g.moveTo(x,E.top);g.lineTo(x,E.bottom);g.stroke();
+    g.strokeStyle='#222';g.beginPath();g.moveTo(x,E.bottom);g.lineTo(x,E.bottom+6);g.stroke();g.fillText(String(t),x,E.bottom+9)}
+  g.textAlign='right';g.textBaseline='middle';
+  for(let h=E.ymin;h<=E.ymax;h+=100){const y=Math.round(P(E.xmin,h)[1])+.5;g.strokeStyle='#c9c9c9';g.beginPath();g.moveTo(E.left,y);g.lineTo(E.right,y);g.stroke();
+    g.strokeStyle='#222';g.beginPath();g.moveTo(E.left-6,y);g.lineTo(E.left,y);g.stroke();g.fillText(String(h),E.left-10,y)}
+  // field boundaries and labels
+  g.strokeStyle='#777';g.lineWidth=1.5;g.setLineDash([7,5]);
+  [700,350,90].forEach(h0=>{g.beginPath();edge(h0).forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.stroke()});g.setLineDash([]);
+  g.fillStyle='#444';g.font='bold 15px system-ui,Arial,sans-serif';g.textAlign='left';g.textBaseline='middle';
+  [['Type I',402,740],['Type II',402,540],['Type III',402,215],['Type IV',402,45]].forEach(a=>{const q=P(a[1],a[2]);g.fillText(a[0],q[0]+4,q[1])});
+  // maturity lines (generic Ro values)
+  g.strokeStyle='#8b3a62';g.lineWidth=1.5;g.fillStyle='#8b3a62';g.font='13px system-ui,Arial,sans-serif';g.textAlign='center';g.textBaseline='bottom';
+  E.ro.forEach(r=>{const a=P(r[1],E.ymax),b=P(r[1],E.ymin);g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();g.fillText('Ro '+String(r[0])+' %',a[0],a[1]-4)});
+  // frame and axis titles
+  g.strokeStyle='#222';g.lineWidth=1.5;g.strokeRect(E.left+.5,E.top+.5,E.right-E.left,E.bottom-E.top);
+  g.fillStyle='#222';g.font='15px system-ui,Arial,sans-serif';g.textAlign='center';g.textBaseline='top';g.fillText('Tmax (°C)',(E.left+E.right)/2,E.bottom+34);
+  g.save();g.translate(30,(E.top+E.bottom)/2);g.rotate(-Math.PI/2);g.textBaseline='middle';g.fillText('HI (mg HC/g TOC)',0,0);g.restore();
+  // samples: filled red discs with a thin dark ring, centres at known (Tmax, HI)
+  E.pts.forEach(p=>{const q=P(p[0],p[1]);g.beginPath();g.arc(q[0],q[1],6,0,2*Math.PI);g.fillStyle='#d62728';g.fill();g.lineWidth=1;g.strokeStyle='#5a1010';g.stroke()});
+  g.fillStyle='#555';g.font='italic 13px system-ui,Arial,sans-serif';g.textAlign='left';g.textBaseline='bottom';
+  g.fillText('Illustrative data — invented samples, generic fields and Ro lines, not measured, not published',E.left,E.H-6);
+  return c}
+$('bExample').onclick=()=>{const c=drawExample();setImage(c)};
+['dragover','dragenter'].forEach(ev=>$('stage').addEventListener(ev,e=>{e.preventDefault()}));
+$('stage').addEventListener('drop',e=>{e.preventDefault();loadFile(e.dataTransfer.files[0])});
+document.addEventListener('paste',e=>{if(/INPUT|TEXTAREA/.test(document.activeElement.tagName)&&document.activeElement.type==='text')return;
+  for(const it of e.clipboardData.items)if(it.type.startsWith('image/')){loadFile(it.getAsFile());e.preventDefault();return}});
+
+// ---------- view ----------
+function size(){const r=$('stage').getBoundingClientRect(),dpr=window.devicePixelRatio||1;cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr);return{w:r.width,h:r.height,dpr}}
+function fit(){const {w,h}=size();if(!S.img)return;S.s=Math.min(w/S.w,h/S.h)*.96;S.tx=(w-S.w*S.s)/2;S.ty=(h-S.h*S.s)/2;draw()}
+function zoomAt(f,cx,cy){const {w,h}=size();cx=cx??w/2;cy=cy??h/2;const ns=Math.min(60,Math.max(.05,S.s*f));
+  S.tx=cx-(cx-S.tx)*ns/S.s;S.ty=cy-(cy-S.ty)*ns/S.s;S.s=ns;draw()}
+$('zIn').onclick=()=>zoomAt(1.4);$('zOut').onclick=()=>zoomAt(1/1.4);$('zFit').onclick=fit;
+$('z11').onclick=()=>{const {w,h}=size();S.s=1;S.tx=(w-S.w)/2;S.ty=(h-S.h)/2;draw()};
+window.addEventListener('resize',()=>{fit()});
+const toImg=(sx,sy)=>[(sx-S.tx)/S.s,(sy-S.ty)/S.s],toScr=(x,y)=>[x*S.s+S.tx,y*S.s+S.ty];
+const evPos=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+
+// ---------- drawing ----------
+function marker(g,x,y,col,lab,r=7){const cross=()=>{g.beginPath();g.moveTo(x-r,y);g.lineTo(x+r,y);g.moveTo(x,y-r);g.lineTo(x,y+r);g.stroke()};
+  g.lineCap='round';g.strokeStyle='rgba(255,255,255,.95)';g.lineWidth=5;cross();g.strokeStyle=col;g.lineWidth=2;cross();g.lineCap='butt';
+  if(lab){g.font='600 12px Inter,sans-serif';g.lineJoin='round';g.strokeStyle='rgba(255,255,255,.95)';g.lineWidth=3.5;g.strokeText(lab,x+r+2,y-r);g.fillStyle='#232220';g.fillText(lab,x+r+2,y-r);g.lineJoin='miter'}}
+function draw(){
+  const dpr=window.devicePixelRatio||1,W=cv.width/dpr,H=cv.height/dpr;
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);
+  if(!S.img)return;
+  ctx.imageSmoothingEnabled=S.s<3;
+  ctx.setTransform(dpr*S.s,0,0,dpr*S.s,dpr*S.tx,dpr*S.ty);ctx.drawImage(S.img,0,0);
+  if(S.maskC&&$('showMask').checked){ctx.imageSmoothingEnabled=false;ctx.drawImage(S.maskC,0,0)}
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  if(S.region){const r=S.region,[a,b]=toScr(r.x0,r.y0),[c,d]=toScr(r.x1,r.y1);ctx.strokeStyle='rgba(255,255,255,.9)';ctx.lineWidth=3.5;ctx.strokeRect(a,b,c-a,d-b);ctx.strokeStyle='#a8623a';ctx.lineWidth=1.5;ctx.setLineDash([6,4]);ctx.strokeRect(a,b,c-a,d-b);ctx.setLineDash([])}
+  S.cal.pts.forEach((p,i)=>{if(p){const [x,y]=toScr(p[0],p[1]);marker(ctx,x,y,i<2?'#1f5fbf':'#2f8f83',LABELS[i],9)}});
+  S.sets.forEach((ds,k)=>{ds.pts.forEach((p,i)=>{const [x,y]=toScr(p[0],p[1]),sel=S.sel&&S.sel.set===k&&S.sel.idx===i;
+    const r=sel?6:4;ctx.globalAlpha=k===S.active?1:.6;ctx.beginPath();ctx.arc(x,y,r+1.5,0,7);ctx.fillStyle='rgba(255,255,255,.9)';ctx.fill();
+    ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fillStyle=ds.color;ctx.fill();ctx.lineWidth=sel?2:1.2;ctx.strokeStyle='#232220';ctx.stroke();ctx.globalAlpha=1})});
+}
+function drawLoupe(ix,iy){
+  if(!S.img){loupe.style.display='none';return}
+  loupe.style.display='block';const R=15,N=loupe.width;lg.imageSmoothingEnabled=false;lg.fillStyle='#fff';lg.fillRect(0,0,N,N);
+  const sx=Math.floor(ix)-R,sy=Math.floor(iy)-R,k=N/(2*R);
+  const x0=Math.max(0,sx),y0=Math.max(0,sy),x1=Math.min(S.w,sx+2*R),y1=Math.min(S.h,sy+2*R);
+  if(x1>x0&&y1>y0)lg.drawImage(S.imgC,x0,y0,x1-x0,y1-y0,(x0-sx)*k,(y0-sy)*k,(x1-x0)*k,(y1-y0)*k);
+  const cx=(ix-Math.floor(ix)+R)*k,cy=(iy-Math.floor(iy)+R)*k;
+  lg.strokeStyle='#a8623a';lg.lineWidth=1;lg.beginPath();lg.moveTo(cx,0);lg.lineTo(cx,N);lg.moveTo(0,cy);lg.lineTo(N,cy);lg.stroke();
+  lg.strokeStyle='#fff';lg.beginPath();lg.arc(cx,cy,4,0,7);lg.stroke();
+}
+
+// ---------- datasets, undo ----------
+const A=()=>S.sets[S.active];
+function pushUndo(){S.undo.push(JSON.stringify(S.sets.map(d=>d.pts)));if(S.undo.length>60)S.undo.shift()}
+function doUndo(){const t=S.undo.pop();if(!t)return;JSON.parse(t).forEach((p,i)=>{if(S.sets[i])S.sets[i].pts=p});S.sel=null;renderTable();draw()}
+function renderDs(){$('dsSel').innerHTML=S.sets.map((d,i)=>`<option value="${i}"${i===S.active?' selected':''}>${esc(d.name)} (${d.pts.length})</option>`).join('');
+  $('dsName').value=A().name;$('dsColor').value=A().color}
+const esc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+$('dsSel').onchange=e=>{S.active=+e.target.value;S.sel=null;renderDs();renderTable();draw()};
+$('dsNew').onclick=()=>{S.sets.push({name:'Dataset '+(S.sets.length+1),color:nextColor(S.sets),pts:[]});S.active=S.sets.length-1;S.sel=null;renderDs();renderTable();draw()};
+$('dsDel').onclick=()=>{if(S.sets.length===1){pushUndo();A().pts=[]}else{S.sets.splice(S.active,1);S.active=0}S.sel=null;renderDs();renderTable();draw()};
+$('dsName').oninput=e=>{A().name=e.target.value||'Dataset';const o=$('dsSel').options[S.active];if(o)o.textContent=`${A().name} (${A().pts.length})`};
+$('dsColor').oninput=e=>{A().color=e.target.value;draw()};
+$('bClear').onclick=()=>{pushUndo();A().pts=[];S.sel=null;renderDs();renderTable();draw()};
+
+// ---------- tools ----------
+function setTool(t){S.tool=t;[['tEdit','edit'],['tPan','pan'],['tRegion','region'],['bPick','pick'],['bCal','cal']].forEach(([id,n])=>$(id).classList.toggle('on',n===t));
+  cv.style.cursor=t==='pan'?'grab':'crosshair'}
+$('tEdit').onclick=()=>setTool('edit');$('tPan').onclick=()=>setTool('pan');$('tRegion').onclick=()=>setTool('region');
+$('bPick').onclick=()=>{if(S.img)setTool('pick')};
+$('bRegionClear').onclick=()=>{S.region=null;updMask();draw()};
+
+function hit(sx,sy){for(let k=0;k<S.sets.length;k++){const ds=S.sets[k];if(k!==S.active)continue;
+  for(let i=ds.pts.length-1;i>=0;i--){const [x,y]=toScr(ds.pts[i][0],ds.pts[i][1]);if(Math.hypot(x-sx,y-sy)<=8)return{set:k,idx:i}}}return null}
+function hitCal(sx,sy){for(let i=0;i<4;i++){const p=S.cal.pts[i];if(!p)continue;const [x,y]=toScr(p[0],p[1]);if(Math.hypot(x-sx,y-sy)<=10)return i}return -1}
+let drag=null;
+cv.addEventListener('pointerdown',e=>{
+  if(!S.img)return;cv.setPointerCapture(e.pointerId);const [sx,sy]=evPos(e),[ix,iy]=toImg(sx,sy);
+  if(e.button===1||S.space||S.tool==='pan'){drag={k:'pan',sx,sy,tx:S.tx,ty:S.ty};cv.style.cursor='grabbing';return}
+  if(e.button===2)return;
+  if(S.tool==='cal'){if(S.cal.step>=0&&S.cal.step<4){S.cal.pts[S.cal.step]=[ix,iy];S.cal.step++;updCalPx();if(S.cal.step>=4){setTool('edit');S.cal.step=-1;$('cv0').focus()}recal()}return}
+  if(S.tool==='pick'){pick(ix,iy);setTool('edit');return}
+  if(S.tool==='region'){drag={k:'region',x:ix,y:iy};S.region={x0:ix,y0:iy,x1:ix,y1:iy};return}
+  const c=hitCal(sx,sy);if(c>=0){drag={k:'cal',i:c};return}
+  const h=hit(sx,sy);
+  if(h){S.sel=h;pushUndo();drag={k:'pt',h,moved:false}}
+  else{pushUndo();A().pts.push([ix,iy]);S.sel={set:S.active,idx:A().pts.length-1};drag={k:'pt',h:S.sel,moved:true};renderTable()}
+  draw();
+});
+cv.addEventListener('pointermove',e=>{
+  if(!S.img)return;const [sx,sy]=evPos(e),[ix,iy]=toImg(sx,sy);
+  if(drag){
+    if(drag.k==='pan'){S.tx=drag.tx+sx-drag.sx;S.ty=drag.ty+sy-drag.sy}
+    else if(drag.k==='region'){S.region={x0:Math.min(drag.x,ix),y0:Math.min(drag.y,iy),x1:Math.max(drag.x,ix),y1:Math.max(drag.y,iy)}}
+    else if(drag.k==='cal'){S.cal.pts[drag.i]=[ix,iy];updCalPx();CAL=buildCal()}
+    else if(drag.k==='pt'){const p=S.sets[drag.h.set].pts[drag.h.idx];p[0]=ix;p[1]=iy;drag.moved=true}
+    draw();
+  }
+  readout(ix,iy);drawLoupe(ix,iy);
+});
+cv.addEventListener('pointerup',e=>{
+  if(drag&&drag.k==='region'){const r=S.region;if(r&&(r.x1-r.x0<3||r.y1-r.y0<3))S.region=null;updMask();setTool('edit')}
+  if(drag&&(drag.k==='pt'||drag.k==='cal'))recal();
+  if(drag&&drag.k==='pt')renderDs();
+  drag=null;cv.style.cursor=S.tool==='pan'||S.space?'grab':'crosshair';draw();
+});
+cv.addEventListener('pointerleave',()=>{if(!drag)loupe.style.display='none'});
+cv.addEventListener('wheel',e=>{if(!S.img)return;e.preventDefault();const [sx,sy]=evPos(e);zoomAt(e.deltaY<0?1.2:1/1.2,sx,sy)},{passive:false});
+cv.addEventListener('contextmenu',e=>{e.preventDefault();const [sx,sy]=evPos(e),h=hit(sx,sy);if(h){pushUndo();S.sets[h.set].pts.splice(h.idx,1);S.sel=null;renderDs();renderTable();draw()}});
+function readout(ix,iy){let t=`px ${ix.toFixed(1)}, ${iy.toFixed(1)}`;if(CAL&&!CAL.err){const [x,y]=CAL.f([ix,iy]);t+=`  →  x ${fmt(x)}, y ${fmt(y)}`}$('ro').textContent=t}
+document.addEventListener('keydown',e=>{
+  const tag=document.activeElement.tagName;if(tag==='INPUT'||tag==='SELECT'||tag==='TEXTAREA')return;
+  if(e.code==='Space'){S.space=true;cv.style.cursor='grab';e.preventDefault();return}
+  if((e.ctrlKey||e.metaKey)&&e.key==='z'){doUndo();e.preventDefault();return}
+  if(e.key==='Escape'){setTool('edit');return}
+  if(S.sel){const p=S.sets[S.sel.set].pts[S.sel.idx];if(!p)return;
+    if(e.key==='Delete'||e.key==='Backspace'){pushUndo();S.sets[S.sel.set].pts.splice(S.sel.idx,1);S.sel=null;renderDs();renderTable();draw();e.preventDefault();return}
+    const st=(e.shiftKey?10:1)/Math.max(1,S.s>1?1:1),d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+    if(d){pushUndo();p[0]+=d[0]*st;p[1]+=d[1]*st;renderTable();draw();e.preventDefault()}}
+});
+document.addEventListener('keyup',e=>{if(e.code==='Space'){S.space=false;cv.style.cursor=S.tool==='pan'?'grab':'crosshair'}});
+
+// ---------- table & export ----------
+function fmt(v){if(!isFinite(v))return'—';const a=Math.abs(v);return(a!==0&&(a<1e-3||a>=1e7))?v.toExponential(5):String(+v.toPrecision(7))}
+function valuesOf(ds){const ok=CAL&&!CAL.err;return ds.pts.map(p=>ok?CAL.f(p):[p[0],p[1]])}
+function renderTable(){
+  const ds=A(),v=valuesOf(ds),n=Math.min(v.length,2000);let h='';
+  for(let i=0;i<n;i++)h+=`<tr data-i="${i}"${S.sel&&S.sel.set===S.active&&S.sel.idx===i?' class="sel"':''}><td>${i+1}</td><td>${fmt(v[i][0])}</td><td>${fmt(v[i][1])}</td></tr>`;
+  if(v.length>n)h+=`<tr><td colspan="3">… ${v.length-n} more rows (all are exported)</td></tr>`;
+  $('tb').innerHTML=h;renderDs();}
+$('tb').addEventListener('click',e=>{const tr=e.target.closest('tr');if(!tr||tr.dataset.i==null)return;S.sel={set:S.active,idx:+tr.dataset.i};renderTable();draw()});
+let toastT=null;function toast(m){const e=$('exportMsg');e.textContent=m;clearTimeout(toastT);toastT=setTimeout(()=>{e.textContent=''},2500)}
+// values are written at a precision consistent with the pixel size (a tenth of a pixel), not as 15-digit doubles
+function rowsOf(ds){const ok=CAL&&!CAL.err;let v=ds.pts.map(p=>({p,v:ok?CAL.f(p):[p[0],p[1]]}));
+  if($('sortX').checked)v.sort((a,b)=>a.v[0]-b.v[0]);
+  return v.map(o=>{const r=ok?DGC.pixelSize(CAL.f,o.p):[1,1];return[DGC.fmtRes(o.v[0],r[0]),DGC.fmtRes(o.v[1],r[1])]})}
+function auditState(sets){const ok=CAL&&!CAL.err;
+  return{date:new Date().toISOString().slice(0,10),image:[S.w,S.h],cal:{pts:S.cal.pts,vals:S.cal.vals},xlog:$('xs').value==='log',ylog:$('ys').value==='log',
+    res:ok?DGC.pixelSize(CAL.f,[S.w/2,S.h/2]):null,sets:sets.map(d=>({name:d.name,n:d.pts.length,extract:d.extract}))}}
+function exportText(sep,header){
+  const all=$('exWhich').value==='all',sets=all?S.sets:[A()],lines=[];
+  const ok=CAL&&!CAL.err,hx=ok?'x':'x_px',hy=ok?'y':'y_px';
+  if(header){lines.push(...DGC.auditLines(auditState(sets)));if(!ok)lines.push('# not calibrated: values are image pixel coordinates')}
+  lines.push((all?['dataset',hx,hy]:[hx,hy]).join(sep));
+  sets.forEach(ds=>{rowsOf(ds).forEach(r=>lines.push((all?[ds.name.replace(/[\t,]/g,' '),r[0],r[1]]:[r[0],r[1]]).join(sep)))});
+  return lines.join('\n');}
+function exportJson(){
+  const all=$('exWhich').value==='all',sets=all?S.sets:[A()],ok=CAL&&!CAL.err;
+  return JSON.stringify({tool:'Plot digitizer',date:new Date().toISOString().slice(0,10),image:{width:S.w,height:S.h},
+    calibration:{calibrated:!!ok,xScale:$('xs').value,yScale:$('ys').value,points:S.cal.pts.map((p,i)=>({label:LABELS[i],pixel:p,value:S.cal.vals[i]}))},
+    pixelSize:ok?DGC.pixelSize(CAL.f,[S.w/2,S.h/2]):null,
+    datasets:sets.map(ds=>{const rows=rowsOf(ds);return{name:ds.name,extraction:ds.extract||null,points:rows.map(r=>({x:ok?+r[0]:null,y:ok?+r[1]:null}))}})},null,1)}
+$('bCopy').onclick=async()=>{const t=exportText('\t',false);try{await navigator.clipboard.writeText(t);toast('Copied — paste into Excel.')}catch(_){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();toast('Copied — paste into Excel.')}};
+$('bCsv').onclick=()=>{if(!A().pts.length&&$('exWhich').value!=='all'){toast('Nothing to export: the active dataset is empty.');return}const b=new Blob([exportText(',',$('hdr').checked)],{type:'text/csv'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='digitized.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('CSV downloaded.')};
+$('bJson').onclick=()=>{const b=new Blob([exportJson()],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='digitized.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('JSON downloaded.')};
+
+// ---------- auto-extraction ----------
+function pick(ix,iy){const x=Math.min(S.w-1,Math.max(0,Math.floor(ix))),y=Math.min(S.h-1,Math.max(0,Math.floor(iy)));
+  S.color=DGC.pickColor(S.imgData.data,S.w,S.h,x,y,S.bg);S.seed=[x,y];S.tolPick=+$('tol').value;
+  const hex='#'+S.color.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');$('sw').style.background=hex;$('swTxt').textContent=hex;updMask()}
+let maskT=null;function updMask(){clearTimeout(maskT);maskT=setTimeout(computeMask,60)}
+function regionBox(){const r=S.region;return r?{x0:Math.max(0,Math.floor(r.x0)),y0:Math.max(0,Math.floor(r.y0)),x1:Math.min(S.w,Math.ceil(r.x1)),y1:Math.min(S.h,Math.ceil(r.y1))}:{x0:0,y0:0,x1:S.w,y1:S.h}}
+function computeMask(){
+  if(!S.img||!S.color){S.mask=null;S.maskC=null;draw();return}
+  const {w,h}=S,d=S.imgData.data,box=regionBox();let m=DGC.colorMask(d,w,h,S.color,+$('tol').value,box);
+  if($('conn').checked&&$('mode').value==='curve'&&S.seed)m=DGC.keepConnected(m,w,box,S.seed,Math.max(0,+$('gap').value|0));
+  const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d'),im=g.createImageData(w,h),o=im.data;
+  for(let y=box.y0;y<box.y1;y++)for(let x=box.x0;x<box.x1;x++){const i=y*w+x,p=i*4;if(m[i]){o[p]=255;o[p+1]=43;o[p+2]=214;o[p+3]=170}}
+  g.putImageData(im,0,0);S.mask=m;S.maskC=c;draw()}
+$('tol').oninput=e=>{$('tolV').textContent=e.target.value;updMask()};['conn','gap','mode'].forEach(id=>$(id).addEventListener('input',updMask));$('showMask').onchange=draw;
+// size of the plot in px: the region if drawn, else the span of the calibration points, else unknown
+function plotSize(){const c=S.cal.pts;if(S.region)return{w:S.region.x1-S.region.x0,h:S.region.y1-S.region.y0};
+  if(c.every(p=>p)){const L=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]);return{w:L(c[0],c[1]),h:L(c[2],c[3])}}return{w:null,h:null}}
+$('bExtract').onclick=()=>{
+  clearTimeout(maskT);computeMask();                // make sure the mask matches the current colour/tolerance/region
+  if(!S.mask){$('exMsg').className='msg';$('exMsg').textContent='Pick the curve colour first.';return}
+  const {w}=S,m=S.mask,box=regionBox(),mode=$('mode').value,tol=+$('tol').value,step=Math.max(1,+$('step').value|0),minA=Math.max(1,+$('minA').value|0);
+  let out,amb=0,ambFirst=[];
+  if(mode==='curve'){const r=DGC.extractCurve(m,w,box,step,S.seed);out=r.pts;amb=r.amb;ambFirst=r.ambFirst}
+  else out=DGC.extractBlobs(m,w,box,minA);
+  if(!out.length){$('exMsg').className='msg err';$('exMsg').textContent='No matching pixels in the region. Increase the tolerance or check the colour.';return}
+  const ps=plotSize(),a=DGC.assess({mode,pts:out,mask:m,w,box,tol,tolAtPick:S.tolPick,step,amb,ambFirst,plotW:ps.w,plotH:ps.h});
+  pushUndo();A().pts.push(...out);
+  A().extract={color:S.color.slice(),tol,mode,step,minA,conn:$('conn').checked,gap:+$('gap').value|0,n:out.length,coverage:a.coverage,warnings:a.warnings};
+  renderTable();draw();
+  let res=' · no calibration, pixel size unknown';
+  if(CAL&&!CAL.err){const r=DGC.pixelSize(CAL.f,out[out.length>>1]);res=' · one pixel = '+fmt(r[0])+' (x) by '+fmt(r[1])+' (y) in data units'}
+  const head=out.length+' point'+(out.length>1?'s':'')+' added to “'+esc(A().name)+'” · mask covers '+(a.coverage*100).toFixed(1)+' % of the plot area'+res;
+  $('exMsg').className='msg'+(a.warnings.length?' err':'');
+  $('exMsg').innerHTML=a.warnings.length?'<b>Check the result.</b> '+head+'<ul style="margin:4px 0 0 16px;padding:0">'+a.warnings.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':head;
+};
+
+// test/debug hook
+window.DG={S,DGC,loadFile,clearImage,toScr,buildCal:()=>CAL,exportText,imgToScreen:(x,y)=>{const r=cv.getBoundingClientRect(),p=toScr(x,y);return[r.left+p[0],r.top+p[1]]}};
+setTool('edit');recal();renderDs();draw();
+</script><script id="start-cfg">
+(function(){const fEx=document.getElementById('bExample')&&document.getElementById('bExample').onclick;
+RGM.start({title:"Which numbers are in this chart?",lead:"Open an image of a chart (a scan, a screenshot, or paste with Ctrl+V). Calibrate the axes on known values, then click or auto-extract the points and export them.",
+  drop:"Drop a chart image here",note:"PNG, JPEG or a pasted image — nothing is uploaded",choose:()=>document.getElementById('bOpen').click(),host:'#stage',
+  examples:[{label:"Tmax–HI diagram",desc:"Illustrative kerogen quality and maturity chart drawn by the page, eight samples at known positions",run:fEx}],
+  has:()=>document.getElementById('drop').style.display==='none',
+  blocks:[["Axes", "Linear or log, calibrated on two known values per axis."], ["Points", "Click each point, or auto-extract a curve by its colour."], ["Export", "CSV of the points, and a JSON file with the calibration, parameters and points as an audit trail."]]});
+})();
+</script>
+<script id="tt-fix">
+// Hints ("?"): placed below (or above, when the window is too short below) their "?", inside the window, never cut by the scrolling sidebar.
+(function(){
+  function place(t){
+    var r=t.getBoundingClientRect(),vw=document.documentElement.clientWidth,vh=window.innerHeight,cs=getComputedStyle(t,'::after');
+    var px=(parseFloat(cs.paddingLeft)||0)+(parseFloat(cs.paddingRight)||0),py=(parseFloat(cs.paddingTop)||0)+(parseFloat(cs.paddingBottom)||0);
+    var w=Math.min(300,vw-16),x=r.right+6-w;if(x<8)x=Math.max(8,r.left-6);if(x+w>vw-8)x=Math.max(8,vw-8-w);
+    var s=t.style;s.setProperty('--ttx',x+'px');s.setProperty('--ttw',(w-px)+'px');s.setProperty('--tty',(r.bottom+6)+'px');t.classList.add('ttfix');
+    var h=parseFloat(getComputedStyle(t,'::after').height)+py;if(!(h>0))h=vh*0.4;
+    if(r.bottom+6+h>vh-8){var y=r.top-6-h;if(y<8)y=Math.max(8,vh-8-h);s.setProperty('--tty',y+'px')}
+  }
+  function on(e){var t=e.target&&e.target.closest?e.target.closest('.tt'):null;if(t)place(t)}
+  document.addEventListener('mouseover',on);document.addEventListener('focusin',on);
+  document.addEventListener('scroll',function(){var a=document.querySelectorAll('.tt.ttfix');for(var i=0;i<a.length;i++)if(a[i].matches(':hover,:focus'))place(a[i])},true);
+})();
+</script>
+<script id="rgm-js">
+/* rgm: shared "Method & sources" panel for the tool pages. Data object D = {what, method:[html], sources:[[item,source,status]], validation:[html], limits:[html]} */
+(function(D){
+  const css=`
+.rgm-btn{font:inherit;font-size:.8rem;border:1px solid rgba(245,243,237,.55);background:transparent;color:#f5f3ed;border-radius:4px;padding:.2rem .6rem;cursor:pointer;margin-left:8px}
+.rgm-btn:hover,.rgm-btn.on{background:#f5f3ed;color:#4a5a4e;border-color:#f5f3ed}
+#rgm{position:fixed;left:0;right:0;bottom:0;top:56px;overflow:auto;background:var(--bg,#eeece6);color:var(--fg,#232220);z-index:40;display:none;font:14px/1.5 Inter,system-ui,sans-serif}
+#rgm.on{display:block}
+#rgm .rgdoc{max-width:1000px;margin:0 auto;padding:18px 18px 70px}
+#rgm h2{font:600 1.15rem "Space Grotesk",Inter,sans-serif;margin:26px 0 8px}
+#rgm h2:first-child{margin-top:4px}
+#rgm p{max-width:82ch;margin:6px 0}
+#rgm ul{max-width:82ch;margin:6px 0 6px 20px;padding:0}
+#rgm li{margin:4px 0}
+#rgm table{width:100%;border-collapse:collapse;background:var(--card,#f5f3ed);border:1px solid var(--line,#c9c4b6);font-size:.84rem;margin:8px 0 14px}
+#rgm th,#rgm td{text-align:left;vertical-align:top;padding:6px 9px;white-space:normal;border-bottom:1px solid var(--line,#c9c4b6)}
+#rgm th{background:var(--alt,#e2ded3);position:static}
+#rgm td.rgst{white-space:normal;width:12em;min-width:9em}
+#rgm .rgchip{display:inline-block;padding:0 7px;border-radius:9px;font-size:.72rem;font-weight:600;background:#e3dfd2;color:#5c5a52}
+#rgm .rgchip.ok{background:rgba(74,90,78,.2);color:#3a4a3e}
+#rgm .rgchip.warn{background:rgba(168,98,58,.2);color:#8a4e2c}
+#rgm .rgleg{color:var(--mut,#5c5a52);font-size:.78rem;max-width:90ch}
+@media(max-width:700px){#rgm table{display:block;overflow-x:auto}}`;
+  const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
+  const chip=s=>{const l=String(s).toLowerCase(),c=l.startsWith('published')?'ok':(/^(supplied|memory)|not retrieved|to add|to complete|to verify/.test(l)?'warn':'');return `<span class="rgchip ${c}">${s}</span>`};
+  let h='<div class="rgdoc">';
+  h+=`<h2>What it does</h2><p>${D.what}</p>`;
+  if(D.method&&D.method.length)h+='<h2>Method</h2><ul>'+D.method.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  if(D.sources&&D.sources.length){h+='<h2>Sources and status</h2><table><thead><tr><th>Item</th><th>Source</th><th>Status</th></tr></thead><tbody>'+D.sources.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td class="rgst">${chip(r[2])}</td></tr>`).join('')+'</tbody></table>';
+    h+='<p class="rgleg">Status tags: <b>published (read)</b> the content for the number or method concerned was read in the publication or standard; <b>published (metadata verified)</b> the reference exists and its citation (authors, year, title, journal, volume, pages) was checked in Crossref or another scholarly metadata service, but its content was not re-read; <b>to verify</b> a citation that could not be verified, with what is missing; <b>published (second hand)</b> as reported by a secondary page; <b>figure</b> values read off a published figure, not from a table; <b>supplied</b> numbers supplied by the site author, not checked against the paper; <b>derived</b> own derivation from a mass balance or first principles; <b>memory</b> written from memory, not checked; <b>existence confirmed</b> the reference exists (title, year), its content was not read; <b>classical</b> standard method, reference still to add; <b>on the page</b> the rule or default is shown and editable in the tool itself. A reference is listed only when its existence was confirmed; when only the record is known, the details are left out rather than guessed.</p>'}
+  /*checked*/h+='<h2>Compared with measurements?</h2><p>13 points of 13 read on a clean scan, 4 of 15 on a faint one, where the others must be clicked. <a href="../case-studies/does-it-work/#one-test-each">The test, with its limits</a>.</p>';if(D.validation&&D.validation.length)h+='<h2>All the checks, of the code and against data</h2><ul>'+D.validation.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  if(D.limits&&D.limits.length)h+='<h2>Limits and not implemented</h2><ul>'+D.limits.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  h+=`<p class="rgleg">Last updated ${D.date||'12 October 2026'}.</p></div>`;
+  const box=document.createElement('div');box.id='rgm';box.innerHTML=h;document.body.appendChild(box);
+  const top=document.querySelector('.top'),btn=document.createElement('button');btn.type='button';btn.className='rgm-btn';btn.textContent='Method & sources';
+  const bar=top&&top.querySelector('.bar'),back=top&&Array.from(top.children).find(e=>e.tagName==='A');
+  if(bar)bar.appendChild(btn);else if(top)top.insertBefore(btn,back||null);else{btn.style.cssText='position:fixed;right:10px;top:10px;z-index:50;background:#4a5a4e';document.body.appendChild(btn)}
+  function set(on){box.classList.toggle('on',on);btn.classList.toggle('on',on);btn.textContent=on?'← Back to the tool':'Method & sources';
+    if(on){const r=top?top.getBoundingClientRect():{bottom:0};box.style.top=Math.max(0,Math.round(r.bottom))+'px';box.scrollTop=0}}
+  btn.onclick=()=>set(!box.classList.contains('on'));
+  // ---- Tools menu: switch between the tool pages without going back to the site
+  (function(){
+    const CAT=[['Workflow canvas',[['Workflow canvas','workflow']]],['0 · Prepare the data',[['LAS checker','las-checker'],['LAS merge','las-merge'],['Log predictor','logpred'],['ZMAP checker','zmap-checker'],['Plot digitizer','digitizer'],['Continuous map digitizer','mapdigitizer'],['Discrete map digitizer','discretemap'],['Well-log digitizer','logdigitizer']]],['1 · Stratigraphic and depositional framework',[['Log correlation (DTW)','logcorr'],['Lithology from well logs','lithology'],['Petrophysics from LAS','petrophysics'],['Multimineral solver','multimineral'],['TR cycles','tr-cycles'],['Forward stratigraphic model','fsm'],['GDE map generator','gdemap3']]],['2 · Map the play',[['Map interpolation','gridding'],['Facies mapping','facies'],['Variogram','variogram'],['Grid attributes','gridattr']]],['3 · Source rock and charge',[['Rock-Eval QC','rockeval'],['Source rock potential','source'],['TOC from well logs','toclog'],['Biomarkers','biomarkers'],['Chromatogram','chromatogram'],['Gas isotopes','gasiso'],['Ternary diagram','ternary'],['PVT fluid behaviour','pvt']]],['4 · Burial, heat and timing',[['BHT correction','bht'],['Compaction fit','compaction'],['Burial history (1D)','burial'],['Sandstone diagenesis','diagenesis'],['Source rock kinetics','kinetics'],['Thermal maturity','maturity'],['Petroleum system events','psec']]],['5 · Prospect: volumes and risk',[['Distribution fitting','distfit'],['Fault seal','faultseal'],['Contact and well POS','wellpos'],['Gas volumetrics','gasvol'],['Oil volumetrics','risking#oil-volumes'],['Prospect risking','risking'],['POS map','posmap'],['Traps and drainage areas','drainage'],['CO2 storage capacity','co2'],['Geothermal doublet','geothermal']]],['6 · Portfolio and decision',[['Portfolio consolidation','portfolio'],['Decision tree & VOI','voi'],['Fiscal regimes','fiscal'],['MCDA AHP','mcda-ahp'],['MCDA PROMETHEE','mcda-promethee'],['Field development screening','fdp'],['Decline curve analysis','dca']]],['7 · Utilities',[['Colour-blind check','cvd'],['Convex & concave hulls','hull'],['Clustering','clustering']]]];
+    const top=document.querySelector('.top');if(!top)return;
+    const cur=(location.pathname.replace(/\/index\.html$/,'/').split('/').filter(Boolean).pop()||'');
+    const st=document.createElement('style');st.textContent=`
+.rgnav{position:relative;display:inline-block}
+.rgnav>button{font:inherit;font-size:.8rem;border:1px solid rgba(245,243,237,.55);background:transparent;color:#f5f3ed;border-radius:4px;padding:.2rem .6rem;cursor:pointer}
+.rgnav>button:hover,.rgnav>button[aria-expanded=true]{background:#f5f3ed;color:#4a5a4e;border-color:#f5f3ed}
+.rgnav .rgmenu{display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:80;background:#f5f3ed;color:#232220;border:1px solid #c9c4b6;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.22);padding:12px 14px;width:max-content;max-width:min(92vw,760px);font:13px/1.4 Inter,system-ui,sans-serif;columns:2 230px;column-gap:22px}
+.rgnav.on .rgmenu{display:block}
+.rgnav .rgmenu h3{font:600 .72rem Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:#5c5a52;margin:0 0 4px;break-after:avoid}
+.rgnav .rgmenu div{break-inside:avoid;margin-bottom:12px}
+.rgnav .rgmenu a{display:block;color:#232220;text-decoration:none;border:0;opacity:1;font-size:.84rem;padding:3px 6px;border-radius:4px}
+.rgnav .rgmenu a:hover{background:#e2ded3}
+.rgnav .rgmenu a.cur{background:rgba(74,90,78,.18);font-weight:600}
+.rgnav .rgmenu a.home{margin-bottom:10px;border-bottom:1px solid #c9c4b6;border-radius:0;column-span:all}
+@media(max-width:700px){.rgnav{position:static}.rgnav .rgmenu{position:fixed;left:8px;right:8px;top:56px;width:auto;max-width:none;columns:1;max-height:calc(100vh - 70px);overflow:auto}}`;
+    document.head.appendChild(st);
+    const w=document.createElement('span');w.className='rgnav';
+    const b=document.createElement('button');b.type='button';b.textContent='Tools ▾';b.setAttribute('aria-haspopup','true');b.setAttribute('aria-expanded','false');
+    const m=document.createElement('nav');m.className='rgmenu';m.setAttribute('aria-label','Tools');
+    m.innerHTML='<a class="home" href="../">← Back to the site</a>'+CAT.map(([c,l])=>'<div><h3>'+c+'</h3>'+l.map(([n,s])=>'<a href="../'+s.replace(/(#.*)?$/,'/$1')+'"'+(s===cur?' class="cur" aria-current="page"':'')+'>'+n+'</a>').join('')+'</div>').join('');
+    w.appendChild(b);w.appendChild(m);
+    const h1=top.querySelector('h1');if(h1&&h1.nextSibling)top.insertBefore(w,h1.nextSibling);else top.appendChild(w);
+    const set=on=>{w.classList.toggle('on',on);b.setAttribute('aria-expanded',on?'true':'false')};
+    b.onclick=e=>{e.stopPropagation();set(!w.classList.contains('on'))};
+    document.addEventListener('click',e=>{if(!w.contains(e.target))set(false)});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&w.classList.contains('on')){set(false);b.focus()}});
+  })();
+
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&box.classList.contains('on'))set(false)});
+  window.addEventListener('resize',()=>{if(box.classList.contains('on'))set(true)});
+})
+({"what":"Runs entirely in your browser: nothing you load leaves your machine. Extract data from a plot image: axis calibration (linear or log), manual points and automatic curve detection by colour.","method":["Axis calibration: two points on the X axis and two on the Y axis (ticks or grid lines) with their values; axes may be slightly rotated. Points are stored in image pixels, so re-calibrating updates every value. Without calibration the table shows pixel coordinates.","Automatic detection: pick the colour on the curve, set the tolerance until only the curve is highlighted, optionally restrict to a region, then extract. In Curve mode, by default only the pixels connected to the picked pixel are kept (8-neighbourhood widened by a gap you set, 2 px by default), so axes, text and other objects of the same colour are ignored; untick the option to keep every matching pixel. A curve cut by a gap wider than the setting, or touching another object of the same colour, needs a larger gap or a region.","Colour picking: the curve colour is the purest pixel in the 5 x 5 pixels around the click, i.e. the one farthest from the image background (the most frequent colour of the image; the median of the three farthest pixels, to resist noise). It is no longer the mean of the 3 x 3 pixels, which mixed a thin line with the background (a 2 px #c0392b line gave #d57a71).","Tracking in Curve mode: one point per column, starting at the picked pixel and going right then left. Runs of matching pixels separated by 2 px or less count as one segment. When a column holds several segments (crossing curves of the same colour, grid, text), the segment closest to the line fitted through the last six accepted points is taken (continuity prior) and the column is counted as ambiguous.","Checks after every extraction: the message gives the number of points, the share of the plot area covered by the mask and the size of one pixel in data units, and turns into a warning when the mask covers more than 4 % of the plot area, contains long straight lines (grid or axes of the same colour), when two consecutive points are more than 25 % of the plot height apart, when the points cover less than half of the plot width (plot = region, else the span of the X calibration points), when columns hold several candidate segments, or when the tolerance was changed after the colour was picked. The points are still added (Ctrl+Z undoes them).","Export: values are rounded to a tenth of the pixel size (no 15-digit numbers); the CSV starts with # comment lines (calibration points and values, axis scales, colour, tolerance, mode and step of each extraction; the Calibration header box removes them) and a JSON file with the same information can be downloaded. Copy never adds the header.","Loading an image: a file that is not an image, or cannot be decoded, clears the previous image, points, mask and calibration and shows the error; a new image also resets the calibration points (they were positions in the previous image).","Export: the default is ‘All datasets’ (a dataset column is added); choose ‘Active dataset’ for the current one only.","Editing: click to add a point, drag to move it, Delete removes it, arrows nudge it (Shift = 10 px), Ctrl+Z undoes."],"sources":[["Axis calibration: two points per axis, the two axis lines meet at the origin, a point is expressed in the (possibly oblique) basis of the two axes; log axes are linear in log10 of the value","Derived by the page's author (an affine map fixed by four points); no publication","derived"],["Background on 2D affine transformations and their estimation","Hartley, R. & Zisserman, A. (2004), Multiple View Geometry in Computer Vision, 2nd ed., Cambridge University Press, doi:10.1017/CBO9780511811685 (chapter and section not checked)","published (metadata verified)"],["Automatic detection by colour: pixel kept when its Euclidean RGB distance to the picked colour is below the tolerance","Choice of the page's author; the distance is not a perceptual one (for a perceptual difference see CIE 1976 L*a*b* in CIE (2018), CIE 015:2018 Colorimetry, 4th edition, International Commission on Illumination, Vienna, doi:10.25039/TR.015.2018, metadata verified, not used here)","on the page (no publication)"],["Curve mode: keep the pixels connected to the picked pixel (8-neighbourhood widened by a gap)","Rosenfeld, A. & Pfaltz, J. L. (1966), Sequential operations in digital picture processing, Journal of the ACM 13(4), 471-494, doi:10.1145/321356.321357; Rosenfeld, A. (1970), Connectivity in digital pictures, Journal of the ACM 17(1), 146-160, doi:10.1145/321556.321570. The classical definition of digital connectivity; the page's gap widening is the author's","published (metadata verified)"]],"validation":["Regression test scripts/digitizer_test.mjs on synthetic charts (anti-aliased 1, 2 and 6 px lines, JPEG-like noise and chroma blur, grid, light line on dark background, two same-colour curves crossing steeply): picked colour within 25 RGB units of the true colour for a 2 px line, mean error below 1.5 px at tolerance 40 to 80 on a 1 px line, below 2 px on a JPEG-like 2 px line, the right curve kept through crossings, and a warning in every case of a wrong tolerance (mask covering the plot, grid in the mask, too few points). This is a self-consistency check on drawn images, not a comparison with another digitizer.","What changed on 26 November 2026 (numbers you may see differ from earlier versions): the picked colour is purer, so the same tolerance now matches thin lines better; exported values are rounded to a tenth of a pixel instead of printed as 15-digit numbers; merged segments in a column are one point."],"limits":["Curve mode gives one point per column (the centre of the matching segment), which is a poor description of near-vertical or multi-valued curves (loops, steps): use Scatter mode or click the points.","Two curves of the same colour that cross or touch cannot be separated reliably: the tracker follows the previous slope and counts the ambiguous columns, but after a crossing at a shallow angle it can still switch; check the result and use different regions or manual points.","JPEG images blur colours and add noise: the colour match needs a larger tolerance, which raises the risk of matching the background or grid; the checks warn but do not repair.","Accuracy is limited by the image resolution and by the placement of the calibration points.","The colour match is a Euclidean distance in RGB, not in a perceptual colour space: similar-looking colours may need a different tolerance.","Logarithmic axes need positive values; the calibration assumes each axis is linear (or logarithmic) between its two points."],"date":"26 November 2026"});
+</script>
+<p id="build-stamp" style="margin:0;padding:14px 12px 18px;text-align:center;font:11px/1.4 system-ui,sans-serif;color:#8a867b;letter-spacing:.02em">Last updated <time datetime="2026-12-26T16:01:04Z">2026-12-26 16:01 UTC</time><span id="build-size"></span> · <a href="../privacy/" style="color:inherit">Privacy</a></p><style>@media print{#build-stamp{display:none}}</style><script>(function(){var t=document.querySelector('#build-stamp time');if(!t)return;var d=new Date(t.getAttribute('datetime'));if(isNaN(d))return;try{t.textContent=d.toLocaleString(undefined,{year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}catch(e){}})();(function(){var s=document.getElementById('build-size');if(!s||!window.fetch)return;fetch('../' + 'site-size.json').then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.bytes>0)s.textContent=' \u00b7 '+(j.bytes/1e6).toFixed(1)+' MB'}).catch(function(){})})()</script></body></html>

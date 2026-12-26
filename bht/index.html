@@ -1,0 +1,647 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-5fV6/zPqNaac+W1RKL40jihx61pfcf/SDP/3RAkjJMo=' 'sha256-Zf/IGQzdTNGW3R7TJ/jDtvlk1+WaOxb349nARooCzBU=' 'sha256-w4Do7ZpVHVVoCSUnO9L2soaUTmkjK119EsTN4W3wURY=' 'sha256-ZuVR7FqnRYoPuGVaPeUlQ4ScaX+O3NhMbnLcpwB5Hg4=' 'sha256-iVGIhux+umUW5O1fgFIMnV1HZPc2top4UynsLcJafto=' 'sha256-jeFi25BDrxk4CGE+g8KX8uDojlrrHrMe52fb990xVjc=' 'sha256-WYiQK7CKEWvOba/1X0UcZgYx6n80DSRlT7/KYQdRuLg=' 'sha256-YoQ2oS4UXyKhR//pZuUGFzoSrQLKOwIrr45NTW6hxuc='; worker-src 'self' blob:; object-src 'none'; base-uri 'self'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BHT correction (Horner)</title>
+<link rel="canonical" href="https://RomainGiboreau.github.io/My_Website/bht/">
+<meta name="description" content="Bottom-hole temperature correction: Horner extrapolation, last-resort and Waples et al. corrections, and geothermal gradient. Runs entirely in your browser.">
+<link rel="stylesheet" href="../stylesheets/fonts.css">
+<link rel="stylesheet" href="../stylesheets/tool.css">
+<style>
+html{overflow-x:clip}
+
+:root{--bg:#eeece6;--card:#f5f3ed;--alt:#e2ded3;--fg:#232220;--mut:#5c5a52;--line:#c9c4b6;--acc:#4a5a4e;--acc2:#a8623a}
+html{color-scheme:light only}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,sans-serif}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;margin:0}
+.top{background:var(--acc);color:#f5f3ed;display:flex;gap:6px 24px;flex-wrap:wrap;align-items:baseline;justify-content:space-between;padding:12px 18px}
+.top h1{font-size:1.15rem;font-weight:700}
+.top a{color:#f5f3ed;opacity:.88;font-size:.85rem;text-decoration:none;border-bottom:1px solid rgba(245,243,237,.45)}
+.layout{display:grid;grid-template-columns:21.25rem minmax(0,1fr);gap:16px;padding:14px 16px 32px}
+.side{display:flex;flex-direction:column;gap:12px;min-width:0}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.panel h2{font-size:.95rem;font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:8px}
+.panel h2 .n{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--acc);color:#f5f3ed;font-size:.72rem}
+.hint{color:var(--mut);font-size:.78rem;margin:2px 0 8px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
+button,select,input[type=text],input[type=number]{font:inherit;font-size:.85rem;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:4px;padding:.3rem .55rem}
+button{cursor:pointer;background:var(--card)}
+button:hover{border-color:var(--acc)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#f5f3ed}
+button.on{background:var(--alt);border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+button:disabled{opacity:.5;cursor:default}
+.grid2{display:grid;grid-template-columns:auto 1fr 90px;gap:4px 8px;align-items:center;font-size:.82rem}
+.grid2 input{width:100%}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--line)}
+.dot.ok{background:var(--acc)}
+.stage{position:relative;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;height:max(430px,64vh);touch-action:none}
+canvas#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tools{position:absolute;left:8px;top:8px;display:flex;gap:6px;z-index:2}
+.tools button{background:rgba(245,243,237,.94)}
+#loupe{position:absolute;right:8px;top:8px;width:150px;height:150px;border:2px solid var(--acc);border-radius:6px;background:#fff;z-index:2;display:none;image-rendering:pixelated}
+.ro{position:absolute;left:8px;bottom:8px;background:rgba(245,243,237,.94);border:1px solid var(--line);border-radius:4px;padding:2px 8px;font-size:.78rem;color:var(--mut);z-index:2;font-variant-numeric:tabular-nums}
+.drop{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--mut);pointer-events:none;padding:24px}
+.drop b{font-family:"Space Grotesk",Inter,sans-serif;font-size:1.1rem;color:var(--fg)}
+.msg{font-size:.8rem;color:var(--mut);min-height:1.2em}
+.msg.err{color:var(--acc2)}
+.dpanel{margin-top:12px}
+.tw{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:6px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:.8rem;font-variant-numeric:tabular-nums}
+th,td{padding:3px 8px;text-align:right;border-bottom:1px solid var(--line)}
+th{position:sticky;top:0;background:#d6d1c2;font-family:"Space Grotesk",Inter,sans-serif;font-weight:600}
+tbody tr{cursor:pointer}tbody tr.sel{background:rgba(74,90,78,.16)}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.sw{display:inline-block;width:22px;height:22px;border-radius:4px;border:1px solid var(--line);vertical-align:middle;background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/8px 8px}
+label.inl{display:flex;gap:6px;align-items:center;font-size:.82rem}
+.note{color:var(--mut);font-size:.74rem;line-height:1.4;margin-top:10px}
+.panel h2{cursor:pointer;user-select:none;margin-bottom:0}
+.panel h2 .tt{margin-left:auto}
+.panel h2 .chev{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--mut);transition:transform .15s}
+.panel.collapsed h2 .chev{transform:rotate(-90deg)}
+.panel .body{margin-top:6px}
+.panel.collapsed .body{display:none}
+.tt{position:relative;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--mut);font:600 .68rem Inter,sans-serif;cursor:help;flex:none}
+.tt:hover,.tt:focus{border-color:var(--acc);color:var(--acc);outline:none}
+.tt::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);right:-6px;width:260px;padding:8px 10px;background:var(--fg);color:#f5f3ed;border-radius:6px;font:400 .76rem/1.4 Inter,sans-serif;text-align:left;white-space:normal;box-shadow:0 4px 14px rgba(0,0,0,.22);z-index:20;opacity:0;visibility:hidden;transition:opacity .12s;pointer-events:none}
+.tt:hover::after,.tt:focus::after{opacity:1;visibility:visible}
+.top .tt{background:transparent;border-color:rgba(245,243,237,.55);color:#f5f3ed}
+.top .tt:hover,.top .tt:focus{border-color:#fff;color:#fff}
+.top .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.top .bar select,.top .bar button{padding:.2rem .5rem;font-size:.8rem}
+.top .bar button.pri{background:#f5f3ed;color:var(--acc);border-color:#f5f3ed}
+.top .bar label{display:flex;gap:4px;align-items:center;font-size:.8rem}
+.top .bar .msg{color:#f5f3ed;opacity:.9;min-height:0;font-size:.78rem}
+.top{align-items:center}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+
+.stage{position:relative;height:max(520px,76vh)}
+.banner{pointer-events:none;position:absolute;left:50%;top:10px;transform:translateX(-50%);max-width:80%;z-index:3;background:var(--fg);color:#f5f3ed;border-radius:6px;padding:7px 14px;font-size:.84rem;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.banner.err{background:var(--acc2)}
+.panel h2{cursor:pointer;user-select:none;margin-bottom:0}
+.panel h2 .tt{margin-left:auto}
+.panel h2 .chev{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--mut);transition:transform .15s}
+.panel.collapsed h2 .chev{transform:rotate(-90deg)}
+.panel .body{margin-top:6px}.panel.collapsed .body{display:none}
+.tt{position:relative;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--mut);font:600 .68rem Inter,sans-serif;cursor:help;flex:none}
+.tt:hover,.tt:focus{border-color:var(--acc);color:var(--acc);outline:none}
+.tt::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);right:-6px;width:280px;padding:8px 10px;background:var(--fg);color:#f5f3ed;border-radius:6px;font:400 .76rem/1.4 Inter,sans-serif;text-align:left;white-space:normal;box-shadow:0 4px 14px rgba(0,0,0,.22);z-index:20;opacity:0;visibility:hidden;transition:opacity .12s;pointer-events:none}
+.tt:hover::after,.tt:focus::after{opacity:1;visibility:visible}
+.top .tt{background:transparent;border-color:rgba(245,243,237,.55);color:#f5f3ed}
+.top .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.top .bar button{padding:.2rem .5rem;font-size:.8rem}
+.top .bar button.pri{background:#f5f3ed;color:var(--acc);border-color:#f5f3ed}
+.top .bar label{display:flex;gap:4px;align-items:center;font-size:.8rem}
+.top .bar .msg{color:#f5f3ed;opacity:.9;min-height:0;font-size:.78rem}
+.top{align-items:center}
+.side{position:sticky;top:8px;align-self:start;max-height:calc(100vh - 16px);overflow-y:auto;padding-right:2px}
+textarea{width:100%;font:12px/1.35 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:4px;padding:6px;resize:vertical;white-space:pre}
+.pg{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:center;font-size:.82rem;margin:4px 0}.pg input,.pg select{width:100%}
+.g3{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:4px 8px;align-items:center;font-size:.82rem}.g3 input{width:100%}
+canvas.v{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:4px;margin-top:6px}
+table.cvt{width:100%;font-size:.76rem;margin-top:6px}table.cvt th,table.cvt td{padding:2px 5px;text-align:right}table.cvt th:first-child,table.cvt td:first-child{text-align:left}
+table.cvt tr.best td{background:rgba(74,90,78,.18);font-weight:600}table.cvt .err{color:var(--acc2);text-align:left}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}.side{position:static;max-height:none}}
+
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tabs button{padding:.35rem .9rem}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:12px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px 8px 8px;position:relative;min-width:0}
+.card h3{font:600 .86rem "Space Grotesk",Inter,sans-serif;margin:2px 4px 2px;display:flex;align-items:center;gap:6px}
+.card h3 .sp{margin-left:auto}
+.card h3 button{padding:.05rem .4rem;font-size:.72rem}
+.card canvas{width:100%;height:340px;display:block}
+.card.wide{grid-column:1/-1}.card.wide canvas{height:460px}
+.legend{display:flex;gap:4px 14px;flex-wrap:wrap;font-size:.8rem;margin:0 0 10px;color:var(--mut)}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;border:1px solid #232220;vertical-align:-1px;margin-right:4px}
+.legend i.x{border:none;background:none;width:auto;height:auto;font-style:normal;color:#9a968a;font-weight:700;margin-right:3px}
+.legend b{color:var(--fg);font-weight:600;margin-right:2px}.legend .lgsep{width:1px;background:var(--line);align-self:stretch}.legend i.grad{width:90px;height:10px;border-radius:3px;border:1px solid var(--line);vertical-align:-1px}.legend i.sq{border-radius:2px}.legend i.ln{width:20px;height:0;border:none;border-top:2px solid;border-radius:0;vertical-align:3px}
+.hint .tt::after,.tt.r::after{right:auto;left:-6px}.hint .tt{display:inline-grid;vertical-align:middle;margin-left:4px}
+#tip{position:fixed;z-index:50;pointer-events:none;background:var(--fg);color:#f5f3ed;border-radius:6px;padding:5px 9px;font-size:.76rem;line-height:1.35;display:none;max-width:300px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.chip{display:inline-block;padding:0 7px;border-radius:9px;font-size:.72rem;font-weight:600}
+.chip.ok{background:rgba(74,90,78,.2);color:#3a4a3e}.chip.warn{background:rgba(168,98,58,.2);color:#8a4e2c}.chip.masked{background:#e3dfd2;color:#5c5a52}.chip.excluded{background:#d8c9c2;color:#7a3a2a}
+.rules{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:start;font-size:.8rem}
+.rules .r{display:contents}.rules input[type=number]{width:62px;padding:.1rem .3rem}.rules select{padding:.1rem .2rem;font-size:.76rem}
+.rules .act{display:block;margin-top:2px}
+.sum{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 10px}.sum div{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:.8rem}.sum b{font:700 1.2rem "Space Grotesk",Inter,sans-serif;display:block}
+.tw.tall{max-height:62vh}
+td.l,th.l{text-align:left}
+.pane{display:none}.pane.on{display:block}
+.empty{padding:40px 16px;text-align:center;color:var(--mut)}
+/* Hints: the sticky sidebar scrolls (overflow-y:auto also clips x) and some "?" sit near the window edges, so the tt-fix script places every hint in fixed position inside the window */
+.tt.ttfix::after{position:fixed!important;left:var(--ttx)!important;right:auto!important;top:var(--tty)!important;bottom:auto!important;width:var(--ttw)!important;margin:0!important;z-index:60}
+</style><script data-goatcounter="https://romaingiboreau.goatcounter.com/count" async src="../javascripts/count.js"></script>
+<style id="rgm-start-css">
+/* SPDX-License-Identifier: MIT */
+/* Shared start screen and example menu (scripts/shared/start.css, synced into every tool page by scripts/sync_start.mjs). Do not edit inside a page. */
+.rgm-wrap{position:absolute;inset:0;z-index:20;background:var(--bg);overflow:auto;padding:0 0 12px}
+.rgm-empty{position:relative}
+.intro{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:28px 30px;max-width:900px}
+.intro h2{font:700 1.7rem/1.2 "Space Grotesk",Inter,sans-serif;margin:0 0 8px}
+.intro p{color:var(--mut);max-width:62ch;margin:0 0 18px}
+.intro .dz{border:2px dashed var(--line);border-radius:10px;padding:26px 18px;text-align:center;margin-bottom:22px}
+.intro .dz b{font:600 .95rem "Space Grotesk",Inter,sans-serif;color:var(--fg)}
+.intro .dz .dzn{color:var(--mut);font-size:.84rem}
+.intro .dz .row{justify-content:center;margin-top:10px}
+.intro .dz button{padding:.45rem 1rem;font-size:.9rem}
+.intro dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px 26px;margin:0}
+.intro dt{font:600 .9rem "Space Grotesk",Inter,sans-serif;margin-bottom:2px}
+.intro dd{margin:0;color:var(--mut);font-size:.82rem}
+body.dragging .intro .dz{border-color:var(--acc);background:rgba(74,90,78,.08)}
+.exsplit{display:inline-flex;vertical-align:middle}
+.exsplit>button:first-child{border-top-right-radius:0;border-bottom-right-radius:0}
+.exsplit>.excar{border-top-left-radius:0;border-bottom-left-radius:0;border-left-width:0;padding-left:.45rem;padding-right:.45rem;font-size:.7rem;line-height:1}
+.exmenu{position:fixed;z-index:1000;min-width:240px;max-width:340px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 22px rgba(0,0,0,.18);padding:4px;display:flex;flex-direction:column;text-align:left}
+.exmenu[hidden]{display:none}
+.exmenu button.exitem{display:block;width:100%;text-align:left;background:transparent;border:0;border-radius:6px;padding:6px 9px;font:inherit;color:var(--fg);cursor:pointer}
+.exmenu button.exitem:hover,.exmenu button.exitem:focus{background:var(--alt);outline:0}
+.exmenu .exitem b{display:block;font-weight:600;font-size:.84rem}
+.exmenu .exitem small{display:block;color:var(--mut);font-size:.74rem;line-height:1.3;margin-top:1px}
+.exmenu .extag{display:inline-block;margin-left:6px;padding:0 .4rem;border:1px solid var(--line);border-radius:999px;font-size:.66rem;font-weight:500;color:var(--mut);vertical-align:1px}
+.exmenu .exsep{font-size:.68rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);padding:6px 9px 2px}
+</style><script id="rgm-start">
+// SPDX-License-Identifier: MIT
+// Shared start screen and example menu (scripts/shared/start.js, synced into every tool page by scripts/sync_start.mjs). Do not edit inside a page.
+// RGM.examples(button, list): one example -> the button runs it; several -> the same button runs list[0] (the default) and a caret opens the menu of all.
+//   list item: {label, desc, tag, run}.   RGM.startCard(cfg): the card as a DOM node.   RGM.start(cfg): card laid over the page's main area while cfg.has() is false.
+//   cfg: {title, lead, drop, note, choose (function, or id of an <input type=file>, or null), chooseLabel, examples, exLabel, blocks:[[title,text]], has, host, sideExample (button id)}
+(function(){
+  var W=window.RGM=window.RGM||{};
+  function el(t,c,h){var e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e}
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  var menu=null,menuFor=null;
+  function closeMenu(){if(menu){menu.hidden=true;menuFor=null}}
+  function openMenu(anchor,list){
+    if(!menu){menu=el('div','exmenu');menu.hidden=true;menu.setAttribute('role','menu');document.body.appendChild(menu)}
+    if(menuFor===anchor&&!menu.hidden){closeMenu();return}
+    menu.innerHTML='';var group=null;
+    list.forEach(function(it){
+      if(it.group&&it.group!==group){group=it.group;menu.appendChild(el('div','exsep',esc(group)))}
+      var b=el('button','exitem','<b>'+esc(it.label)+(it.tag?'<span class="extag">'+esc(it.tag)+'</span>':'')+'</b>'+(it.desc?'<small>'+esc(it.desc)+'</small>':''));
+      b.type='button';b.setAttribute('role','menuitem');b.onclick=function(){closeMenu();it.run()};menu.appendChild(b)});
+    menu.hidden=false;menuFor=anchor;
+    var r=anchor.getBoundingClientRect(),vw=document.documentElement.clientWidth,vh=window.innerHeight;
+    var w=menu.offsetWidth,h=menu.offsetHeight,x=Math.min(Math.max(8,r.left),vw-w-8),y=r.bottom+4;
+    if(y+h>vh-8)y=Math.max(8,r.top-4-h);
+    menu.style.left=x+'px';menu.style.top=y+'px';
+    var f=menu.querySelector('button');if(f)f.focus()}
+  document.addEventListener('click',function(e){if(menu&&!menu.hidden&&!menu.contains(e.target)&&!(e.target.closest&&e.target.closest('.exsplit')))closeMenu()});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')closeMenu()});
+  addEventListener('resize',closeMenu);
+  W.examples=function(btn,list){
+    if(typeof btn==='string')btn=document.getElementById(btn);
+    if(!btn||!list||!list.length)return btn;
+    btn.type='button';
+    btn.onclick=function(){closeMenu();list[0].run()};
+    if(list.length<2)return btn;
+    var old=btn.parentNode;if(old.className==='exsplit'){old.parentNode.insertBefore(btn,old);old.remove()}   // called twice on one button (page, then start card): the last list replaces the first
+    var wrap=el('span','exsplit');btn.parentNode.insertBefore(wrap,btn);wrap.appendChild(btn);
+    var car=el('button','excar','▾');car.type='button';car.title='Choose an example';car.setAttribute('aria-label','Choose an example');car.setAttribute('aria-haspopup','true');
+    car.onclick=function(e){e.stopPropagation();openMenu(wrap,list)};wrap.appendChild(car);
+    btn.title=(btn.title?btn.title+' — ':'')+'default example: '+list[0].label;
+    return wrap};
+  // Replaces a <select> of named examples (first option = placeholder) by the same button + menu; picking runs the page's own change handler.
+  W.examplesFromSelect=function(sel){
+    if(typeof sel==='string')sel=document.getElementById(sel);
+    if(!sel)return;
+    var list=[].slice.call(sel.options).filter(function(o){return o.value!==''}).map(function(o){return{label:o.textContent,run:function(){sel.value=o.value;sel.dispatchEvent(new Event('change'))}}});
+    var b=el('button','','Example');b.id=sel.id+'Btn';b.title='Load an example';sel.parentNode.insertBefore(b,sel);sel.hidden=true;sel.style.display='none';
+    return W.examples(b,list)};
+  function chooseFn(c){if(typeof c==='function')return c;if(typeof c==='string')return function(){var i=document.getElementById(c);if(i)i.click()};return null}
+  W.startCard=function(cfg){
+    var s=el('section','intro rgm-start');
+    s.appendChild(el('h2','',esc(cfg.title)));
+    if(cfg.lead)s.appendChild(el('p','',esc(cfg.lead)));
+    var dz=el('div','dz');
+    dz.appendChild(el('b','',esc(cfg.drop||'Drop files here')));
+    if(cfg.note)dz.appendChild(el('div','dzn',esc(cfg.note)));
+    var row=el('div','row'),ch=chooseFn(cfg.choose);
+    if(ch){var b=el('button','pri',esc(cfg.chooseLabel||'Choose files…'));b.type='button';b.onclick=ch;row.appendChild(b)}
+    if(cfg.examples&&cfg.examples.length){var e=el('button','',esc(cfg.exLabel||'Try the example'));row.appendChild(e);W.examples(e,cfg.examples)}
+    if(row.childNodes.length)dz.appendChild(row);
+    s.appendChild(dz);
+    if(cfg.blocks&&cfg.blocks.length){var dl=el('dl');cfg.blocks.forEach(function(b){dl.appendChild(el('div','','<dt>'+esc(b[0])+'</dt><dd>'+esc(b[1])+'</dd>'))});s.appendChild(dl)}
+    return s};
+  W.start=function(cfg){
+    var host=typeof cfg.host==='string'?document.querySelector(cfg.host):(cfg.host||document.querySelector('main'));
+    if(!host)return;
+    if(cfg.sideExample!==false&&cfg.examples){var sb=document.getElementById(cfg.sideExample||'bExample');if(sb){sb.textContent='Example';sb.classList.remove('pri');W.examples(sb,cfg.examples)}}
+    var wrap=el('div','rgm-wrap');wrap.appendChild(W.startCard(cfg));host.appendChild(wrap);
+    var last=null;
+    function sync(){var e=!cfg.has();if(e===last)return;last=e;wrap.hidden=!e;host.classList.toggle('rgm-empty',e);host.style.minHeight=e?(wrap.firstChild.offsetHeight+12)+'px':''}
+    var q=0;function later(){if(!q)q=requestAnimationFrame(function(){q=0;sync()})}
+    new MutationObserver(later).observe(document.body,{childList:true,subtree:true,characterData:true});
+    document.addEventListener('change',later,true);document.addEventListener('click',function(){setTimeout(sync,0);later()},true);
+    if(window.ResizeObserver)new ResizeObserver(function(){if(!wrap.hidden)host.style.minHeight=(wrap.firstChild.offsetHeight+12)+'px'}).observe(wrap.firstChild);
+    sync();W.startSync=sync;return wrap};
+  addEventListener('dragover',function(){document.body.classList.add('dragging')});
+  addEventListener('dragleave',function(e){if(!e.relatedTarget)document.body.classList.remove('dragging')});
+  addEventListener('drop',function(){document.body.classList.remove('dragging')});
+})();
+</script><script id="rgm-a11y">
+// SPDX-License-Identifier: MIT
+/* Accessible names for form controls. Source of truth for the <script id="rgm-a11y"> block copied into the tool pages by scripts/sync_a11y.mjs.
+   Every input / select / textarea that has no accessible name (no <label>, aria-label, aria-labelledby or title) gets an aria-label (data-a11y="auto"), taken from
+   its context: table column header + row label, else the text just before it, else the text of its container, else its placeholder, else its id.
+   Nothing visible changes. Controls created later by the page (tables rebuilt with innerHTML) are handled by a MutationObserver. */
+(function(){
+var SKIP={hidden:1,button:1,submit:1,reset:1,image:1};
+function clean(s){return(s||'').replace(/\s+/g,' ').replace(/[?:*]+\s*$/,'').trim()}
+function own(el){ // visible text of el without its controls, hints ("?"), scripts and styles
+  var c=el.cloneNode(true),k=c.querySelectorAll('select,textarea,input,button,script,style,.tt,svg,canvas,option');
+  for(var i=0;i<k.length;i++)k[i].parentNode.removeChild(k[i]);
+  return clean(c.textContent);
+}
+function named(e){
+  if((e.getAttribute('aria-label')||'').trim()||e.getAttribute('aria-labelledby')||(e.title||'').trim())return true;
+  return !!(e.labels&&e.labels.length&&[].some.call(e.labels,function(l){return clean(l.textContent)}));
+}
+function before(e){ // text of the previous siblings, nearest first, stopping at another control
+  var n=e.previousSibling,t='';
+  while(n){
+    if(n.nodeType===3)t=n.textContent+t;
+    else if(n.nodeType===1){
+      if(/^(INPUT|SELECT|TEXTAREA|BUTTON|BR|TABLE)$/.test(n.tagName)&&clean(t))break;
+      if(/^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(n.tagName)){n=n.previousSibling;continue}
+      t=own(n)+' '+t;
+    }
+    if(clean(t))break;
+    n=n.previousSibling;
+  }
+  return clean(t);
+}
+function cellName(e){
+  var td=e.closest('td,th'),tr=td&&td.parentNode,tb=tr&&tr.closest('table');
+  if(!td||!tb)return '';
+  var idx=0,c=td.previousElementSibling;while(c){idx+=c.colSpan||1;c=c.previousElementSibling}
+  var head='',rows=tb.tHead?tb.tHead.rows:[],hr=rows.length?rows[rows.length-1]:null;
+  if(!hr&&tb.rows.length&&tb.rows[0]!==tr&&tb.rows[0].querySelector('th'))hr=tb.rows[0];
+  if(hr){var p=0;for(var i=0;i<hr.cells.length;i++){var w=hr.cells[i].colSpan||1;if(idx>=p&&idx<p+w){head=own(hr.cells[i]);break}p+=w}}
+  var row='',f=tr.cells[0];
+  if(f&&f!==td){row=own(f);if(!row){var fi=f.querySelector('input[type=text],input:not([type]),select');if(fi)row=clean(fi.value||(fi.selectedOptions&&fi.selectedOptions[0]&&fi.selectedOptions[0].text))}}
+  var own1=td.children.length===1?'':before(e);
+  return clean([head,own1,row?'(row '+row+')':''].filter(Boolean).join(' '));
+}
+function nameOf(e){
+  var s=cellName(e);if(s)return s;
+  s=before(e);if(s)return s;
+  if(e.type==='checkbox'||e.type==='radio'){var a=e.nextSibling;s=a&&a.nodeType===3?clean(a.textContent):'';if(s)return s}
+  for(var p=e.parentElement,d=0;p&&d<3&&p!==document.body;p=p.parentElement,d++){s=own(p);if(s&&s.length<=70)return s}
+  if(e.placeholder)return clean(e.placeholder);
+  if(e.type==='file')return 'Open file';
+  return e.id||e.name||e.type||e.tagName.toLowerCase();
+}
+function run(root){
+  var a=(root||document).querySelectorAll('input,select,textarea');
+  for(var i=0;i<a.length;i++){var e=a[i];
+    if(SKIP[e.type]||named(e))continue;
+    var s=nameOf(e);if(s.length>90)s=s.slice(0,87)+'…';
+    e.setAttribute('aria-label',s);e.setAttribute('data-a11y','auto');
+  }
+}
+var tm=0;function later(){clearTimeout(tm);tm=setTimeout(function(){run()},120)}
+function start(){run();new MutationObserver(later).observe(document.body,{childList:true,subtree:true})}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+window.RGA11Y={run:run};
+})();
+</script><script src="../javascripts/figexport.js" defer></script>
+</head><body>
+<div class="top"><h1>BHT correction (Horner)</h1>
+ <div class="bar"><span style="opacity:.85;font-size:.8rem">Export</span>
+  <button class="pri" id="bCsv" title="One line per depth: Horner extrapolated formation temperature, 95 % interval, sensitivity to the circulation time">Results CSV</button>
+  <button id="bPng">PNG</button><span class="msg" id="exportMsg"></span>
+  <span class="tt" tabindex="0" data-tip="Everything runs in your browser. Horner method (line source in an infinite medium): after circulation stops, T(Δt) = T_f − m·ln((t_c + Δt)/Δt), t_c the circulation time. Regressing T on this logarithm gives the undisturbed temperature T_f as the intercept. Needs two runs at one depth with different Δt (three for an uncertainty); assumes pure conduction, no fluid flow, known t_c. “Last resort” column: T<sub>eq</sub> = mean BHT + 33 °F (18.3 °C), stated uncertainty ±17 °F (±9 °C), from an unpublished memo quoted on a vendor page: indicative only. Waples et al. (2004, Petroleum Geoscience 10, 239–245; Gulf of Campeche, 3500–6500 m): T_true = T_surf + f·(T_meas − T_surf) − 0.001391·(Z − 4498), f = 1.32866·exp(−0.005289·TSC), TSC (h) = Δt of each run, averaged per depth; σ(f) = 0.10842·exp(−0.029·TSC). Both from the abstract (paper not read). The ± 2σ(f) column is 2σ(f)·(T_meas − T_surf): uncertainty of f alone, not the calibration scatter.">?</span></div>
+ <a href="https://romaingiboreau.github.io/My_Website/tools/">← All tools</a></div>
+<div class="layout">
+<aside class="side">
+ <section class="panel"><h2><span class="n">1</span>Data<i class="chev"></i></h2>
+  <div class="body"><textarea id="paste" rows="6" placeholder="Depth&#9;Dt&#9;T&#10;2000&#9;6&#9;68.2&#10;2000&#9;12&#9;70.1&#10;…" spellcheck="false"></textarea>
+  <input type="file" id="file" accept=".csv,.txt,.tsv,.dat,text/*" hidden>
+  <div class="row"><button class="pri" id="bOpen">Open file…</button><button id="bExample">Example</button></div>
+  <div class="pg"><span>Depth</span><select id="cz"></select><span>Δt</span><select id="cd"></select><span>BHT</span><select id="cT"></select><span>t<sub>c</sub></span><select id="cc"></select></div>
+  <div class="msg" id="dataMsg">No data yet.</div></div></section>
+ <section class="panel"><h2><span class="n">2</span>Units and parameters<span class="tt" tabindex="0" data-tip="Δt: time since the end of mud circulation at the moment of the measurement. t_c: circulation time before that; if your table has no t_c column, the value below is used for all points (a typical value is a few hours, but it is the main source of uncertainty: see the sensitivity table). Surface temperature is used only for the geothermal gradient fit.">?</span><i class="chev"></i></h2>
+  <div class="body"><div class="pg"><span>Time</span><select id="tu"><option value="1">hours</option><option value="0.0166667">minutes</option></select>
+  <span>Depth</span><select id="zu"><option value="1">m</option><option value="0.3048">ft</option></select>
+  <span>Temp.</span><select id="Tu"><option value="C">°C</option><option value="F">°F</option></select>
+  <span>Default t<sub>c</sub></span><input id="tc0" value="6">
+  <span>T surface (°C)</span><input id="T0" value="15"></div>
+  <div class="pg"><span>Gradient from</span><select id="gsrc"><option value="h">Horner T<sub>f</sub></option><option value="lr">last resort (unreliable)</option><option value="wp">Waples et al. 2004</option></select><span>Gradient fit</span><select id="gmode"><option value="free">free intercept</option><option value="fix">through T surface</option></select></div>
+  <div class="msg" id="runMsg"></div></div></section>
+</aside>
+<main>
+ <div class="legend" id="legend"></div>
+ <div class="cards">
+  <div class="card"><h3>Horner plot<span class="sp"></span><button data-png="c1">PNG</button></h3><canvas id="c1" style="position:static;height:380px"></canvas></div>
+  <div class="card"><h3>Formation temperature vs depth<span class="sp"></span><button data-png="c2">PNG</button></h3><canvas id="c2" style="position:static;height:380px"></canvas></div>
+ </div>
+ <div class="card" style="margin-top:12px"><h3>Results<span class="tt r" tabindex="0" data-tip="T_f: extrapolated undisturbed temperature (intercept) with its 95 % Student-t interval (needs ≥ 3 runs at that depth). Correction = T_f minus the temperature of the latest run (longest Δt). Last resort = mean BHT of the depth + 18.3 °C (unreliable, indicative only: no published basis, independent of depth). Waples values outside 3500–6500 m are marked ⚠. m: slope of the Horner line in °C per ln unit. The last three columns give T_f if the true circulation time were 0.5×, 1× or 2× the one used.">?</span></h3><div class="tw" id="resT"></div>
+  <div class="msg" id="gradMsg" style="margin:8px 4px 2px"></div></div>
+</main></div>
+
+<script id="bht-core">
+const toN=s=>{if(typeof s==='number')return s;s=String(s==null?'':s).trim().replace(/\u2212/g,'-').replace(/\s/g,'');if(s===''||/^(nan|na|n\/a|nd|null|-+)$/i.test(s))return NaN;
+  if(/^[-+]?\d{1,3}(\.\d{3})+,\d+$/.test(s))s=s.replace(/\./g,'').replace(',','.');else if(s.includes(',')&&!s.includes('.'))s=s.replace(',','.');
+  return /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(s)?+s:NaN};
+// ---- table parsing (tab, ;, , or whitespace separated; optional header and units row)
+function parseTable(text,minCols){
+  const lines=text.replace(/\r/g,'').split('\n').map(l=>l.replace(/\s+$/,'')).filter(l=>l.trim()&&!/^(#|\/\/)/.test(l.trim()));if(!lines.length)return{err:'Empty input.'};
+  const has=c=>lines.some(l=>l.includes(c));let sep;
+  if(has('\t'))sep='\t';else if(has(';'))sep=';';else if(!has(','))sep=/\s+/;
+  else{const mc=minCols||2,wsOk=lines.every(l=>l.trim().split(/\s+/).length>=mc),dec=lines.some(l=>/\d,\d{1,2}(?!\d)/.test(l));   // a comma is a delimiter unless the lines also split on whitespace and use a decimal comma (never split '100 0,55')
+    sep=(wsOk&&dec)?/\s+/:lines.every(l=>l.split(',').length>=mc)?',':/\s+/}
+  const split=l=>{if(sep===','||sep===';'){const o=[];let c='',q=false;for(const ch of l){if(ch==='"')q=!q;else if(ch===sep&&!q){o.push(c);c=''}else c+=ch}o.push(c);return o.map(s=>s.trim())}return l.split(sep).map(s=>s.trim().replace(/^"|"$/g,''))};
+  let rows=lines.map(split);const nc=Math.max(...rows.map(r=>r.length));if(nc<(minCols||2))return{err:`At least ${minCols||2} columns are needed.`};
+  const numFrac=r=>r.filter(s=>s!==''&&isFinite(toN(s))).length/Math.max(1,r.filter(s=>s!=='').length);
+  let head=null,units=null;if(numFrac(rows[0])<0.5){head=rows.shift();if(rows.length&&numFrac(rows[0])<0.34&&rows.length>1&&rows[0].every(s=>s===''||isNaN(toN(s)))){units=rows.shift()}}
+  const hasHead=!!head;
+  if(!head)head=Array.from({length:nc},(_,i)=>'col '+(i+1));while(head.length<nc)head.push('col '+(head.length+1));
+  rows=rows.map(r=>{while(r.length<nc)r.push('');return r});
+  return{head,hasHead,units,rows,nc,sep:sep===/\s+/?' ':sep}}
+const normName=s=>String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]/g,'');
+const gcol=(head,re,skip)=>head.findIndex((h,i)=>re.test(normName(h))&&!(skip||[]).includes(i));
+// two-sided 95 % Student t quantile: exact tabulated values for df 1-10, 12, 15, 20, 30; linear interpolation in 1/df between 30 and 120; 1.96 beyond
+const TT={1:12.706,2:4.303,3:3.182,4:2.776,5:2.571,6:2.447,7:2.365,8:2.306,9:2.262,10:2.228,12:2.179,15:2.131,20:2.086,30:2.042,120:1.980};
+function tcrit(df){if(df<1)return NaN;if(df>120)return 1.96;if(TT[df])return TT[df];const k=Object.keys(TT).map(Number).sort((a,b)=>a-b);let a=k[0],b=k[k.length-1];for(const v of k){if(v<=df)a=v;if(v>=df){b=v;break}}
+  return df>30?TT[a]+(TT[b]-TT[a])*(1/df-1/a)/(1/b-1/a):TT[a]+(TT[b]-TT[a])*(df-a)/(b-a)}
+// Waples, Pacheco & Vera (2004), Petroleum Geoscience 10, 239-245 (Gulf of Campeche, 3500-6500 m): Ttrue = Tsurf + f (Tmeas - Tsurf) - 0.001391 (Z - 4498), f = 1.32866 exp(-0.005289 TSC), TSC in h.
+// f and its uncertainty as printed in the abstract of the paper (text of the abstract): f = 1.32866 exp(-0.005289 TSC), sigma(f) = 0.10842 exp(-0.029 TSC), uncertainty in f = +/- 2 sigma.
+// The paper itself was not read. Only the uncertainty of f is propagated (half-width = 2 sigma(f) * (Tmeas - Tsurf), degC); the scatter of the calibration in depth is not.
+const waples=(Tm,z,tsc,Ts)=>Ts+1.32866*Math.exp(-0.005289*tsc)*(Tm-Ts)-0.001391*(z-4498);
+const waplesU=(Tm,tsc,Ts)=>2*0.10842*Math.exp(-0.029*tsc)*(Tm-Ts);   // +/- 2 sigma(f) * (Tmeas - Tsurf), degC
+const LR=33/1.8;   // 'last resort' offset: +33 degF = +18.3 degC (empirical, no peer-reviewed source: unpublished memo reported on a vendor page); stated uncertainty on Teq +/-17 degF = +/-9 degC
+const toC=(v,u)=>u==='F'?(v-32)*5/9:v;
+function ols(x,y){const n=x.length;let mx=0,my=0;for(let i=0;i<n;i++){mx+=x[i]/n;my+=y[i]/n}let sxx=0,sxy=0,syy=0;for(let i=0;i<n;i++){sxx+=(x[i]-mx)**2;sxy+=(x[i]-mx)*(y[i]-my);syy+=(y[i]-my)**2}
+  if(sxx<=1e-12)return null;const b=sxy/sxx,a=my-b*mx;let rss=0;for(let i=0;i<n;i++)rss+=(y[i]-a-b*x[i])**2;
+  const df=n-2,s=df>0?Math.sqrt(rss/df):NaN,sea=df>0?s*Math.sqrt(1/n+mx*mx/sxx):NaN,seb=df>0?s/Math.sqrt(sxx):NaN;
+  return{a,b,n,df,s,sea,seb,ci:df>0?tcrit(df)*sea:NaN,r2:syy>0?1-rss/syy:1}}
+// Horner extrapolation for one depth. pts: [{dt,T,tc}] in h and degC; tcScale multiplies every circulation time (sensitivity test)
+function horner(pts,tcScale){const x=pts.map(p=>Math.log((p.tc*(tcScale||1)+p.dt)/p.dt)),y=pts.map(p=>p.T),f=ols(x,y);if(!f)return null;return{...f,x,y,Tf:f.a,m:-f.b}}
+function fitGrad(zs,Ts,T0,fix){const n=zs.length;if(n<2)return null;                 // z in km
+  if(fix){let szz=0,szT=0;for(let i=0;i<n;i++){szz+=zs[i]*zs[i];szT+=zs[i]*(Ts[i]-T0)}const g=szT/szz;let rss=0;for(let i=0;i<n;i++)rss+=(Ts[i]-T0-g*zs[i])**2;return{g,a:T0,se:n>1?Math.sqrt(rss/(n-1)/szz):NaN,n}}
+  const f=ols(zs,Ts);return f?{g:f.b,a:f.a,se:f.seb,n}:null}
+function guess(h,hasHead){if(hasHead===false)return[0,1,2,h.length>3?3:-1];   // no header: depth, Δt, BHT, optional t_c in this order
+  let z=gcol(h,/^(depth|prof|tvd|md|z)/);if(z<0)z=0;const d=gcol(h,/^(dt|deltat|time|tsincirc|timesince|hours|temps|t0)/,[z]),T=gcol(h,/^(bht|temp|t|tbht|tmes)/,[z,d]),c=gcol(h,/^(tc|circ|tcirc|circulation)/,[z,d,T]);return[z,d<0?(z===1?2:1):d,T<0?(z===2||d===2?3:2):T,c]}
+
+// ---- Waples domain, grouping with counted skips, plausibility checks
+const WAP_MIN=3500,WAP_MAX=6500;   // m, stated validity of Waples et al. (2004)
+const wapOut=z=>z<WAP_MIN||z>WAP_MAX;
+const SKIP_TXT={dt:'Δt ≤ 0 or non-numeric',T:'temperature missing or non-numeric',tc:'t_c ≤ 0 or non-numeric',z:'depth non-numeric'};
+function groupRows(rows,o){const m=new Map(),sk={dt:0,T:0,tc:0,z:0},first={};let bad=0,ri=0;
+  for(const r of rows){ri++;const dt=toN(r[o.cd])*o.tu,T=toC(toN(r[o.cT]),o.Tu),tc=o.cc>=0?toN(r[o.cc])*o.tu:o.tc0,z=o.cz>=0?toN(r[o.cz])*o.zu:0;
+    const why=!(dt>0)?'dt':!isFinite(T)?'T':!(tc>0)?'tc':!isFinite(z)?'z':null;
+    if(why){bad++;sk[why]++;const a=first[why]||(first[why]=[]);if(a.length<3)a.push(ri);continue}
+    const k=z.toFixed(2);if(!m.has(k))m.set(k,{z,pts:[]});m.get(k).pts.push({dt,T,tc})}
+  const why=Object.keys(sk).filter(k=>sk[k]).map(k=>`${sk[k]} ${SKIP_TXT[k]}${k==='tc'&&o.cc<0?' (no t_c column: set Default t_c > 0)':''} (data row ${first[k].join(', ')}${sk[k]>3?', …':''})`);
+  return{gr:[...m.values()].sort((a,b)=>a.z-b.z),bad,nread:rows.length,why}}
+// plausibility warnings (strings): temperature below surface temperature, aberrant gradient
+function plaus(res,grad,T0){const w=[];if(isFinite(T0)){const n=res.reduce((a,o)=>a+o.pts.filter(p=>p.T<T0).length,0);if(n)w.push(`${n} measurement(s) colder than the surface temperature (${+T0.toFixed(1)} °C): check the temperature unit, depths and T surface`);
+    const nf=res.filter(o=>o.h&&o.h.Tf<T0).length;if(nf)w.push(`${nf} Horner T_f colder than the surface temperature`)}
+  if(grad&&isFinite(grad.g)&&(grad.g<10||grad.g>80))w.push(`geothermal gradient ${+grad.g.toFixed(1)} °C/km is outside 10–80 °C/km: aberrant, check units, depths and T surface`);return w}
+</script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=v=>!isFinite(v)?'–':(Math.abs(v)>=1e5||(Math.abs(v)<1e-3&&v!==0))?v.toExponential(2):String(+v.toPrecision(5));
+const f3=v=>isFinite(v)?String(+v.toFixed(3)):'';
+function rng(seed){let s=seed>>>0;return()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+let banT=null;function banner(m,err){let b=$('banner');if(!b){b=document.createElement('div');b.id='banner';document.body.appendChild(b);b.style.cssText='position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:60;pointer-events:none;border-radius:6px;padding:7px 14px;font-size:.84rem;box-shadow:0 4px 14px rgba(0,0,0,.25);color:#f5f3ed;max-width:80%'}
+  b.textContent=m;b.style.background=err?'#a8623a':'#232220';b.style.display='block';clearTimeout(banT);banT=setTimeout(()=>{b.style.display='none'},err?9000:3500)}
+// download-begin
+function download(name,data,mime){const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type:mime||'text/plain;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+// download-end
+function copyText(t,ok){if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(()=>banner(ok||'Copied.'),()=>fallbackCopy(t,ok));else fallbackCopy(t,ok)}
+function fallbackCopy(t,ok){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');banner(ok||'Copied.')}catch(e){banner('Copy failed.',true)}a.remove()}
+const csvCell=(v,sep)=>{v=v==null?'':String(v);return(v.includes(sep)||v.includes('"')||v.includes('\n'))?'"'+v.replace(/"/g,'""')+'"':v};
+document.querySelectorAll('.panel>h2').forEach(h=>h.addEventListener('click',e=>{if(e.target.closest('.tt'))return;h.parentElement.classList.toggle('collapsed')}));
+// ---- plotting engine ----------------------------------------------------------------
+// ---- colour scales (same method as the burial page; every palette and ramp checked with a palette validator)
+// PAL: categorical palette (identity of groups / series) in a FIXED order, never cycled: beyond 8 entries the others share the grey
+// OTHER and are identified by the legend and the hover. Colour follows the entity (its index in the full list), not its rank on screen.
+const PAL=['#2a78d6','#eb6834','#1baf7a','#eda100','#e87ba4','#008300','#6250d6','#e34948'],OTHER='#9a968a';
+const catCol=i=>i>=0&&i<PAL.length?PAL[i]:OTHER;
+function oklch(L,C,h){const f=c=>{const a=c*Math.cos(h*Math.PI/180),b=c*Math.sin(h*Math.PI/180),l=(L+.3963377774*a+.2158037573*b)**3,m=(L-.1055613458*a-.0638541728*b)**3,q=(L-.0894841775*a-1.291485548*b)**3;
+  return[4.0767416621*l-3.3077115913*m+.2309699292*q,-1.2684380046*l+2.6097574011*m-.3413193965*q,-.0041960863*l-.7034186147*m+1.707614701*q]};
+  let c=C,v=f(c);for(let i=0;i<40&&!v.every(x=>x>=-1e-4&&x<=1+1e-4);i++){c*=.95;v=f(c)}
+  return'#'+v.map(x=>{x=Math.min(1,Math.max(0,x));x=x<=.0031308?12.92*x:1.055*x**(1/2.4)-.055;return Math.round(x*255).toString(16).padStart(2,'0')}).join('')}
+const rgba=(hex,a)=>`rgba(${parseInt(hex.slice(1,3),16)},${parseInt(hex.slice(3,5),16)},${parseInt(hex.slice(5,7),16)},${a})`;
+// ordered categories: one hue, lightness evenly stepped, light = low / shallow, dark = high / deep (2 to 9 steps; above 9 neighbours share a step)
+function ordRamp(n,h,C){const m=Math.max(1,Math.min(9,n)),r=Array.from({length:m},(_,i)=>oklch(m>1?.77-.52*i/(m-1):.5,C||.11,h==null?250:h));return i=>r[Math.min(m-1,Math.floor(i*m/Math.max(1,n)))]}
+function niceStep(r,n){const raw=r/n,p=Math.pow(10,Math.floor(Math.log10(raw))),m=raw/p;return(m<1.5?1:m<2.25?2:m<3.5?2.5:m<7.5?5:10)*p}
+function lin(lo,hi,n){const st=niceStep(hi-lo,n),a=Math.ceil(lo/st-1e-9)*st,t=[];for(let v=a;v<=hi+st*1e-9&&v+st>v;v+=st)t.push(+v.toPrecision(12));return t}
+function logt(lo,hi){const t=[];for(let e=Math.floor(Math.log10(lo));e<=Math.ceil(Math.log10(hi));e++)for(const m of[1,2,5]){const v=m*Math.pow(10,e);if(v>=lo*0.999&&v<=hi*1.001)t.push(v)}return t}
+const tickTxt=v=>(Math.abs(v)>=1e5||(Math.abs(v)<1e-2&&v!==0))?v.toExponential(0):String(+v.toPrecision(6));
+function tipEl(){let t=$('tip');if(!t){t=document.createElement('div');t.id='tip';document.body.appendChild(t)}return t}
+/* spec: {title, ylab, ylim, yrev, ylog, panels:[{xlab,xlim,xlog,pts:[{x,y,c,g(rey),info}],lines:[{x:[],y:[],c,w,dash,label}],vlines:[{v,c,label}],hlines:[{v,c,label}]}], sq(uare)} */
+function drawChart(cv,spec){
+  const dpr=window.devicePixelRatio||1,W=cv.clientWidth||600,H=cv.clientHeight||340;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.fillStyle='#fff';x.fillRect(0,0,W,H);
+  const P=spec.panels,np=P.length,L=58,R=10,T=spec.title?22:10,B=44,gap=np>1?10:0,pw=(W-L-R-gap*(np-1))/np,ph=H-T-B;
+  const fin=Number.isFinite;
+  // shared y range
+  let ys=[];for(const p of P){for(const q of p.pts)if(fin(q.y))ys.push(q.y);for(const l of p.lines||[])for(const v of l.y)if(fin(v))ys.push(v)}
+  let [y0,y1]=spec.ylim||[Math.min(...ys),Math.max(...ys)];if(!fin(y0)||!fin(y1)){y0=0;y1=1}if(Math.abs(y1-y0)<=1e-9*Math.max(Math.abs(y0),Math.abs(y1))){y0-=1;y1+=1}
+  if(!spec.ylim){const pd=(y1-y0)*0.04;if(spec.ylog){y0/=1.15;y1*=1.15}else{y0-=pd;y1+=pd}}
+  const fy=spec.ylog?Math.log10:v=>v,ya=fy(y0),yb=fy(y1),py=v=>spec.yrev?T+(fy(v)-ya)/(yb-ya)*ph:T+ph-(fy(v)-ya)/(yb-ya)*ph;
+  x.font='12px Inter,sans-serif';x.textBaseline='middle';cv._hits=[];
+  if(spec.title){x.fillStyle='#232220';x.font='600 12px "Space Grotesk",Inter,sans-serif';x.textAlign='left';x.fillText(spec.title,L,10)}
+  P.forEach((p,k)=>{
+    const ox=L+k*(pw+gap);let xs=[];for(const q of p.pts)if(fin(q.x))xs.push(q.x);
+    let [x0,x1]=p.xlim||[Math.min(...xs),Math.max(...xs)];if(!fin(x0)||!fin(x1)){x0=0;x1=1}if(Math.abs(x1-x0)<=1e-9*Math.max(Math.abs(x0),Math.abs(x1))){x0-=1;x1+=1}
+    if(!p.xlim){if(p.xlog){x0/=1.15;x1*=1.15}else{const pd=(x1-x0)*0.05;x0-=pd;x1+=pd}}
+    const fx=p.xlog?Math.log10:v=>v,xa=fx(x0),xb=fx(x1),px=v=>p.xrev?ox+pw-(fx(v)-xa)/(xb-xa)*pw:ox+(fx(v)-xa)/(xb-xa)*pw;
+    x.save();x.beginPath();x.rect(ox,T,pw,ph);x.clip();
+    // grid
+    const xt=p.xlog?logt(x0,x1):lin(x0,x1,Math.max(3,Math.floor(pw/70))),yt=spec.ylog?logt(y0,y1):lin(y0,y1,Math.max(3,Math.floor(ph/48)));
+    x.strokeStyle='#ece9df';x.lineWidth=1;x.beginPath();for(const t of xt){const u=Math.round(px(t))+.5;x.moveTo(u,T);x.lineTo(u,T+ph)}for(const t of yt){const u=Math.round(py(t))+.5;x.moveTo(ox,u);x.lineTo(ox+pw,u)}x.stroke();
+    for(const v of p.vlines||[]){const u=px(v.v);x.strokeStyle=v.c||'#a8623a';x.setLineDash([5,4]);x.beginPath();x.moveTo(u,T);x.lineTo(u,T+ph);x.stroke();x.setLineDash([]);if(v.label){x.fillStyle='#5c5a52';x.textAlign='left';x.fillText(v.label,u+3,T+9)}}
+    for(const v of p.hlines||[]){const u=py(v.v);x.strokeStyle=v.c||'#a8623a';x.setLineDash([5,4]);x.beginPath();x.moveTo(ox,u);x.lineTo(ox+pw,u);x.stroke();x.setLineDash([]);if(v.label){x.fillStyle='#5c5a52';x.textAlign='left';x.fillText(v.label,ox+3,u-7)}}
+    for(const l of p.lines||[]){x.strokeStyle=l.c||'#5c5a52';x.lineWidth=l.w||1.2;x.setLineDash(l.dash||[]);x.beginPath();let on=false,last=null,first=null;
+      for(let i=0;i<l.x.length;i++){if(!fin(l.x[i])||!fin(l.y[i])){on=false;continue}const a=px(l.x[i]),b=py(l.y[i]);if(on)x.lineTo(a,b);else x.moveTo(a,b);on=true;last=[a,b];if(!first)first=[a,b]}x.stroke();x.setLineDash([]);
+      if(l.label&&l.start&&first){x.fillStyle='#232220';x.textAlign='left';x.fillText(l.label,Math.max(first[0]+4,ox+4),Math.min(T+ph-8,first[1]-8))}else if(l.label&&last){x.fillStyle='#232220';x.textAlign='right';x.fillText(l.label,Math.min(last[0]-3,ox+pw-3),Math.max(T+8,last[1]-8))}}
+    // points: grey crosses first, then coloured
+    for(const q of p.pts){if(!q.g||!fin(q.x)||!fin(q.y))continue;const a=px(q.x),b=py(q.y);x.strokeStyle='#9a968a';x.lineWidth=1.3;x.beginPath();x.moveTo(a-3,b-3);x.lineTo(a+3,b+3);x.moveTo(a+3,b-3);x.lineTo(a-3,b+3);x.stroke();cv._hits.push({x:a,y:b,i:q.info})}
+    for(const q of p.pts){if(q.g||!fin(q.x)||!fin(q.y))continue;const a=px(q.x),b=py(q.y),r=q.r||4;x.beginPath();x.arc(a,b,r,0,7);x.fillStyle=q.c||'#4a5a4e';x.fill();x.lineWidth=q.ring?2:1;x.strokeStyle=q.ring||'#232220';x.stroke();cv._hits.push({x:a,y:b,i:q.info})}
+    x.restore();
+    x.strokeStyle='#8a8678';x.lineWidth=1;x.strokeRect(ox+.5,T+.5,pw,ph);
+    x.fillStyle='#5c5a52';x.textAlign='center';x.textBaseline='top';x.font='12px Inter,sans-serif';for(const t of xt){const u=px(t);if(u>=ox-1&&u<=ox+pw+1)x.fillText(tickTxt(t),u,T+ph+4)}
+    x.fillStyle='#232220';x.font='500 12px Inter,sans-serif';x.fillText(p.xlab||'',ox+pw/2,T+ph+22);
+    if(k===0){x.textAlign='right';x.textBaseline='middle';x.fillStyle='#5c5a52';x.font='12px Inter,sans-serif';for(const t of yt){const u=py(t);if(u>=T-1&&u<=T+ph+1)x.fillText(tickTxt(t),ox-5,u)}
+      x.save();x.translate(12,T+ph/2);x.rotate(-Math.PI/2);x.textAlign='center';x.fillStyle='#232220';x.font='500 12px Inter,sans-serif';x.fillText(spec.ylab||'',0,0);x.restore()}
+    x.textBaseline='middle'});
+  if(!cv._tip){cv._tip=true;cv.addEventListener('mousemove',e=>{const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;let best=null,bd=100;for(const h of cv._hits||[]){const d=(h.x-mx)**2+(h.y-my)**2;if(d<bd){bd=d;best=h}}
+      const t=tipEl();if(best&&best.i){t.innerHTML=best.i;t.style.display='block';t.style.left=Math.min(window.innerWidth-310,e.clientX+14)+'px';t.style.top=(e.clientY+14)+'px'}else t.style.display='none'});
+    cv.addEventListener('mouseleave',()=>{tipEl().style.display='none'})}}
+function pngOf(cv,name){cv.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)})}
+
+// ---- shared data-loading helpers (paste / open file / drag-and-drop) --------------------------------------------
+function wireData(loadText){
+  let pt;$('paste').addEventListener('input',()=>{clearTimeout(pt);pt=setTimeout(()=>{if($('paste').value.trim())loadText($('paste').value)},350)});
+  $('bOpen').onclick=()=>$('file').click();
+  const rd=f=>{const r=new FileReader();r.onload=()=>{$('paste').value=r.result.length>3e6?r.result.slice(0,3e6):r.result;loadText(r.result)};r.readAsText(f)};
+  $('file').onchange=e=>{const f=e.target.files[0];if(f)rd(f);e.target.value=''};
+  document.addEventListener('dragover',e=>e.preventDefault());document.addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)rd(f)})}
+function fillSel(ids,head,guess,none){const o=head.map((h,i)=>`<option value="${i}">${esc(h)}</option>`).join('');ids.forEach((id,k)=>{$(id).innerHTML=(none&&none[k]?'<option value="-1">— (none)</option>':'')+o;$(id).value=guess[k]})}
+// =====================================================================================
+//  BHT correction by the Horner method.  T(dt) = Tf - m ln((tc+dt)/dt); Tf = intercept of T vs x = ln((tc+dt)/dt) at x = 0.
+//  Units inside: time h, depth m, temperature degC.  OLS with Student-t interval on the intercept (n-2 degrees of freedom).
+// =====================================================================================
+const D={table:null,gr:[],res:[],grad:null};
+// ---- data
+function clearAll(){D.table=null;D.gr=[];D.res=[];D.grad=null;$('resT').innerHTML='';$('legend').innerHTML='';$('gradMsg').textContent='';$('runMsg').textContent='';for(const id of ['c1','c2']){const c=$(id),x=c.getContext('2d');x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height)}}
+function loadText(text){const t=parseTable(text,2);if(t.err){clearAll();$('dataMsg').textContent=t.err+' Previous data cleared.';$('dataMsg').className='msg err';return false}D.table=t;const g=guess(t.head,t.hasHead);fillSel(['cz','cd','cT','cc'],t.head,g,[1,0,0,1]);build();return true}
+function build(){const t=D.table;if(!t)return;const cz=+$('cz').value,cd=+$('cd').value,cT=+$('cT').value,cc=+$('cc').value,tu=+$('tu').value,zu=+$('zu').value,Tu=$('Tu').value,tc0=toN($('tc0').value)*tu;
+  const r=groupRows(t.rows,{cz,cd,cT,cc,tu,zu,Tu,tc0});D.gr=r.gr;D.bad=r.bad;
+  $('dataMsg').className='msg';$('dataMsg').textContent=`${r.nread} row(s) read, ${r.bad} skipped · ${D.gr.length} depth(s) · ${D.gr.reduce((a,g)=>a+g.pts.length,0)} measurements`+(r.bad?` · skipped: ${r.why.join('; ')}`:'');
+  if(!D.gr.length){D.res=[];D.grad=null;$('resT').innerHTML='';$('legend').innerHTML='';$('gradMsg').textContent='';$('runMsg').textContent='';for(const id of ['c1','c2']){const c=$(id),x=c.getContext('2d');x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height)}$('dataMsg').className='msg err';$('dataMsg').textContent=`No valid row: ${r.nread} row(s) read, all skipped${r.why.length?' · '+r.why.join('; '):''}. Previous results cleared.`;return}run()}
+function run(){const warn=[],zu=+$('zu').value,T0=toN($('T0').value);D.res=[];
+  for(const g of D.gr){const o={z:g.z,n:g.pts.length,pts:g.pts};o.wp=isFinite(T0)?g.pts.reduce((s,p)=>s+waples(p.T,g.z,p.dt,T0),0)/g.pts.length:NaN;o.wu=isFinite(T0)?g.pts.reduce((s,p)=>s+waplesU(p.T,p.dt,T0),0)/g.pts.length:NaN;o.lr=g.pts.reduce((s,p)=>s+p.T,0)/g.pts.length+LR;o.last=g.pts.reduce((a,p)=>p.dt>a.dt?p:a);o.tcs=[Math.min(...g.pts.map(p=>p.tc)),Math.max(...g.pts.map(p=>p.tc))];
+    const h=g.pts.length>=2?horner(g.pts):null;
+    if(!h){o.note=g.pts.length<2?'single run: no Horner extrapolation; only the unreliable last-resort value (indicative only)':'identical Δt: no extrapolation'}else{o.h=h;o.s=[0.5,1,2].map(k=>{const q=horner(g.pts,k);return q?q.Tf:NaN});
+      if(h.m<0)o.note='temperature decreases with Δt: check the data (m < 0)';
+      else if(h.df>0&&h.r2<0.9)o.note='poor linearity (R² < 0.9)';}
+    D.res.push(o)}
+  const ok=D.res.filter(o=>o.h&&o.h.m>=0);const n1=D.res.filter(o=>!o.h).length;
+  if(n1)warn.push(`${n1} depth(s) without extrapolation (need ≥ 2 runs with different Δt)`);if(D.res.some(o=>o.note&&o.h))warn.push('see the Note column');
+  D.grad=null;const src=$('gsrc').value,gs=src==='h'?ok:D.res.filter(o=>isFinite(src==='lr'?o.lr:o.wp));if(gs.length>=2)D.grad=fitGrad(gs.map(o=>o.z/1000),gs.map(o=>src==='lr'?o.lr:src==='wp'?o.wp:o.h.Tf),T0,$('gmode').value==='fix'&&isFinite(T0));D.gsrc=src;{const nw=D.res.filter(o=>wapOut(o.z)).length;if(nw)warn.push(`Waples et al. (2004) is calibrated for 3500–6500 m: ${nw} depth(s) outside, marked ⚠ in the table (extrapolated)`)}if(D.res.some(o=>!o.h))warn.push('last-resort values are unreliable (no published basis), indicative only');if(!isFinite(T0))warn.push('Waples correction needs T surface');
+  warn.push(...plaus(D.res,D.grad,T0));$('runMsg').className='msg'+(warn.length?' err':'');$('runMsg').textContent=warn.join(' · ');draw();table()}
+// ---- drawing
+// depths are ordered: one-hue blue ramp, light = shallow, dark = deep. Methods on the T-depth chart: categorical slots 2-4 (slot 1, blue, is the depth hue)
+const MC={h:PAL[1],wp:PAL[2],lr:PAL[3],out:'#d03b3b'};
+const pc=i=>ordRamp(D.res.length)(i),zU=()=>$('zu').selectedOptions[0].textContent,zf=z=>z/(+$('zu').value);
+function draw(){if(!D.res.length)return;const xs=[];D.res.forEach(o=>o.pts.forEach(p=>xs.push(Math.log((p.tc+p.dt)/p.dt))));const xm=Math.max(...xs,0.1)*1.08;
+  $('legend').innerHTML='<b>Depth</b>'+D.res.map((o,i)=>`<span><i style="background:${pc(i)}"></i>${fmt(zf(o.z))} ${zU()}</span>`).join('')+'<span class="lgsep"></span><b>T vs depth</b>'+
+    `<span><i class="x">×</i>latest measured</span><span><i style="background:${MC.h}"></i>Horner T<sub>f</sub></span><span><i style="background:${MC.wp}"></i>Waples 2004</span><span><i style="background:${MC.lr}"></i>last resort (unreliable)</span><span><i style="background:#fff;border:2px solid ${MC.out}"></i>⚠ outside 3500–6500 m</span>`+(D.grad?'<span><i class="ln" style="border-top:2px dashed #232220"></i>gradient fit</span>':'');
+  const pts=[],ln=[];D.res.forEach((o,i)=>{o.pts.forEach(p=>{const x=Math.log((p.tc+p.dt)/p.dt);pts.push({x,y:p.T,c:pc(i),info:`<b>${fmt(zf(o.z))} ${zU()}</b><br>Δt = ${fmt(p.dt)} h · t<sub>c</sub> = ${fmt(p.tc)} h<br>T = ${fmt(p.T)} °C`})});
+    if(o.h){ln.push({x:[0,xm],y:[o.h.Tf,o.h.Tf+o.h.b*xm],c:pc(i),w:1.4,dash:[5,3]});pts.push({x:0,y:o.h.Tf,c:'#fff',ring:pc(i),r:5,info:`<b>T<sub>f</sub> = ${fmt(o.h.Tf)} °C</b>${isFinite(o.h.ci)?` ± ${fmt(o.h.ci)} (95 %)`:''}<br>${fmt(zf(o.z))} ${zU()}`})}});
+  drawChart($('c1'),{ylab:'Bottom-hole temperature (°C)',panels:[{xlab:'ln((t_c + Δt)/Δt)  →  0 at thermal equilibrium',xlim:[0,xm],pts,lines:ln}]});
+  const ok=D.res.filter(o=>o.h&&o.h.m>=0),p2=[],l2=[];
+  D.res.forEach(o=>{const q=o.last;p2.push({x:q.T,y:zf(o.z),g:true,info:`measured (latest run) ${fmt(q.T)} °C`})});
+  D.res.forEach(o=>{if(isFinite(o.wp))p2.push({x:o.wp,y:zf(o.z),c:MC.wp,r:3.5,info:`Waples et al. 2004: ${fmt(o.wp)} °C${isFinite(o.wu)?` ± ${fmt(o.wu)} (2σ of f only)`:''}${wapOut(o.z)?'<br><b>⚠ outside the 3500–6500 m calibration domain: extrapolated</b>':''}`,ring:wapOut(o.z)?MC.out:undefined})});
+  D.res.forEach(o=>p2.push({x:o.lr,y:zf(o.z),c:MC.lr,r:3.5,info:`last resort: ${fmt(o.lr)} °C (mean BHT + 18.3 °C)<br><b>⚠ unreliable, indicative only (no published basis)</b>`}));
+  ok.forEach(o=>p2.push({x:o.h.Tf,y:zf(o.z),c:MC.h,info:`<b>T<sub>f</sub> = ${fmt(o.h.Tf)} °C</b>${isFinite(o.h.ci)?` ± ${fmt(o.h.ci)}`:''}<br>${fmt(zf(o.z))} ${zU()}`}));
+  if(D.grad){const z0=0,z1=Math.max(...ok.map(o=>o.z))/1000*1.05;l2.push({x:[D.grad.a,D.grad.a+D.grad.g*z1],y:[zf(0),zf(z1*1000)],c:'#232220',w:1.4,dash:[5,3]})}
+  const xs2=p2.map(p=>p.x),lo=Math.min(...xs2),hi=Math.max(...xs2);
+  drawChart($('c2'),{ylab:`Depth (${zU()})`,yrev:true,ylim:[0,Math.max(...p2.map(p=>p.y))*1.06],panels:[{xlab:'Temperature (°C)',xlim:[Math.min(lo,D.grad?D.grad.a:lo)-3,hi+3],pts:p2,lines:l2}]});
+  const g=D.grad;$('gradMsg').innerHTML=g?`Geothermal gradient from ${D.gsrc==='lr'?'last-resort T<sub>eq</sub> (unreliable)':D.gsrc==='wp'?'Waples T<sub>true</sub>':'Horner T<sub>f</sub>'} (${g.n} depths): <b>${fmt(g.g)} °C/km</b>${isFinite(g.se)?` ± ${fmt(g.se)} (1 s.e.)`:''}, T at surface ${$('gmode').value==='fix'?'fixed at':'extrapolated to'} ${fmt(g.a)} °C.`:'Geothermal gradient: needs T<sub>f</sub> at ≥ 2 depths.'}
+function table(){const f=v=>isFinite(v)?fmt(v):'–';
+  $('resT').innerHTML=`<table><thead><tr><th>Depth (${zU()})</th><th>runs</th><th>t<sub>c</sub> (h)</th><th>latest T (°C)</th><th>T<sub>f</sub> (°C)</th><th>± 95 %</th><th>correction (°C)</th><th>m (°C)</th><th>R²</th><th title="Mean BHT + 18.3 °C: no published basis, indicative only">last resort ⚠ unreliable, indicative only (°C)</th><th title="Valid for 3500–6500 m only">Waples 2004 (°C)</th><th>± 2σ(f) (°C)</th><th>T<sub>f</sub> t<sub>c</sub>×0.5</th><th>×1</th><th>×2</th><th>Note</th></tr></thead><tbody>`+D.res.map((o,i)=>{const h=o.h;
+   return `<tr><td><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${pc(i)};margin-right:5px"></i>${f(zf(o.z))}</td><td>${o.n}</td><td>${o.tcs[0]===o.tcs[1]?f(o.tcs[0]):f(o.tcs[0])+'–'+f(o.tcs[1])}</td><td>${f(o.last.T)}</td><td><b>${h?f(h.Tf):'–'}</b></td><td>${h?f(h.ci):'–'}</td><td>${h?f(h.Tf-o.last.T):'–'}</td><td>${h?f(h.m):'–'}</td><td>${h&&h.df>0?f(h.r2):'–'}</td><td style="color:#5c5a52;font-style:italic" title="unreliable, indicative only (no published basis)">⚠ ${f(o.lr)}</td>${wapOut(o.z)&&isFinite(o.wp)?`<td style="background:rgba(250,178,25,.2)" title="outside the 3500–6500 m calibration domain: extrapolated">⚠ ${f(o.wp)} (out of domain)</td><td style="background:rgba(250,178,25,.2)">⚠ ${f(o.wu)}</td>`:`<td>${f(o.wp)}</td><td>${f(o.wu)}</td>`}<td>${h?f(o.s[0]):'–'}</td><td>${h?f(o.s[1]):'–'}</td><td>${h?f(o.s[2]):'–'}</td><td>${o.note||''}</td></tr>`}).join('')+'</tbody></table>'}
+// ---- exports and events
+$('bCsv').onclick=()=>{if(!D.res.length)return;const f=v=>isFinite(v)?String(+v.toPrecision(8)):'';const L=[`depth_${zU()},n_runs,tc_h,T_latest_C,Tf_C,ci95_C,correction_C,m_C_per_ln,R2,last_resort_UNRELIABLE_indicative_only_C,Waples2004_C,Waples2004_2sigma_f_C,Waples2004_in_domain_3500_6500m,Tf_tc_x0.5,Tf_tc_x1,Tf_tc_x2,note`];
+  for(const o of D.res){const h=o.h;L.push([f(zf(o.z)),o.n,o.tcs[0]===o.tcs[1]?f(o.tcs[0]):f(o.tcs[0])+'-'+f(o.tcs[1]),f(o.last.T),h?f(h.Tf):'',h?f(h.ci):'',h?f(h.Tf-o.last.T):'',h?f(h.m):'',h&&h.df>0?f(h.r2):'',f(o.lr),f(o.wp),f(o.wu),(wapOut(o.z)?'NO (extrapolated)':'yes'),...(h?o.s.map(f):['','','']),csvCell(o.note||'')].join(','))}
+  download('horner_bht.csv',L.join('\n')+'\n','text/csv;charset=utf-8')};
+$('bPng').onclick=()=>pngOf($('c1'),'horner.png');document.addEventListener('click',e=>{const b=e.target.closest('[data-png]');if(b)pngOf($(b.dataset.png),b.dataset.png==='c1'?'horner.png':'tf_depth.png')});
+wireData(loadText);['cz','cd','cT','cc','tu','zu','Tu'].forEach(i=>$(i).addEventListener('change',build));['tc0','T0'].forEach(i=>$(i).addEventListener('input',()=>{clearTimeout(D.kt);D.kt=setTimeout(build,250)}));['gmode','gsrc'].forEach(i=>$(i).addEventListener('change',run));
+window.addEventListener('resize',()=>{clearTimeout(D.rt);D.rt=setTimeout(draw,150)});
+// ---- example (synthetic): geothermal gradient 30 degC/km from 15 degC at surface, Horner slope ~ 7 degC per ln unit, tc = 6 h, small noise
+function example(){const r=rng(5),L=['Depth (m)\tDt (h)\tBHT (°C)\ttc (h)'];
+  for(const [z,m] of [[2000,6.5],[2500,7.2],[3000,7.8],[3500,8.4]])for(const dt of [6,12,24]){const Tf=15+0.03*z,T=Tf-m*Math.log((6+dt)/dt)+(r()-0.5)*0.9;L.push(`${z}\t${dt}\t${T.toFixed(1)}\t6`)}
+  $('paste').value=L.join('\n');loadText($('paste').value)}
+$('bExample').onclick=example;
+window.DG={ols,horner,fitGrad,tcrit,waples};
+
+</script><script id="start-cfg">
+RGM.start({
+  title:'Is this bottom-hole temperature series ready to correct?',
+  lead:'Paste or drop the BHT measurements of a well (depth, time since circulation stopped, temperature). Each depth is extrapolated to the formation temperature with the Horner method, and a geothermal gradient is fitted.',
+  drop:'Drop a BHT table here', note:'CSV, tab or space separated — nothing is uploaded', choose:'file',
+  examples:[{label:'Synthetic well',desc:'Four depths, three runs each, 30 °C/km, tc = 6 h, small noise',run:example}],
+  has:()=>D.table,
+  blocks:[['Input','Depth, time since end of circulation (Δt), BHT and optionally the circulation time tc. Units are chosen on the left.'],
+   ['Corrections','Horner extrapolation per depth, the last-resort offset and the Waples et al. (2004) estimate, side by side.'],
+   ['Gradient','Geothermal gradient fitted on the corrected temperatures, with its uncertainty.']]});
+</script>
+<script id="tt-fix">
+// Hints ("?"): placed below (or above, when the window is too short below) their "?", inside the window, never cut by the scrolling sidebar.
+(function(){
+  function place(t){
+    var r=t.getBoundingClientRect(),vw=document.documentElement.clientWidth,vh=window.innerHeight,cs=getComputedStyle(t,'::after');
+    var px=(parseFloat(cs.paddingLeft)||0)+(parseFloat(cs.paddingRight)||0),py=(parseFloat(cs.paddingTop)||0)+(parseFloat(cs.paddingBottom)||0);
+    var w=Math.min(300,vw-16),x=r.right+6-w;if(x<8)x=Math.max(8,r.left-6);if(x+w>vw-8)x=Math.max(8,vw-8-w);
+    var s=t.style;s.setProperty('--ttx',x+'px');s.setProperty('--ttw',(w-px)+'px');s.setProperty('--tty',(r.bottom+6)+'px');t.classList.add('ttfix');
+    var h=parseFloat(getComputedStyle(t,'::after').height)+py;if(!(h>0))h=vh*0.4;
+    if(r.bottom+6+h>vh-8){var y=r.top-6-h;if(y<8)y=Math.max(8,vh-8-h);s.setProperty('--tty',y+'px')}
+  }
+  function on(e){var t=e.target&&e.target.closest?e.target.closest('.tt'):null;if(t)place(t)}
+  document.addEventListener('mouseover',on);document.addEventListener('focusin',on);
+  document.addEventListener('scroll',function(){var a=document.querySelectorAll('.tt.ttfix');for(var i=0;i<a.length;i++)if(a[i].matches(':hover,:focus'))place(a[i])},true);
+})();
+</script>
+<script id="rgm-js">
+/* rgm: shared "Method & sources" panel for the tool pages. Data object D = {what, method:[html], sources:[[item,source,status]], validation:[html], limits:[html]} */
+(function(D){
+  const css=`
+.rgm-btn{font:inherit;font-size:.8rem;border:1px solid rgba(245,243,237,.55);background:transparent;color:#f5f3ed;border-radius:4px;padding:.2rem .6rem;cursor:pointer;margin-left:8px}
+.rgm-btn:hover,.rgm-btn.on{background:#f5f3ed;color:#4a5a4e;border-color:#f5f3ed}
+#rgm{position:fixed;left:0;right:0;bottom:0;top:56px;overflow:auto;background:var(--bg,#eeece6);color:var(--fg,#232220);z-index:40;display:none;font:14px/1.5 Inter,system-ui,sans-serif}
+#rgm.on{display:block}
+#rgm .rgdoc{max-width:1000px;margin:0 auto;padding:18px 18px 70px}
+#rgm h2{font:600 1.15rem "Space Grotesk",Inter,sans-serif;margin:26px 0 8px}
+#rgm h2:first-child{margin-top:4px}
+#rgm p{max-width:82ch;margin:6px 0}
+#rgm ul{max-width:82ch;margin:6px 0 6px 20px;padding:0}
+#rgm li{margin:4px 0}
+#rgm table{width:100%;border-collapse:collapse;background:var(--card,#f5f3ed);border:1px solid var(--line,#c9c4b6);font-size:.84rem;margin:8px 0 14px}
+#rgm th,#rgm td{text-align:left;vertical-align:top;padding:6px 9px;white-space:normal;border-bottom:1px solid var(--line,#c9c4b6)}
+#rgm th{background:var(--alt,#e2ded3);position:static}
+#rgm td.rgst{white-space:normal;width:12em;min-width:9em}
+#rgm .rgchip{display:inline-block;padding:0 7px;border-radius:9px;font-size:.72rem;font-weight:600;background:#e3dfd2;color:#5c5a52}
+#rgm .rgchip.ok{background:rgba(74,90,78,.2);color:#3a4a3e}
+#rgm .rgchip.warn{background:rgba(168,98,58,.2);color:#8a4e2c}
+#rgm .rgleg{color:var(--mut,#5c5a52);font-size:.78rem;max-width:90ch}
+@media(max-width:700px){#rgm table{display:block;overflow-x:auto}}`;
+  const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
+  const chip=s=>{const l=String(s).toLowerCase(),c=l.startsWith('published')?'ok':(/^(supplied|memory)|not retrieved|to add|to complete|to verify/.test(l)?'warn':'');return `<span class="rgchip ${c}">${s}</span>`};
+  let h='<div class="rgdoc">';
+  h+=`<h2>What it does</h2><p>${D.what}</p>`;
+  if(D.method&&D.method.length)h+='<h2>Method</h2><ul>'+D.method.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  if(D.sources&&D.sources.length){h+='<h2>Sources and status</h2><table><thead><tr><th>Item</th><th>Source</th><th>Status</th></tr></thead><tbody>'+D.sources.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td class="rgst">${chip(r[2])}</td></tr>`).join('')+'</tbody></table>';
+    h+='<p class="rgleg">Status tags: <b>published (read)</b> the content for the number or method concerned was read in the publication or standard; <b>published (metadata verified)</b> the reference exists and its citation (authors, year, title, journal, volume, pages) was checked in Crossref or another scholarly metadata service, but its content was not re-read; <b>to verify</b> a citation that could not be verified, with what is missing; <b>published (second hand)</b> as reported by a secondary page; <b>figure</b> values read off a published figure, not from a table; <b>supplied</b> numbers supplied by the site author, not checked against the paper; <b>derived</b> own derivation from a mass balance or first principles; <b>memory</b> written from memory, not checked; <b>existence confirmed</b> the reference exists (title, year), its content was not read; <b>classical</b> standard method, reference still to add; <b>on the page</b> the rule or default is shown and editable in the tool itself. A reference is listed only when its existence was confirmed; when only the record is known, the details are left out rather than guessed.</p>'}
+  /*checked*/h+='<h2>Compared with measurements?</h2><p>On nine Alaskan tests, Horner removes the cold bias but not the scatter. <a href="../case-studies/does-it-work/#one-test-each">The test, with its limits</a>.</p>';if(D.validation&&D.validation.length)h+='<h2>All the checks, of the code and against data</h2><ul>'+D.validation.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  if(D.limits&&D.limits.length)h+='<h2>Limits and not implemented</h2><ul>'+D.limits.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  h+=`<p class="rgleg">Last updated ${D.date||'12 October 2026'}.</p></div>`;
+  const box=document.createElement('div');box.id='rgm';box.innerHTML=h;document.body.appendChild(box);
+  const top=document.querySelector('.top'),btn=document.createElement('button');btn.type='button';btn.className='rgm-btn';btn.textContent='Method & sources';
+  const bar=top&&top.querySelector('.bar'),back=top&&Array.from(top.children).find(e=>e.tagName==='A');
+  if(bar)bar.appendChild(btn);else if(top)top.insertBefore(btn,back||null);else{btn.style.cssText='position:fixed;right:10px;top:10px;z-index:50;background:#4a5a4e';document.body.appendChild(btn)}
+  function set(on){box.classList.toggle('on',on);btn.classList.toggle('on',on);btn.textContent=on?'← Back to the tool':'Method & sources';
+    if(on){const r=top?top.getBoundingClientRect():{bottom:0};box.style.top=Math.max(0,Math.round(r.bottom))+'px';box.scrollTop=0}}
+  btn.onclick=()=>set(!box.classList.contains('on'));
+  // ---- Tools menu: switch between the tool pages without going back to the site
+  (function(){
+    const CAT=[['Workflow canvas',[['Workflow canvas','workflow']]],['0 · Prepare the data',[['LAS checker','las-checker'],['LAS merge','las-merge'],['Log predictor','logpred'],['ZMAP checker','zmap-checker'],['Plot digitizer','digitizer'],['Continuous map digitizer','mapdigitizer'],['Discrete map digitizer','discretemap'],['Well-log digitizer','logdigitizer']]],['1 · Stratigraphic and depositional framework',[['Log correlation (DTW)','logcorr'],['Lithology from well logs','lithology'],['Petrophysics from LAS','petrophysics'],['Multimineral solver','multimineral'],['TR cycles','tr-cycles'],['Forward stratigraphic model','fsm'],['GDE map generator','gdemap3']]],['2 · Map the play',[['Map interpolation','gridding'],['Facies mapping','facies'],['Variogram','variogram'],['Grid attributes','gridattr']]],['3 · Source rock and charge',[['Rock-Eval QC','rockeval'],['Source rock potential','source'],['TOC from well logs','toclog'],['Biomarkers','biomarkers'],['Chromatogram','chromatogram'],['Gas isotopes','gasiso'],['Ternary diagram','ternary'],['PVT fluid behaviour','pvt']]],['4 · Burial, heat and timing',[['BHT correction','bht'],['Compaction fit','compaction'],['Burial history (1D)','burial'],['Sandstone diagenesis','diagenesis'],['Source rock kinetics','kinetics'],['Thermal maturity','maturity'],['Petroleum system events','psec']]],['5 · Prospect: volumes and risk',[['Distribution fitting','distfit'],['Fault seal','faultseal'],['Contact and well POS','wellpos'],['Gas volumetrics','gasvol'],['Oil volumetrics','risking#oil-volumes'],['Prospect risking','risking'],['POS map','posmap'],['Traps and drainage areas','drainage'],['CO2 storage capacity','co2'],['Geothermal doublet','geothermal']]],['6 · Portfolio and decision',[['Portfolio consolidation','portfolio'],['Decision tree & VOI','voi'],['Fiscal regimes','fiscal'],['MCDA AHP','mcda-ahp'],['MCDA PROMETHEE','mcda-promethee'],['Field development screening','fdp'],['Decline curve analysis','dca']]],['7 · Utilities',[['Colour-blind check','cvd'],['Convex & concave hulls','hull'],['Clustering','clustering']]]];
+    const top=document.querySelector('.top');if(!top)return;
+    const cur=(location.pathname.replace(/\/index\.html$/,'/').split('/').filter(Boolean).pop()||'');
+    const st=document.createElement('style');st.textContent=`
+.rgnav{position:relative;display:inline-block}
+.rgnav>button{font:inherit;font-size:.8rem;border:1px solid rgba(245,243,237,.55);background:transparent;color:#f5f3ed;border-radius:4px;padding:.2rem .6rem;cursor:pointer}
+.rgnav>button:hover,.rgnav>button[aria-expanded=true]{background:#f5f3ed;color:#4a5a4e;border-color:#f5f3ed}
+.rgnav .rgmenu{display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:80;background:#f5f3ed;color:#232220;border:1px solid #c9c4b6;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.22);padding:12px 14px;width:max-content;max-width:min(92vw,760px);font:13px/1.4 Inter,system-ui,sans-serif;columns:2 230px;column-gap:22px}
+.rgnav.on .rgmenu{display:block}
+.rgnav .rgmenu h3{font:600 .72rem Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:#5c5a52;margin:0 0 4px;break-after:avoid}
+.rgnav .rgmenu div{break-inside:avoid;margin-bottom:12px}
+.rgnav .rgmenu a{display:block;color:#232220;text-decoration:none;border:0;opacity:1;font-size:.84rem;padding:3px 6px;border-radius:4px}
+.rgnav .rgmenu a:hover{background:#e2ded3}
+.rgnav .rgmenu a.cur{background:rgba(74,90,78,.18);font-weight:600}
+.rgnav .rgmenu a.home{margin-bottom:10px;border-bottom:1px solid #c9c4b6;border-radius:0;column-span:all}
+@media(max-width:700px){.rgnav{position:static}.rgnav .rgmenu{position:fixed;left:8px;right:8px;top:56px;width:auto;max-width:none;columns:1;max-height:calc(100vh - 70px);overflow:auto}}`;
+    document.head.appendChild(st);
+    const w=document.createElement('span');w.className='rgnav';
+    const b=document.createElement('button');b.type='button';b.textContent='Tools ▾';b.setAttribute('aria-haspopup','true');b.setAttribute('aria-expanded','false');
+    const m=document.createElement('nav');m.className='rgmenu';m.setAttribute('aria-label','Tools');
+    m.innerHTML='<a class="home" href="../">← Back to the site</a>'+CAT.map(([c,l])=>'<div><h3>'+c+'</h3>'+l.map(([n,s])=>'<a href="../'+s.replace(/(#.*)?$/,'/$1')+'"'+(s===cur?' class="cur" aria-current="page"':'')+'>'+n+'</a>').join('')+'</div>').join('');
+    w.appendChild(b);w.appendChild(m);
+    const h1=top.querySelector('h1');if(h1&&h1.nextSibling)top.insertBefore(w,h1.nextSibling);else top.appendChild(w);
+    const set=on=>{w.classList.toggle('on',on);b.setAttribute('aria-expanded',on?'true':'false')};
+    b.onclick=e=>{e.stopPropagation();set(!w.classList.contains('on'))};
+    document.addEventListener('click',e=>{if(!w.contains(e.target))set(false)});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&w.classList.contains('on')){set(false);b.focus()}});
+  })();
+
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&box.classList.contains('on'))set(false)});
+  window.addEventListener('resize',()=>{if(box.classList.contains('on'))set(true)});
+})
+({"what":"Runs entirely in your browser: nothing you load leaves your machine. Horner extrapolation of bottom-hole temperatures, last-resort correction, Waples et al. correction and a geothermal gradient.","method":["Horner: T = Tf − m ln((tc + Δt)/Δt), intercept by least squares, Student-t interval on the intercept.","Last resort: Teq = BHT + 33 °F (18.3 °C), an empirical offset, with a stated uncertainty of ±17 °F (±9 °C). The offset and its uncertainty come from an unpublished internal memo reported on a vendor web page; they are not from a peer-reviewed publication and are kept only as an indicative, last-resort value, marked as unreliable (no published basis, independent of depth) in the table, the chart and the CSV export; it is the only value available for a depth with a single run (peer-reviewed discussions of empirical BHT corrections: Deming 1989; Agemar 2022).","Waples et al.: Ttrue = Tsurf + f (Tmeas − Tsurf) − 0.001391 (Z − 4498), Z in m, temperatures in °C, f = 1.32866 exp(−0.005289 TSC), TSC in h. Uncertainty of f: σ(f) = 0.10842 exp(−0.029 TSC), ±2σ. The page reports 2σ(f)·(Tmeas − Tsurf) as a half-width in °C (uncertainty of f only). Stated validity 3500–6500 m: depths outside it are marked ⚠ (colour, symbol and the words out of domain) in the table, with an orange ring on the chart and a Waples2004_in_domain_3500_6500m column in the CSV.","Data reading: a table without header is read as depth, Δt, BHT and an optional t_c; in a whitespace-separated table a comma is read as a decimal comma (never as a delimiter); the load message counts the rows read and skipped, by reason, with the first data rows concerned; a failed load clears the previous results. Plausibility warnings: measurements or T_f colder than the surface temperature, and a geothermal gradient outside 10–80 °C/km.","Geothermal gradient fit, with the gradient source chosen on the page (Horner, last resort or Waples)."],"sources":[["Horner extrapolation (T = Tf − m ln((tc + Δt)/Δt))","Horner, D. R. (1951), Pressure build-up in wells, Proc. Third World Petroleum Congress, The Hague, Section II (not indexed in Crossref or OpenAlex; volume and pages not verified). Peer-reviewed uses on temperature: Dowdle, W. L. and Cobb, W. M. (1975), Static formation temperature from well logs - an empirical method, Journal of Petroleum Technology 27(11), 1326–1330, doi 10.2118/5036-PA; Lachenbruch, A. H. and Brewer, M. C. (1959), Dissipation of the temperature effect of drilling a well in Arctic Alaska, U.S. Geological Survey Bulletin 1083-C, doi 10.3133/b1083c; Bullard, E. C. (1947), The time necessary for a borehole to attain temperature equilibrium, Monthly Notices of the Royal Astronomical Society, Geophysical Supplement 5, 127–130, doi 10.1111/j.1365-246X.1947.tb00348.x (the three citations checked in Crossref, not re-read)","published (metadata verified); Horner 1951 to verify (page numbers not retrieved)"],["Empirical BHT corrections, general review of the approach","Deming, D. (1989), Application of bottom-hole temperature corrections in geothermal studies, Geothermics 18(5–6), 775–786, doi 10.1016/0375-6505(89)90106-5; Agemar, T. (2022), Bottom hole temperature correction based on empirical correlation, Geothermics 99, 102296, doi 10.1016/j.geothermics.2021.102296 (both checked in Crossref; not read)","published (metadata verified)"],["Last-resort offset +33 °F (18.3 °C) and its ±17 °F (±9 °C)","No peer-reviewed source found. The values are reported on a vendor web page from an unpublished memo (983 DST/BHT pairs); they are kept as an indicative last-resort offset only","on the page (no publication)"],["Waples et al. correction: temperature equation, depth term, validity 3500–6500 m","Waples, D. W., Pacheco, J. and Vera, A. (2004), A method for correcting log-derived temperatures in deep wells, calibrated in the Gulf of Mexico, Petroleum Geoscience 10(3), 239–245, doi 10.1144/1354-079302-542 (citation checked in Crossref; abstract read, full text not read)","published (abstract read)"],["f = 1.32866 exp(−0.005289 TSC); σ(f) = 0.10842 exp(−0.029 TSC)","Abstract of the same paper (coefficients as printed there)","published (abstract read)"],["Depth-dependent correction for a single BHT per depth (not implemented)","Harrison, W. E., Luza, K. V., Prater, M. L. and Cheung, P. K. (1983), Geothermal resource assessment in Oklahoma, Oklahoma Geological Survey Special Publication 83-1 (a quadratic correction in depth for Oklahoma wells of 3000–10 000 ft, as described in later open papers; the equation and coefficients could not be read in any open source, so nothing from it is used; bibliographic data not verified in Crossref)","not implemented (equation not verified)"],["Earlier statistical correction of log-derived temperatures (context)","Waples, D. W. and Ramly, M. (2001), A statistical method for correcting log-derived temperatures, Petroleum Geoscience 7(3), 231–240, doi 10.1144/petgeo.7.3.231 (citation checked in Crossref; not read, not implemented)","published (metadata verified)"],["Student-t interval on the Horner intercept; least-squares geothermal gradient","Ordinary least squares; textbook statistics (derived, checked against scipy)","derived"],["TSC taken equal to Δt of each run, averaged per depth","Choice made on this page","on the page (no publication)"]],"validation":["scripts/bht_test.mjs: exact Horner recovery (Tf = 100, m = 8, tc = 5 h, Δt = 4, 8, 16 h), unit conversions (min, ft, °F), header-less and decimal-comma tables, skipped-row counts, Waples domain, plausibility checks.","Intercept, 95 % interval, slope, R² and gradient identical to scipy to 4 significant digits.","The Waples temperature and its ±2σ(f) column were recomputed independently in Python on the example (three depths, identical to 4 decimals); the coefficients are those of the abstract."],"limits":["A depth with a single run gets no Horner extrapolation. The constant last-resort offset is the only value available there and it is unreliable (no published basis, same +18.3 °C at every depth; on the synthetic example it gives 90.5 °C for a true 75 °C). The Harrison et al. (1983) depth-dependent correction is not implemented because its equation could not be verified in an open source.","The Waples et al. value is shown for depths outside 3500–6500 m but marked as extrapolated; it can be several tens of °C off there (89.1 °C for a true 75 °C at 2000 m on the example).","Only the abstract of Waples et al. was read, not the paper. The ± 2σ(f) column propagates the uncertainty of f only; the scatter of the calibration in depth and the choice TSC = Δt of each run (average per depth) are not included.","No correction based on the time since circulation other than Waples et al. (2004) is implemented."],"date":"26 November 2026"});
+</script>
+<p id="build-stamp" style="margin:0;padding:14px 12px 18px;text-align:center;font:11px/1.4 system-ui,sans-serif;color:#8a867b;letter-spacing:.02em">Last updated <time datetime="2026-12-26T16:01:04Z">2026-12-26 16:01 UTC</time><span id="build-size"></span> · <a href="../privacy/" style="color:inherit">Privacy</a></p><style>@media print{#build-stamp{display:none}}</style><script>(function(){var t=document.querySelector('#build-stamp time');if(!t)return;var d=new Date(t.getAttribute('datetime'));if(isNaN(d))return;try{t.textContent=d.toLocaleString(undefined,{year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}catch(e){}})();(function(){var s=document.getElementById('build-size');if(!s||!window.fetch)return;fetch('../' + 'site-size.json').then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.bytes>0)s.textContent=' \u00b7 '+(j.bytes/1e6).toFixed(1)+' MB'}).catch(function(){})})()</script></body></html>

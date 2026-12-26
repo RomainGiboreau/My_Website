@@ -1,0 +1,928 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-5fV6/zPqNaac+W1RKL40jihx61pfcf/SDP/3RAkjJMo=' 'sha256-Zf/IGQzdTNGW3R7TJ/jDtvlk1+WaOxb349nARooCzBU=' 'sha256-f5+ZRGy3QOkYFSn3bYljUi1k0srxYri6GBv7RYvUzHs=' 'sha256-G8x0q0vi2shmFrGBQP8uOKyfrGciPgdxP5FHM6lAu98=' 'sha256-jeFi25BDrxk4CGE+g8KX8uDojlrrHrMe52fb990xVjc=' 'sha256-mMdlW4KC++DInW9NMeOS3cZwbZX5Bg65DPMCix6Tb0s=' 'sha256-YoQ2oS4UXyKhR//pZuUGFzoSrQLKOwIrr45NTW6hxuc='; worker-src 'self' blob:; object-src 'none'; base-uri 'self'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ZMAP checker</title>
+<link rel="canonical" href="https://RomainGiboreau.github.io/My_Website/zmap-checker/">
+<meta name="description" content="QC of ZMAP+ grid files before loading: header, column-major data, fixed-width fields, value count, null markers, half-cell and swapped-axis geometry, with a corrected file. Runs entirely in your browser.">
+<link rel="stylesheet" href="../stylesheets/fonts.css">
+<link rel="stylesheet" href="../stylesheets/tool.css">
+<style>
+
+:root{--bg:#eeece6;--card:#f5f3ed;--alt:#e2ded3;--fg:#232220;--mut:#5c5a52;--line:#c9c4b6;--acc:#4a5a4e;--acc2:#a8623a}
+html{color-scheme:light only}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,sans-serif}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;margin:0}
+.top{background:var(--acc);color:#f5f3ed;display:flex;gap:6px 24px;flex-wrap:wrap;align-items:baseline;justify-content:space-between;padding:12px 18px}
+.top h1{font-size:1.15rem;font-weight:700}
+.top a{color:#f5f3ed;opacity:.88;font-size:.85rem;text-decoration:none;border-bottom:1px solid rgba(245,243,237,.45)}
+.layout{display:grid;grid-template-columns:21.25rem minmax(0,1fr);gap:16px;padding:14px 16px 32px}
+.side{display:flex;flex-direction:column;gap:12px;min-width:0}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.panel h2{font-size:.95rem;font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:8px}
+.panel h2 .n{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--acc);color:#f5f3ed;font-size:.72rem}
+.hint{color:var(--mut);font-size:.78rem;margin:2px 0 8px}
+/* sidebar tooltips open under their heading or hint, at the panel width, so the sidebar never clips them */
+.side .panel h2{position:relative}.side .panel h2 .tt{position:static}.side .panel h2 .tt::after{left:0;right:0;width:auto}
+.side .hint{position:relative}.side .hint .tt{position:static}.side .hint .tt::after{left:0;right:0;width:auto}
+.side .panel:last-child h2 .tt::after{top:auto;bottom:calc(100% + 6px)}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
+button,select,input[type=text],input[type=number]{font:inherit;font-size:.85rem;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:4px;padding:.3rem .55rem}
+button{cursor:pointer;background:var(--card)}
+button:hover{border-color:var(--acc)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#f5f3ed}
+button.on{background:var(--alt);border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+button:disabled{opacity:.5;cursor:default}
+.grid2{display:grid;grid-template-columns:auto 1fr 90px;gap:4px 8px;align-items:center;font-size:.82rem}
+.grid2 input{width:100%}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--line)}
+.dot.ok{background:var(--acc)}
+.stage{position:relative;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;height:max(430px,64vh);touch-action:none}
+canvas#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tools{position:absolute;left:8px;top:8px;display:flex;gap:6px;z-index:2}
+.tools button{background:rgba(245,243,237,.94)}
+#loupe{position:absolute;right:8px;top:8px;width:150px;height:150px;border:2px solid var(--acc);border-radius:6px;background:#fff;z-index:2;display:none;image-rendering:pixelated}
+.ro{position:absolute;left:8px;bottom:8px;background:rgba(245,243,237,.94);border:1px solid var(--line);border-radius:4px;padding:2px 8px;font-size:.78rem;color:var(--mut);z-index:2;font-variant-numeric:tabular-nums}
+.drop{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--mut);pointer-events:none;padding:24px}
+.drop b{font-family:"Space Grotesk",Inter,sans-serif;font-size:1.1rem;color:var(--fg)}
+.msg{font-size:.8rem;color:var(--mut);min-height:1.2em}
+.msg.err{color:var(--acc2)}
+.dpanel{margin-top:12px}
+.tw{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:6px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:.8rem;font-variant-numeric:tabular-nums}
+th,td{padding:3px 8px;text-align:right;border-bottom:1px solid var(--line)}
+th{position:sticky;top:0;background:#d6d1c2;font-family:"Space Grotesk",Inter,sans-serif;font-weight:600}
+tbody tr{cursor:pointer}tbody tr.sel{background:rgba(74,90,78,.16)}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.sw{display:inline-block;width:22px;height:22px;border-radius:4px;border:1px solid var(--line);vertical-align:middle;background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/8px 8px}
+label.inl{display:flex;gap:6px;align-items:center;font-size:.82rem}
+.note{color:var(--mut);font-size:.74rem;line-height:1.4;margin-top:10px}
+.panel h2{cursor:pointer;user-select:none;margin-bottom:0}
+.panel h2 .tt{margin-left:auto}
+.panel h2 .chev{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--mut);transition:transform .15s}
+.panel.collapsed h2 .chev{transform:rotate(-90deg)}
+.panel .body{margin-top:6px}
+.panel.collapsed .body{display:none}
+.tt{position:relative;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--mut);font:600 .68rem Inter,sans-serif;cursor:help;flex:none}
+.tt:hover,.tt:focus{border-color:var(--acc);color:var(--acc);outline:none}
+.tt::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);right:-6px;width:260px;padding:8px 10px;background:var(--fg);color:#f5f3ed;border-radius:6px;font:400 .76rem/1.4 Inter,sans-serif;text-align:left;white-space:normal;box-shadow:0 4px 14px rgba(0,0,0,.22);z-index:20;opacity:0;visibility:hidden;transition:opacity .12s;pointer-events:none}
+.tt:hover::after,.tt:focus::after{opacity:1;visibility:visible}
+.top .tt{background:transparent;border-color:rgba(245,243,237,.55);color:#f5f3ed}
+.top .tt:hover,.top .tt:focus{border-color:#fff;color:#fff}
+.top .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.top .bar select,.top .bar button{padding:.2rem .5rem;font-size:.8rem}
+.top .bar button.pri{background:#f5f3ed;color:var(--acc);border-color:#f5f3ed}
+.top .bar label{display:flex;gap:4px;align-items:center;font-size:.8rem}
+.top .bar .msg{color:#f5f3ed;opacity:.9;min-height:0;font-size:.78rem}
+.top{align-items:center}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+
+.stage{position:relative;height:max(520px,76vh)}
+.banner{pointer-events:none;position:absolute;left:50%;top:10px;transform:translateX(-50%);max-width:80%;z-index:3;background:var(--fg);color:#f5f3ed;border-radius:6px;padding:7px 14px;font-size:.84rem;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.banner.err{background:var(--acc2)}
+.panel h2{cursor:pointer;user-select:none;margin-bottom:0}
+.panel h2 .tt{margin-left:auto}
+.panel h2 .chev{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--mut);transition:transform .15s}
+.panel.collapsed h2 .chev{transform:rotate(-90deg)}
+.panel .body{margin-top:6px}.panel.collapsed .body{display:none}
+.tt{position:relative;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--mut);font:600 .68rem Inter,sans-serif;cursor:help;flex:none}
+.tt:hover,.tt:focus{border-color:var(--acc);color:var(--acc);outline:none}
+.tt::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);right:-6px;width:280px;padding:8px 10px;background:var(--fg);color:#f5f3ed;border-radius:6px;font:400 .76rem/1.4 Inter,sans-serif;text-align:left;white-space:normal;box-shadow:0 4px 14px rgba(0,0,0,.22);z-index:20;opacity:0;visibility:hidden;transition:opacity .12s;pointer-events:none}
+.tt:hover::after,.tt:focus::after{opacity:1;visibility:visible}
+.top .tt{background:transparent;border-color:rgba(245,243,237,.55);color:#f5f3ed}
+.top .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.top .bar button{padding:.2rem .5rem;font-size:.8rem}
+.top .bar button.pri{background:#f5f3ed;color:var(--acc);border-color:#f5f3ed}
+.top .bar label{display:flex;gap:4px;align-items:center;font-size:.8rem}
+.top .bar .msg{color:#f5f3ed;opacity:.9;min-height:0;font-size:.78rem}
+.top{align-items:center}
+.side{position:sticky;top:8px;align-self:start;max-height:calc(100vh - 16px);overflow-y:auto;padding-right:2px}
+textarea{width:100%;font:12px/1.35 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:4px;padding:6px;resize:vertical;white-space:pre}
+.pg{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:center;font-size:.82rem;margin:4px 0}.pg input,.pg select{width:100%}
+.g3{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:4px 8px;align-items:center;font-size:.82rem}.g3 input{width:100%}
+canvas.v{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:4px;margin-top:6px}
+table.cvt{width:100%;font-size:.76rem;margin-top:6px}table.cvt th,table.cvt td{padding:2px 5px;text-align:right}table.cvt th:first-child,table.cvt td:first-child{text-align:left}
+table.cvt tr.best td{background:rgba(74,90,78,.18);font-weight:600}table.cvt .err{color:var(--acc2);text-align:left}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}.side{position:static;max-height:none}}
+
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tabs button{padding:.35rem .9rem}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:12px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px 8px 8px;position:relative;min-width:0}
+.card h3{font:600 .86rem "Space Grotesk",Inter,sans-serif;margin:2px 4px 2px;display:flex;align-items:center;gap:6px}
+.card h3 .sp{margin-left:auto}
+.card h3 button{padding:.05rem .4rem;font-size:.72rem}
+.card canvas{width:100%;height:340px;display:block}
+.card.wide{grid-column:1/-1}.card.wide canvas{height:460px}
+.legend{display:flex;gap:4px 14px;flex-wrap:wrap;font-size:.8rem;margin:0 0 10px;color:var(--mut)}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;border:1px solid #232220;vertical-align:-1px;margin-right:4px}
+.legend i.x{border:none;background:none;width:auto;height:auto;font-style:normal;color:#9a968a;font-weight:700;margin-right:3px}
+#tip{position:fixed;z-index:50;pointer-events:none;background:var(--fg);color:#f5f3ed;border-radius:6px;padding:5px 9px;font-size:.76rem;line-height:1.35;display:none;max-width:300px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.chip{display:inline-block;padding:0 7px;border-radius:9px;font-size:.72rem;font-weight:600}
+.chip.ok{background:rgba(74,90,78,.2);color:#3a4a3e}.chip.warn{background:rgba(168,98,58,.2);color:#8a4e2c}.chip.masked{background:#e3dfd2;color:#5c5a52}.chip.excluded{background:#d8c9c2;color:#7a3a2a}
+.rules{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:start;font-size:.8rem}
+.rules .r{display:contents}.rules input[type=number]{width:62px;padding:.1rem .3rem}.rules select{padding:.1rem .2rem;font-size:.76rem}
+.rules .act{display:block;margin-top:2px}
+.sum{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 10px}.sum div{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:.8rem}.sum b{font:700 1.2rem "Space Grotesk",Inter,sans-serif;display:block}
+.tw.tall{max-height:62vh}
+td.l,th.l{text-align:left}
+.pane{display:none}.pane.on{display:block}
+.empty{padding:40px 16px;text-align:center;color:var(--mut)}
+/* Hints: the sticky sidebar scrolls (overflow-y:auto also clips x) and some "?" sit near the window edges, so the tt-fix script places every hint in fixed position inside the window */
+.tt.ttfix::after{position:fixed!important;left:var(--ttx)!important;right:auto!important;top:var(--tty)!important;bottom:auto!important;width:var(--ttw)!important;margin:0!important;z-index:60}
+</style><script data-goatcounter="https://romaingiboreau.goatcounter.com/count" async src="../javascripts/count.js"></script>
+<style id="rgm-start-css">
+/* SPDX-License-Identifier: MIT */
+/* Shared start screen and example menu (scripts/shared/start.css, synced into every tool page by scripts/sync_start.mjs). Do not edit inside a page. */
+.rgm-wrap{position:absolute;inset:0;z-index:20;background:var(--bg);overflow:auto;padding:0 0 12px}
+.rgm-empty{position:relative}
+.intro{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:28px 30px;max-width:900px}
+.intro h2{font:700 1.7rem/1.2 "Space Grotesk",Inter,sans-serif;margin:0 0 8px}
+.intro p{color:var(--mut);max-width:62ch;margin:0 0 18px}
+.intro .dz{border:2px dashed var(--line);border-radius:10px;padding:26px 18px;text-align:center;margin-bottom:22px}
+.intro .dz b{font:600 .95rem "Space Grotesk",Inter,sans-serif;color:var(--fg)}
+.intro .dz .dzn{color:var(--mut);font-size:.84rem}
+.intro .dz .row{justify-content:center;margin-top:10px}
+.intro .dz button{padding:.45rem 1rem;font-size:.9rem}
+.intro dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px 26px;margin:0}
+.intro dt{font:600 .9rem "Space Grotesk",Inter,sans-serif;margin-bottom:2px}
+.intro dd{margin:0;color:var(--mut);font-size:.82rem}
+body.dragging .intro .dz{border-color:var(--acc);background:rgba(74,90,78,.08)}
+.exsplit{display:inline-flex;vertical-align:middle}
+.exsplit>button:first-child{border-top-right-radius:0;border-bottom-right-radius:0}
+.exsplit>.excar{border-top-left-radius:0;border-bottom-left-radius:0;border-left-width:0;padding-left:.45rem;padding-right:.45rem;font-size:.7rem;line-height:1}
+.exmenu{position:fixed;z-index:1000;min-width:240px;max-width:340px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 22px rgba(0,0,0,.18);padding:4px;display:flex;flex-direction:column;text-align:left}
+.exmenu[hidden]{display:none}
+.exmenu button.exitem{display:block;width:100%;text-align:left;background:transparent;border:0;border-radius:6px;padding:6px 9px;font:inherit;color:var(--fg);cursor:pointer}
+.exmenu button.exitem:hover,.exmenu button.exitem:focus{background:var(--alt);outline:0}
+.exmenu .exitem b{display:block;font-weight:600;font-size:.84rem}
+.exmenu .exitem small{display:block;color:var(--mut);font-size:.74rem;line-height:1.3;margin-top:1px}
+.exmenu .extag{display:inline-block;margin-left:6px;padding:0 .4rem;border:1px solid var(--line);border-radius:999px;font-size:.66rem;font-weight:500;color:var(--mut);vertical-align:1px}
+.exmenu .exsep{font-size:.68rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);padding:6px 9px 2px}
+</style><script id="rgm-start">
+// SPDX-License-Identifier: MIT
+// Shared start screen and example menu (scripts/shared/start.js, synced into every tool page by scripts/sync_start.mjs). Do not edit inside a page.
+// RGM.examples(button, list): one example -> the button runs it; several -> the same button runs list[0] (the default) and a caret opens the menu of all.
+//   list item: {label, desc, tag, run}.   RGM.startCard(cfg): the card as a DOM node.   RGM.start(cfg): card laid over the page's main area while cfg.has() is false.
+//   cfg: {title, lead, drop, note, choose (function, or id of an <input type=file>, or null), chooseLabel, examples, exLabel, blocks:[[title,text]], has, host, sideExample (button id)}
+(function(){
+  var W=window.RGM=window.RGM||{};
+  function el(t,c,h){var e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e}
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  var menu=null,menuFor=null;
+  function closeMenu(){if(menu){menu.hidden=true;menuFor=null}}
+  function openMenu(anchor,list){
+    if(!menu){menu=el('div','exmenu');menu.hidden=true;menu.setAttribute('role','menu');document.body.appendChild(menu)}
+    if(menuFor===anchor&&!menu.hidden){closeMenu();return}
+    menu.innerHTML='';var group=null;
+    list.forEach(function(it){
+      if(it.group&&it.group!==group){group=it.group;menu.appendChild(el('div','exsep',esc(group)))}
+      var b=el('button','exitem','<b>'+esc(it.label)+(it.tag?'<span class="extag">'+esc(it.tag)+'</span>':'')+'</b>'+(it.desc?'<small>'+esc(it.desc)+'</small>':''));
+      b.type='button';b.setAttribute('role','menuitem');b.onclick=function(){closeMenu();it.run()};menu.appendChild(b)});
+    menu.hidden=false;menuFor=anchor;
+    var r=anchor.getBoundingClientRect(),vw=document.documentElement.clientWidth,vh=window.innerHeight;
+    var w=menu.offsetWidth,h=menu.offsetHeight,x=Math.min(Math.max(8,r.left),vw-w-8),y=r.bottom+4;
+    if(y+h>vh-8)y=Math.max(8,r.top-4-h);
+    menu.style.left=x+'px';menu.style.top=y+'px';
+    var f=menu.querySelector('button');if(f)f.focus()}
+  document.addEventListener('click',function(e){if(menu&&!menu.hidden&&!menu.contains(e.target)&&!(e.target.closest&&e.target.closest('.exsplit')))closeMenu()});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')closeMenu()});
+  addEventListener('resize',closeMenu);
+  W.examples=function(btn,list){
+    if(typeof btn==='string')btn=document.getElementById(btn);
+    if(!btn||!list||!list.length)return btn;
+    btn.type='button';
+    btn.onclick=function(){closeMenu();list[0].run()};
+    if(list.length<2)return btn;
+    var old=btn.parentNode;if(old.className==='exsplit'){old.parentNode.insertBefore(btn,old);old.remove()}   // called twice on one button (page, then start card): the last list replaces the first
+    var wrap=el('span','exsplit');btn.parentNode.insertBefore(wrap,btn);wrap.appendChild(btn);
+    var car=el('button','excar','▾');car.type='button';car.title='Choose an example';car.setAttribute('aria-label','Choose an example');car.setAttribute('aria-haspopup','true');
+    car.onclick=function(e){e.stopPropagation();openMenu(wrap,list)};wrap.appendChild(car);
+    btn.title=(btn.title?btn.title+' — ':'')+'default example: '+list[0].label;
+    return wrap};
+  // Replaces a <select> of named examples (first option = placeholder) by the same button + menu; picking runs the page's own change handler.
+  W.examplesFromSelect=function(sel){
+    if(typeof sel==='string')sel=document.getElementById(sel);
+    if(!sel)return;
+    var list=[].slice.call(sel.options).filter(function(o){return o.value!==''}).map(function(o){return{label:o.textContent,run:function(){sel.value=o.value;sel.dispatchEvent(new Event('change'))}}});
+    var b=el('button','','Example');b.id=sel.id+'Btn';b.title='Load an example';sel.parentNode.insertBefore(b,sel);sel.hidden=true;sel.style.display='none';
+    return W.examples(b,list)};
+  function chooseFn(c){if(typeof c==='function')return c;if(typeof c==='string')return function(){var i=document.getElementById(c);if(i)i.click()};return null}
+  W.startCard=function(cfg){
+    var s=el('section','intro rgm-start');
+    s.appendChild(el('h2','',esc(cfg.title)));
+    if(cfg.lead)s.appendChild(el('p','',esc(cfg.lead)));
+    var dz=el('div','dz');
+    dz.appendChild(el('b','',esc(cfg.drop||'Drop files here')));
+    if(cfg.note)dz.appendChild(el('div','dzn',esc(cfg.note)));
+    var row=el('div','row'),ch=chooseFn(cfg.choose);
+    if(ch){var b=el('button','pri',esc(cfg.chooseLabel||'Choose files…'));b.type='button';b.onclick=ch;row.appendChild(b)}
+    if(cfg.examples&&cfg.examples.length){var e=el('button','',esc(cfg.exLabel||'Try the example'));row.appendChild(e);W.examples(e,cfg.examples)}
+    if(row.childNodes.length)dz.appendChild(row);
+    s.appendChild(dz);
+    if(cfg.blocks&&cfg.blocks.length){var dl=el('dl');cfg.blocks.forEach(function(b){dl.appendChild(el('div','','<dt>'+esc(b[0])+'</dt><dd>'+esc(b[1])+'</dd>'))});s.appendChild(dl)}
+    return s};
+  W.start=function(cfg){
+    var host=typeof cfg.host==='string'?document.querySelector(cfg.host):(cfg.host||document.querySelector('main'));
+    if(!host)return;
+    if(cfg.sideExample!==false&&cfg.examples){var sb=document.getElementById(cfg.sideExample||'bExample');if(sb){sb.textContent='Example';sb.classList.remove('pri');W.examples(sb,cfg.examples)}}
+    var wrap=el('div','rgm-wrap');wrap.appendChild(W.startCard(cfg));host.appendChild(wrap);
+    var last=null;
+    function sync(){var e=!cfg.has();if(e===last)return;last=e;wrap.hidden=!e;host.classList.toggle('rgm-empty',e);host.style.minHeight=e?(wrap.firstChild.offsetHeight+12)+'px':''}
+    var q=0;function later(){if(!q)q=requestAnimationFrame(function(){q=0;sync()})}
+    new MutationObserver(later).observe(document.body,{childList:true,subtree:true,characterData:true});
+    document.addEventListener('change',later,true);document.addEventListener('click',function(){setTimeout(sync,0);later()},true);
+    if(window.ResizeObserver)new ResizeObserver(function(){if(!wrap.hidden)host.style.minHeight=(wrap.firstChild.offsetHeight+12)+'px'}).observe(wrap.firstChild);
+    sync();W.startSync=sync;return wrap};
+  addEventListener('dragover',function(){document.body.classList.add('dragging')});
+  addEventListener('dragleave',function(e){if(!e.relatedTarget)document.body.classList.remove('dragging')});
+  addEventListener('drop',function(){document.body.classList.remove('dragging')});
+})();
+</script><script id="rgm-a11y">
+// SPDX-License-Identifier: MIT
+/* Accessible names for form controls. Source of truth for the <script id="rgm-a11y"> block copied into the tool pages by scripts/sync_a11y.mjs.
+   Every input / select / textarea that has no accessible name (no <label>, aria-label, aria-labelledby or title) gets an aria-label (data-a11y="auto"), taken from
+   its context: table column header + row label, else the text just before it, else the text of its container, else its placeholder, else its id.
+   Nothing visible changes. Controls created later by the page (tables rebuilt with innerHTML) are handled by a MutationObserver. */
+(function(){
+var SKIP={hidden:1,button:1,submit:1,reset:1,image:1};
+function clean(s){return(s||'').replace(/\s+/g,' ').replace(/[?:*]+\s*$/,'').trim()}
+function own(el){ // visible text of el without its controls, hints ("?"), scripts and styles
+  var c=el.cloneNode(true),k=c.querySelectorAll('select,textarea,input,button,script,style,.tt,svg,canvas,option');
+  for(var i=0;i<k.length;i++)k[i].parentNode.removeChild(k[i]);
+  return clean(c.textContent);
+}
+function named(e){
+  if((e.getAttribute('aria-label')||'').trim()||e.getAttribute('aria-labelledby')||(e.title||'').trim())return true;
+  return !!(e.labels&&e.labels.length&&[].some.call(e.labels,function(l){return clean(l.textContent)}));
+}
+function before(e){ // text of the previous siblings, nearest first, stopping at another control
+  var n=e.previousSibling,t='';
+  while(n){
+    if(n.nodeType===3)t=n.textContent+t;
+    else if(n.nodeType===1){
+      if(/^(INPUT|SELECT|TEXTAREA|BUTTON|BR|TABLE)$/.test(n.tagName)&&clean(t))break;
+      if(/^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(n.tagName)){n=n.previousSibling;continue}
+      t=own(n)+' '+t;
+    }
+    if(clean(t))break;
+    n=n.previousSibling;
+  }
+  return clean(t);
+}
+function cellName(e){
+  var td=e.closest('td,th'),tr=td&&td.parentNode,tb=tr&&tr.closest('table');
+  if(!td||!tb)return '';
+  var idx=0,c=td.previousElementSibling;while(c){idx+=c.colSpan||1;c=c.previousElementSibling}
+  var head='',rows=tb.tHead?tb.tHead.rows:[],hr=rows.length?rows[rows.length-1]:null;
+  if(!hr&&tb.rows.length&&tb.rows[0]!==tr&&tb.rows[0].querySelector('th'))hr=tb.rows[0];
+  if(hr){var p=0;for(var i=0;i<hr.cells.length;i++){var w=hr.cells[i].colSpan||1;if(idx>=p&&idx<p+w){head=own(hr.cells[i]);break}p+=w}}
+  var row='',f=tr.cells[0];
+  if(f&&f!==td){row=own(f);if(!row){var fi=f.querySelector('input[type=text],input:not([type]),select');if(fi)row=clean(fi.value||(fi.selectedOptions&&fi.selectedOptions[0]&&fi.selectedOptions[0].text))}}
+  var own1=td.children.length===1?'':before(e);
+  return clean([head,own1,row?'(row '+row+')':''].filter(Boolean).join(' '));
+}
+function nameOf(e){
+  var s=cellName(e);if(s)return s;
+  s=before(e);if(s)return s;
+  if(e.type==='checkbox'||e.type==='radio'){var a=e.nextSibling;s=a&&a.nodeType===3?clean(a.textContent):'';if(s)return s}
+  for(var p=e.parentElement,d=0;p&&d<3&&p!==document.body;p=p.parentElement,d++){s=own(p);if(s&&s.length<=70)return s}
+  if(e.placeholder)return clean(e.placeholder);
+  if(e.type==='file')return 'Open file';
+  return e.id||e.name||e.type||e.tagName.toLowerCase();
+}
+function run(root){
+  var a=(root||document).querySelectorAll('input,select,textarea');
+  for(var i=0;i<a.length;i++){var e=a[i];
+    if(SKIP[e.type]||named(e))continue;
+    var s=nameOf(e);if(s.length>90)s=s.slice(0,87)+'…';
+    e.setAttribute('aria-label',s);e.setAttribute('data-a11y','auto');
+  }
+}
+var tm=0;function later(){clearTimeout(tm);tm=setTimeout(function(){run()},120)}
+function start(){run();new MutationObserver(later).observe(document.body,{childList:true,subtree:true})}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+window.RGA11Y={run:run};
+})();
+</script></head><body>
+<script id="zmap-core">
+/* ZMAP checker core: parse / check / write ZMAP+ grids. No DOM access; exposed as window.ZMAP.
+   Format notes and sources: specs/2026-11-24-zmap-research.md */
+(function(W){
+const F=(sev,rule,line,msg,fix)=>({sev,rule,line:line==null?null:line,msg,fix:fix||null});
+const NUM=/^[-+]?(\d+\.?\d*|\.\d+)([eEdD][-+]?\d+)?$/;
+const toNum=x=>+String(x).replace(/[dD]/,'e');   // Fortran writers use 1.0D+03
+// values used as "no data" by various packages, besides the one declared in the header
+const NULL_LIKE=[1e30,-1e30,-99999,-9999,-999.25,-999,9999999,-9999999,99999,1e20,-1e20,3.4028235e38,-3.4028235e38,
+  // 32-bit integer limits: real class (lithology) grids fill the area outside the data with 2147483646 while the header null is 3.00000001E38
+  2147483647,2147483646,-2147483648,-2147483647];
+const up=s=>String(s||'').toUpperCase();
+const lineList=a=>a.slice(0,5).join(', ')+(a.length>5?` … (${a.length} in all)`:'');
+const fmtN=v=>String(+(+v).toPrecision(10));
+// spacing "round" = multiple of 0.01 (node spacings are usually 12.5, 25, 50, 100…)
+const isRound=v=>{const k=v*100;return isFinite(v)&&v!==0&&Math.abs(k-Math.round(k))<=1e-6*Math.max(1,Math.abs(k))};
+
+function parse(text,name){
+  const z={name:name||'grid.zmap',findings:[],tok:[],tokLine:[],dataLines:[],inner:[],extra:[],at:[]};
+  z.bom=text.charCodeAt(0)===0xFEFF;if(z.bom)text=text.slice(1);
+  z.crOnly=/\r(?!\n)/.test(text)&&!/\n/.test(text);
+  const lines=text.split(/\r\n|\n|\r/);if(lines.length&&lines[lines.length-1]==='')lines.pop();
+  z.lines=lines;
+  lines.forEach((l,i)=>{if(l.trim()[0]==='@')z.at.push(i)});
+  if(!z.at.length)return z;
+  const i0=z.at[0];z.i0=i0;
+  z.comments=lines.slice(0,i0).filter(l=>l.trim()[0]==='!').map(l=>l.trim().slice(1).trim());
+  // line 1: @label, TYPE, nodes_per_line (fallback on whitespace when the commas are missing)
+  // a trailing comma leaves an empty last field: GDAL drops it, so do we (reported as a warning)
+  z.trail=[];const csv=(str,line)=>{const t=str.split(',').map(s=>s.trim());if(t.length>1&&t[t.length-1]===''){t.pop();z.trail.push(line)}return t};
+  const l1=lines[i0].trim().slice(1);let t1=csv(l1,i0+1);
+  z.hdr={l1:{line:i0+1,tok:t1}};
+  if(t1.length!==3){const w=l1.trim().split(/[\s,]+/);if(w.length>=3){t1=[w.slice(0,-2).join(' '),w[w.length-2],w[w.length-1]]}}
+  z.label=t1[0]||'';z.type=t1[1]||'';z.npl=+t1[2];
+  // header body: up to the lone "@"; without it, the following comma lines
+  let iEnd=-1;for(let i=i0+1;i<lines.length;i++)if(lines[i].trim()==='@'){iEnd=i;break}
+  z.iEnd=iEnd;const hb=[];
+  if(iEnd>=0){for(let i=i0+1;i<iEnd;i++){const t=lines[i].trim();if(!t||t[0]==='!'){z.inner.push(i+1);continue}hb.push(i)}}
+  else{for(let i=i0+1;i<lines.length&&hb.length<4;i++){const t=lines[i].trim();if(!t)continue;if(!t.includes(','))break;hb.push(i)}}
+  const sp=i=>({line:i+1,raw:lines[i],tok:csv(lines[i],i+1)});
+  if(hb[0]!=null)z.hdr.l2=sp(hb[0]);if(hb[1]!=null)z.hdr.l3=sp(hb[1]);if(hb[2]!=null)z.hdr.l4=sp(hb[2]);
+  for(const i of hb.slice(3))z.extra.push(i+1);
+  if(z.hdr.l2){const t=z.hdr.l2.tok;z.width=+t[0];z.nullTok=t[1]||'';z.nullStr=t[2]||'';z.dec=t[3];z.startCol=t[4]}
+  z.nullText=z.nullTok||z.nullStr||'';z.nullVal=NUM.test(z.nullText)?toNum(z.nullText):NaN;
+  if(z.hdr.l3){const t=z.hdr.l3.tok.map(Number);[z.nrows,z.ncols,z.xmin,z.xmax,z.ymin,z.ymax]=t;
+    z.l3ok=z.hdr.l3.tok.length===6&&t.every(isFinite);
+    if(z.l3ok){z.dx=(z.xmax-z.xmin)/(z.ncols-1);z.dy=(z.ymax-z.ymin)/(z.nrows-1)}}
+  // data
+  z.dataStart=iEnd>=0?iEnd+1:(hb.length?hb[hb.length-1]+1:i0+1);
+  const W0=Number.isInteger(z.width)&&z.width>0?z.width:0,skip=[];z.dataInner=[];z.touching=0;
+  for(let i=z.dataStart;i<lines.length;i++){const l=lines[i],t=l.trim();if(!t||t[0]==='!'){skip.push(i+1);continue}
+    let tk=t.split(/\s+/);
+    // Roxar RMS: one "+…" text line right after the header
+    if(!z.dataLines.length&&t[0]==='+'&&!NUM.test(tk[0])){z.rms=i+1;continue}
+    if(skip.length){z.dataInner.push(...skip);skip.length=0}
+    // values that fill the whole field touch each other ("-13344.0000000-13345.0000000"): cut by width
+    if(W0&&l.length%W0===0&&tk.some(x=>!NUM.test(x)||x.length>W0)){const c=[];for(let a=0;a<l.length;a+=W0)c.push(l.slice(a,a+W0).trim());if(c.every(x=>NUM.test(x)||!x)){tk=c.filter(Boolean);z.touching++}}
+    z.dataLines.push({i,line:i+1,n:tk.length,len:l.length});
+    for(const x of tk){z.tok.push(x);z.tokLine.push(i+1)}}
+  const v=new Float64Array(z.tok.length);for(let k=0;k<v.length;k++){const x=z.tok[k];v[k]=NUM.test(x)?toNum(x):NaN}
+  z.values=v;
+  return z;
+}
+const isNull=(z,v)=>!isFinite(v)||v===z.nullVal;
+const value=(z,r,c)=>z.values[c*z.nrows+r];   // row 0 = top (ymax), column 0 = left (xmin)
+
+function check(z){
+  const out=[...z.findings],P=(...a)=>out.push(F(...a));
+  if(!z.at.length){const csv=z.lines.slice(0,5).some(l=>(l.match(/,/g)||[]).length>=2);
+    P('E','file.notzmap',null,'No “@” header line: this is not a ZMAP+ file'+(csv?' (looks like a CSV or XYZ file)':'')+'.');return out}
+  if(z.bom)P('W','file.bom',1,'UTF-8 byte-order mark at the start of the file; some readers fail on it.','bom');
+  if(z.crOnly)P('W','file.eol',null,'Old Mac line endings (CR only); most readers see a single line.','eol');
+  const tabs=[],nona=[];z.lines.forEach((l,i)=>{if(l.includes('\t')&&!(i>z.i0&&i<(z.iEnd>=0?z.iEnd:z.i0+4)))tabs.push(i+1);if(/[^\x00-\x7F]/.test(l))nona.push(i+1)});
+  const badc=[];z.lines.slice(0,z.i0).forEach((l,i)=>{if(l.trim()&&l.trim()[0]!=='!')badc.push(i+1)});
+  if(badc.length)P('E','hdr.comment',badc[0],`Line(s) ${lineList(badc)} before the “@” header do not start with “!”: comment lines must begin with “!”, readers fail or misread the header.`);
+  if(tabs.length)P('W','file.tabs',tabs[0],`Tab characters on lines ${lineList(tabs)}; ZMAP+ fields are fixed-width, padded with spaces.`,'tabs');
+  if(nona.length)P('W','file.nonascii',nona[0],`Non-ASCII characters on lines ${lineList(nona)}.`);
+  const L1=z.hdr.l1.line;
+  if(up(z.type)!=='GRID'){P('E','file.nongrid',L1,`ZMAP+ ${z.type?`“${z.type}”`:'non-grid'} file (points, lines, faults or contours): only grids are checked here.`);return out}
+  if(z.type!=='GRID')P('W','hdr.gridcase',L1,`Type “${z.type}” should be upper-case GRID (some readers are case-sensitive).`,'header');
+  if(z.at.length!==2)P('E','hdr.at',z.at[Math.min(1,z.at.length-1)]+1,`${z.at.length} line(s) start with “@”; a ZMAP+ grid has exactly two (header start and header end).`,z.at.length===1&&z.iEnd<0?'header':null);
+  // real Geosoft Oasis montaj exports (USGS OFR 2003-230) end header lines 3 and 4 with a comma; GDAL, zmapio and resqpy read them
+  if(z.trail.length)P('I','hdr.trailcomma',z.trail[0],`Trailing comma on header line(s) ${lineList(z.trail)}: written by some exporters (Geosoft Oasis montaj); GDAL, zmapio and resqpy ignore it, a reader that counts fields strictly may not.`);
+  if(z.hdr.l1.tok.length!==3)P('E','hdr.l1',L1,'First header line should be “@name, GRID, nodes per line” (3 fields separated by commas).');
+  if(!(Number.isInteger(z.npl)&&z.npl>0))P('E','hdr.l1',L1,`Nodes per line “${z.hdr.l1.tok[2]||''}” is not a positive integer.`);
+  const l2=z.hdr.l2;
+  if(!l2)P('E','hdr.l2',null,'Second header line (field width, null value, …) missing.');
+  else{
+    if(l2.tok.length!==5)P('E','hdr.l2',l2.line,`Second header line has ${l2.tok.length} fields; expected 5: field width, null value, null text, decimals, start column.`);
+    if(/,,/.test(l2.raw))P('W','hdr.emptyfield',l2.line,'Empty field written “,,”: some readers (GDAL) drop it and misread the line; write “, ,”.','header');
+    if(!z.nullTok&&z.nullStr)P('W','hdr.nullblank',l2.line,`Null value given only as text (“${z.nullStr}”); several readers need it in the second field.`,'header');
+    if(!z.nullText)P('E','hdr.l2',l2.line,'No null value declared.');
+    if(!(Number.isInteger(z.width)&&z.width>0&&z.width<40))P('E','hdr.width',l2.line,`Field width “${l2.tok[0]}” must be an integer between 1 and 39.`);
+    else if(+z.dec>=z.width)P('W','hdr.decimals',l2.line,`Decimals (${z.dec}) not smaller than the field width (${z.width}).`);
+    if(z.startCol!==undefined&&+z.startCol!==1)P('W','hdr.startcol',l2.line,`Start column is ${z.startCol}; almost every file uses 1.`)}
+  const l3=z.hdr.l3;
+  if(!l3||!z.l3ok)P('E','hdr.l3',l3?l3.line:null,'Third header line should be 6 numbers: rows, columns, xmin, xmax, ymin, ymax.');
+  else{
+    if(!(Number.isInteger(z.nrows)&&Number.isInteger(z.ncols)&&z.nrows>=2&&z.ncols>=2))P('E','hdr.size',l3.line,`Grid size ${z.nrows} rows × ${z.ncols} columns: both must be integers ≥ 2.`);
+    if(!(z.xmax>z.xmin)||!(z.ymax>z.ymin))P('E','hdr.extent',l3.line,`Extent inverted or empty: x ${fmtN(z.xmin)} → ${fmtN(z.xmax)}, y ${fmtN(z.ymin)} → ${fmtN(z.ymax)}.`)}
+  const l4=z.hdr.l4;
+  if(!l4&&l3)P('W','hdr.l4',l3.line+1,'Fourth header line (0.0, 0.0, 0.0) missing.','header');
+  else if(l4){const t=l4.tok.map(Number);if(l4.tok.length!==3||!t.every(isFinite))P('W','hdr.l4',l4.line,'Fourth header line should be three numbers (usually 0.0, 0.0, 0.0).','header');
+    else if(t.some(x=>x!==0))P('I','hdr.l4values',l4.line,`Fourth header line is ${l4.tok.join(', ')}; usually zeros (meaning undocumented, ignored by most readers).`)}
+  const inner=z.inner.filter(n=>n-1<(z.iEnd>=0?z.iEnd:z.dataStart));
+  if(inner.length||z.extra.length)P('W','hdr.inner',(inner[0]||z.extra[0]),`Blank, comment or extra line(s) inside the header (lines ${lineList([...inner,...z.extra])}).`,'header');
+  if(z.rms)P('I','hdr.rms',z.rms,'Roxar RMS “+” line after the header: skipped by most readers.');
+  // ---- data
+  const n=z.tok.length,want=l3&&z.l3ok?z.nrows*z.ncols:NaN,countOk=n===want;
+  if(isFinite(want)&&!countOk)P('E','data.count',z.dataLines.length?z.dataLines[z.dataLines.length-1].line:null,`${n} values for ${z.nrows} × ${z.ncols} = ${want} nodes: ${n<want?'values missing (truncated file?)':'extra values after the grid'}.`);
+  const com=[],nn=[];for(let k=0;k<n;k++){const x=z.tok[k];if(NUM.test(x))continue;if(/^[-+]?\d+,\d+$/.test(x))com.push(z.tokLine[k]);else nn.push(k)}
+  if(com.length)P('E','data.comma',com[0],`Comma used as decimal separator on lines ${lineList([...new Set(com)])}.`);
+  if(nn.length)P('E','data.nonnumeric',z.tokLine[nn[0]],`Non-numeric value(s) “${[...new Set(nn.slice(0,50).map(k=>z.tok[k]))].slice(0,4).join('”, “')}” on lines ${lineList([...new Set(nn.map(k=>z.tokLine[k]))])}.`);
+  const inf=[];for(let k=0;k<n;k++)if(NUM.test(z.tok[k])&&!isFinite(z.values[k]))inf.push(k);
+  if(inf.length)P('W','data.overflow',z.tokLine[inf[0]],`${inf.length} value(s) beyond the finite range (e.g. “${z.tok[inf[0]]}”) on lines ${lineList([...new Set(inf.map(k=>z.tokLine[k]))])}: read as null, the node is blank on the map.`);
+  const npl=z.npl,over=z.dataLines.filter(d=>d.n>npl);let swapByBreaks=false;
+  if(z.dataInner.length)P('W','data.inner',z.dataInner[0],`Blank or comment line(s) between data lines (${lineList(z.dataInner)}): readers that cut fields by width or count lines misread them.`,'layout');
+  if(z.touching)P('W','data.touching',null,`${z.touching} data line(s) where values fill the whole field and touch each other: readers that split on spaces misread them.`,'layout');
+  if(npl>0&&over.length)P('E','data.perline',over[0].line,`${over.length} line(s) hold more than ${npl} values (nodes per line in the header).`,'layout');
+  // does the line pattern follow columns of nr values? returns the first line that breaks it, 0 if it fits
+  const breaksAt=(nr,nc)=>{let k=0;for(let c=0;c<nc;c++)for(let r=0;r<nr;r+=npl){const e=Math.min(npl,nr-r),d=z.dataLines[k++];if(!d||d.n!==e)return d?d.line:-1}return k===z.dataLines.length?0:-1};
+  if(npl>0&&countOk&&!over.length){const bad=breaksAt(z.nrows,z.ncols);
+    // continuous wrapping (every line full) can fit the swapped size by chance: it is not evidence
+    const continuous=z.dataLines.every((d,i)=>i===z.dataLines.length-1||d.n===npl);
+    if(bad&&z.nrows!==z.ncols&&!continuous&&!breaksAt(z.ncols,z.nrows)){swapByBreaks=true;
+      P('W','geo.swapped',l3.line,`The data lines follow columns of ${z.ncols} values, not ${z.nrows}: the header probably gives rows and columns the wrong way round (rows come first). The data are not rewritten until the header is fixed.`)}
+    else if(bad)P('W','data.breaks',bad>0?bad:null,`Line breaks do not follow the columns: each column of ${z.nrows} values should start on a new line, ${npl} values per line.`,'layout')}
+  if(Number.isInteger(z.width)&&z.width>0){
+    const badw=z.dataLines.filter(d=>d.len%z.width);let wide=0;for(let k=0;k<n;k++)if(z.tok[k].length>z.width)wide++;
+    if(badw.length||wide)P('W','data.width',(badw[0]||{}).line,`Fixed-width layout broken (${z.width} characters per value)${badw.length?`: ${badw.length} line(s) whose length is not a multiple of ${z.width}`:''}${wide?`; ${wide} value(s) wider than the field`:''}. Readers that cut fields by width (GDAL) misread them.`,'layout')}
+  let nod=0,nodL=0,ntx=0,ntxL=0;const nl=new Map();
+  for(let k=0;k<n;k++){const x=z.tok[k],v=z.values[k];if(!isFinite(v))continue;
+    if(v===z.nullVal){if(x!==z.nullText){ntx++;ntxL=ntxL||z.tokLine[k]}continue}
+    if(!/[.eEdD]/.test(x)){nod++;nodL=nodL||z.tokLine[k]}
+    if(NULL_LIKE.includes(v))nl.set(x,(nl.get(x)||0)+1)}
+  if(nod)P('W','data.nodecimal',nodL,`${nod} value(s) written without a decimal point: readers then apply the “implied decimals” of the header (${z.dec}), inconsistently.`);
+  if(ntx)P('I','data.nulltext',ntxL,`${ntx} null node(s) written differently from the header text “${z.nullText}” (same number).`);
+  if(nl.size)P('W','data.nulls',null,`Values that look like another null marker: ${[...nl].map(([k,c])=>`${k} (${c}×)`).join(', ')}; the header null is ${z.nullText}.`,'nulls');
+  // ---- geometry
+  if(z.l3ok&&z.nrows>=2&&z.ncols>=2&&z.xmax>z.xmin&&z.ymax>z.ymin){
+    const ex=z.xmax-z.xmin,ey=z.ymax-z.ymin;
+    if(!(isRound(z.dx)&&isRound(z.dy))){const c=[];
+      const ha=[ex/z.ncols,ey/z.nrows],sw=[ex/(z.nrows-1),ey/(z.ncols-1)];
+      if(isRound(ha[0])&&isRound(ha[1]))c.push(['geo.halfcell',Math.abs(ha[0]-ha[1]),`Node spacing ${fmtN(z.dx)} × ${fmtN(z.dy)} is not round, but the extent divided by the number of cells gives ${fmtN(ha[0])} × ${fmtN(ha[1])}: the extent is probably given at the cell edges (GDAL default). Node-based readers place the grid half a cell off.`]);
+      if(z.nrows!==z.ncols&&isRound(sw[0])&&isRound(sw[1]))c.push(['geo.swapped',Math.abs(sw[0]-sw[1]),`Spacing ${fmtN(z.dx)} × ${fmtN(z.dy)} is not round, but swapping rows and columns gives ${fmtN(sw[0])} × ${fmtN(sw[1])}: rows and columns are probably swapped in the header (rows come first).`]);
+      c.sort((a,b)=>a[1]-b[1]);if(c.length&&!(swapByBreaks&&c[0][0]==='geo.swapped'))P('W',c[0][0],l3.line,c[0][2])}
+    if(Math.abs(z.dx-z.dy)>1e-6*Math.max(Math.abs(z.dx),Math.abs(z.dy)))P('I','geo.aniso',l3.line,`Cells are not square: dx = ${fmtN(z.dx)}, dy = ${fmtN(z.dy)}.`)}
+  // ---- plausibility
+  if(countOk){let nv=0,mn=Infinity,mx=-Infinity;for(let k=0;k<n;k++){const v=z.values[k];if(isNull(z,v))continue;nv++;if(v<mn)mn=v;if(v>mx)mx=v}
+    if(!nv)P('E','data.allnull',null,'Every node is null: the grid is empty.');
+    else{if(nv<n/2)P('I','data.nullshare',null,`${Math.round(100*(1-nv/n))} % of the nodes are null.`);
+      if(mn===mx)P('I','data.constant',null,`Constant grid (every value is ${fmtN(mn)}).`);
+      if(mn>0&&/DEPTH|TVD|DPTH/i.test(z.label+' '+(z.comments||[]).join(' ')))P('I','plaus.zsign',L1,`The name says depth and all values are positive (${fmtN(mn)} to ${fmtN(mx)}); some packages count Z positive upwards, so check the sign convention of the receiving software.`)}}
+  return out;
+}
+const verdict=f=>f.some(x=>x.sev==='E')?'fail':f.some(x=>x.sev==='W')?'warn':'pass';
+
+function checkBatch(zs){
+  const out=[],P=(sev,rule,file,msg)=>out.push({...F(sev,rule,null,msg),file});
+  const g=zs.filter(z=>z.at.length&&up(z.type)==='GRID');
+  const byName=new Map();for(const z of g){const k=up(z.label.trim());if(!byName.has(k))byName.set(k,[]);byName.get(k).push(z.name)}
+  for(const [k,v] of byName)if(v.length>1)P('I','batch.name',v.join(', '),`Grid name “${k}” used by ${v.length} files: ${v.join(', ')}.`);
+  const geo=new Map();for(const z of g){if(!z.l3ok)continue;const k=`${z.nrows} × ${z.ncols}, x ${fmtN(z.xmin)}–${fmtN(z.xmax)}, y ${fmtN(z.ymin)}–${fmtN(z.ymax)}`;if(!geo.has(k))geo.set(k,[]);geo.get(k).push(z.name)}
+  if(geo.size>1)P('I','batch.geometry',g.map(z=>z.name).join(', '),`The grids do not share the same geometry: ${[...geo].map(([k,v])=>`${v.join(', ')} → ${k}`).join('; ')}.`);
+  return out;
+}
+
+const FIXES=[
+  {id:'bom',label:'Remove the byte-order mark',defaultOn:true},
+  {id:'eol',label:'Normalise line endings (CRLF)',defaultOn:true},
+  {id:'tabs',label:'Replace tabs by spaces',defaultOn:true},
+  {id:'header',label:'Rewrite the header in the standard form',defaultOn:true},
+  {id:'layout',label:'Rewrite the data: one column per block, fixed width, nodes per line',defaultOn:true},
+  {id:'nulls',label:'Replace other null markers by the header null (changes values)',defaultOn:false}];
+
+function write(z,fixIds,findings){
+  const on=new Set(fixIds),log=[],lines=z.lines.slice();
+  const fin=out=>{const nl=z.crOnly&&!on.has('eol')?'\r':'\r\n';let text=out.join(nl)+nl;if(z.bom&&!on.has('bom'))text='﻿'+text;return {text,log}};
+  if(!z.at.length||up(z.type)!=='GRID')return fin(lines);
+  if(z.bom&&on.has('bom'))log.push('Removed the byte-order mark.');
+  if(z.crOnly&&on.has('eol'))log.push('Converted CR line endings to CRLF.');
+  const f=findings||check(z),has=r=>f.some(x=>x.rule===r);
+  // ---- values (text kept as is)
+  let tok=z.tok,tokChanged=false;
+  if(on.has('nulls')&&z.nullText){let c=0;tok=tok.map(x=>{const v=toNum(x);if(NUM.test(x)&&v!==z.nullVal&&NULL_LIKE.includes(v)){c++;return z.nullText}return x});
+    if(c){tokChanged=true;log.push(`Replaced ${c} other null marker(s) by ${z.nullText}.`)}}
+  const want=z.l3ok?z.nrows*z.ncols:NaN,countOk=tok.length===want&&z.npl>0;
+  const tabsInData=z.dataLines.some(d=>z.lines[d.i].includes('\t'));
+  const swapped=has('geo.swapped');
+  if(swapped&&on.has('layout')&&(has('data.perline')||has('data.width')))log.push('Data not rewritten: rows and columns look swapped in the header; fix the header first.');
+  const relayout=countOk&&!swapped&&((on.has('layout')&&(has('data.perline')||has('data.breaks')||has('data.width')||has('data.inner')||has('data.touching')))||tokChanged||(tabsInData&&on.has('tabs')));
+  let width=z.width;
+  if(relayout){let mx=0;for(const x of tok)if(x.length>mx)mx=x.length;
+    if(!(Number.isInteger(width)&&width>0&&width<40)||mx+1>width){const w2=Math.min(39,Math.max(mx+1,Number.isInteger(width)?width:15));if(w2!==width)log.push(`Field width ${z.width} → ${w2} so that every value fits.`);width=w2}
+    if(on.has('layout')&&(has('data.perline')||has('data.breaks')||has('data.width')||has('data.inner')||has('data.touching')))log.push(`Rewrote the data: ${z.ncols} columns of ${z.nrows} values, ${z.npl} per line, ${width} characters per value.`)}
+  else if(tokChanged)log.push('Value count does not match the header: data lines kept as they are (null markers replaced in place).');
+  // ---- header
+  const hdrFix=on.has('header')&&(['hdr.gridcase','hdr.emptyfield','hdr.nullblank','hdr.l4','hdr.inner'].some(has)||(z.at.length===1&&z.iEnd<0));
+  const l2t=z.hdr.l2?z.hdr.l2.tok.slice():null;
+  const l2line=()=>{const t=l2t.slice();while(t.length<5)t.push('');t[0]=String(width);if(!t[1]&&t[2]){t[1]=t[2];t[2]=''}return t.map(x=>x===''?' ':x).join(', ').replace(/,  ,/g,', ,')};
+  let out=[];
+  const pre=lines.slice(0,z.i0);out.push(...pre);
+  const hEnd=z.iEnd>=0?z.iEnd:z.dataStart-1;
+  if(hdrFix&&l2t&&z.hdr.l3){
+    out.push(`@${z.label}, GRID, ${z.hdr.l1.tok.length===3?z.hdr.l1.tok[2]:z.npl}`,l2line(),z.hdr.l3.raw.trim(),z.hdr.l4?z.hdr.l4.raw.trim():'0.0, 0.0, 0.0','@');
+    if(has('hdr.gridcase'))log.push('Header: type written GRID.');
+    if(has('hdr.emptyfield')||has('hdr.nullblank'))log.push(`Header: second line written “${l2line()}”.`);
+    if(has('hdr.l4'))log.push('Header: fourth line written 0.0, 0.0, 0.0.');
+    if(has('hdr.inner'))log.push('Header: removed blank, comment or extra lines.');
+    if(z.iEnd<0)log.push('Header: added the closing “@”.');
+  }else{
+    for(let i=z.i0;i<=hEnd;i++)out.push(lines[i]);
+    if(width!==z.width&&z.hdr.l2)out[z.hdr.l2.line-1]=z.hdr.l2.raw.replace(/^(\s*)[^,]*/,'$1'+width)}  // out[] holds the original lines up to here
+  // ---- data
+  if(relayout){if(z.rms)out.push(lines[z.rms-1]);
+    for(let c=0,k=0;c<z.ncols;c++)for(let r=0;r<z.nrows;r+=z.npl){const e=Math.min(z.npl,z.nrows-r);let s='';for(let j=0;j<e;j++)s+=tok[k++].padStart(width);out.push(s)}}
+  else{let k=0;for(let i=hEnd+1;i<lines.length;i++){let l=lines[i];
+      if(tokChanged&&l.trim()&&!/^[+!]/.test(l.trim()))l=l.replace(/\S+/g,x=>{const y=tok[k++];return y.length<x.length?y.padStart(x.length):y});
+      out.push(l)}}
+  if(on.has('tabs')){let c=0;out=out.map(l=>{if(l.includes('\t')){c++;return l.replace(/\t+/g,' ')}return l});if(c||tabsInData)log.push('Replaced tab characters by spaces.')}
+  return fin(out);
+}
+
+W.ZMAP={parse,check,verdict,checkBatch,FIXES,write,value,isNull,isRound,fmtN,NUM,NULL_LIKE};
+})(window);
+</script>
+<style>
+/* ZMAP checker page: verdict first, problems in plain words, details in tabs */
+.layout{grid-template-columns:18.75rem minmax(0,1fr) minmax(300px,380px)}
+.rside{min-width:0;position:sticky;top:8px;align-self:start;max-height:calc(100vh - 16px);overflow-y:auto;padding-right:2px}
+.rside:empty{display:none}
+.rside .grp:first-child h3{margin-top:0}
+main{min-width:0}
+.side .drop{position:static;pointer-events:auto;display:block;margin-top:2px;border:2px dashed var(--line);border-radius:8px;padding:12px 10px;text-align:center;color:var(--mut);font-size:.8rem}
+body.dragging .side .drop{border-color:var(--acc);background:rgba(74,90,78,.08)}
+.flist{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:4px}
+.flist li{display:flex;gap:8px;align-items:center;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);cursor:pointer;font-size:.82rem;min-width:0}
+.flist li:hover{border-color:var(--acc)}
+.flist li.sel{border-color:var(--acc);box-shadow:inset 3px 0 0 var(--acc);background:#fff}
+.flist li .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.flist li small{color:var(--mut);white-space:nowrap}
+.flist li button{padding:0 .35rem;font-size:.72rem;border-color:transparent;background:transparent;color:var(--mut)}
+.flist li button:hover{color:var(--acc2);border-color:var(--line)}
+.st{width:10px;height:10px;border-radius:50%;flex:none;background:#8c8a80}
+.st.pass{background:#0ca30c}.st.warn{background:#fab219}.st.fail{background:#d03b3b}
+.fx{display:flex;gap:6px;align-items:flex-start;font-size:.8rem;margin:5px 0;cursor:pointer}.fx input{margin-top:3px}.fx small{color:var(--mut);margin-left:auto;white-space:nowrap}
+
+/* empty state */
+
+/* verdict */
+.verdict{display:grid;grid-template-columns:auto 1fr auto;gap:6px 18px;align-items:center;background:#fff;border:1px solid var(--line);border-left:8px solid var(--vc);border-radius:10px;padding:16px 20px;--vc:#0ca30c}
+.verdict.warn{--vc:#fab219}.verdict.fail{--vc:#d03b3b}
+.verdict svg{width:40px;height:40px;color:var(--vc);grid-row:1/3}
+.verdict h2{font:700 1.45rem/1.2 "Space Grotesk",Inter,sans-serif;margin:0}
+.verdict .sub{color:var(--mut);font-size:.88rem;grid-column:2}
+.verdict .act{grid-row:1/3;grid-column:3;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.verdict .act button{padding:.5rem 1rem;font-size:.9rem}
+.verdict .act a{font-size:.78rem;color:var(--acc);cursor:pointer}
+.facts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 22px;margin:10px 0 0;padding-top:10px;border-top:1px solid var(--alt);font-size:.82rem}
+.facts div{display:flex;gap:6px}.facts dt{color:var(--mut)}.facts dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
+.across{margin:12px 0 0;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.across h3{font:600 .9rem "Space Grotesk",Inter,sans-serif;margin:0 0 4px}
+.across p{margin:3px 0;font-size:.82rem}
+
+/* verdict, across and all-good sit in the narrow left column, under Files and Corrections */
+.vbox .verdict{grid-template-columns:auto 1fr;padding:12px 14px;border-left-width:6px;gap:6px 12px;margin-top:12px}
+.vbox .verdict svg{width:32px;height:32px;grid-row:1}
+.vbox .verdict h2{font-size:1.1rem}
+.vbox .verdict .sub{grid-column:1/-1;overflow-wrap:anywhere}
+.vbox .verdict .act{grid-row:auto;grid-column:1/-1;align-items:stretch;gap:6px}
+.vbox .verdict .act button{width:100%}
+.vbox .facts{flex-direction:column;gap:3px}
+.vbox .facts div{justify-content:space-between;gap:10px}.vbox .facts dd{text-align:right;overflow-wrap:anywhere}
+.vbox .across{margin-top:10px}.vbox .allgood{margin-top:10px;padding:10px 12px}
+.vbox:empty{display:none}
+
+/* problems */
+.grp{margin-top:18px}
+.grp>h3{font:600 1rem "Space Grotesk",Inter,sans-serif;margin:0 0 6px;display:flex;align-items:center;gap:8px}
+.grp>h3 .c{font:600 .75rem Inter,sans-serif;background:var(--alt);border-radius:9px;padding:0 7px;color:var(--mut)}
+.pb{background:#fff;border:1px solid var(--line);border-left:4px solid var(--pc,#8c8a80);border-radius:8px;padding:9px 12px;margin:6px 0;display:grid;grid-template-columns:1fr auto;gap:2px 14px}
+.pb.E{--pc:#d03b3b}.pb.W{--pc:#fab219}
+.pb b{font-weight:600;font-size:.88rem}
+.pb p{margin:0;font-size:.82rem;color:var(--fg);grid-column:1;overflow-wrap:anywhere}
+.pb .meta{grid-column:1;font-size:.74rem;color:var(--mut);display:flex;gap:12px;flex-wrap:wrap}
+.pb .meta a{color:var(--acc);cursor:pointer;text-decoration:underline}
+.pb .fixit{grid-column:2;grid-row:1/4;align-self:center;font-size:.78rem;display:flex;gap:5px;align-items:center;white-space:nowrap;color:var(--acc);cursor:pointer}
+.pb .fixit.off{color:var(--mut)}
+.allgood{background:#fff;border:1px solid var(--line);border-radius:8px;padding:14px;color:var(--mut);font-size:.86rem;margin-top:14px}
+
+/* details tabs */
+.det{margin-top:0;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px 10px}
+.tabs{display:flex;gap:4px;margin:0 0 8px;border-bottom:1px solid var(--line);padding-bottom:6px}
+.tabs button{padding:.3rem .8rem;border-color:transparent;background:transparent}
+.tabs button.on{background:#fff;border-color:var(--line);box-shadow:none;font-weight:600}
+.pane{display:none}.pane.on{display:block}
+.trk{overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:6px;position:relative}
+.trk canvas{display:block;height:520px}
+#trkRo{font-size:.78rem;color:var(--mut);min-height:1.3em;margin:4px 2px 0;font-variant-numeric:tabular-nums}
+#tH td,#tH th{text-align:left;vertical-align:top}
+.htabs{display:flex;gap:4px;margin-bottom:6px}.htabs button{padding:.05rem .5rem;font-size:.76rem}
+.src{font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;background:#fff;border:1px solid var(--line);border-radius:6px;max-height:460px;overflow:auto;white-space:pre;margin:0}
+.src .ln{display:block;padding:0 8px 0 0}
+.src .ln i{display:inline-block;width:5.5em;padding-right:10px;margin-right:8px;text-align:right;color:#9a968a;font-style:normal;border-right:1px solid var(--alt);user-select:none}
+.src .ln.E{background:rgba(208,59,59,.14)}.src .ln.W{background:rgba(250,178,25,.18)}.src .ln.I{background:rgba(140,138,128,.12)}
+.src .ln.tgt{outline:2px solid var(--acc);outline-offset:-2px}
+.srcbar{display:flex;gap:8px;align-items:center;font-size:.8rem;margin-bottom:6px;flex-wrap:wrap}
+.srcbar input{width:90px}
+.log{font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;background:#fff;border:1px solid var(--line);border-radius:6px;padding:8px 10px;max-height:360px;overflow:auto;margin:0}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,li:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (max-width:1200px){.layout{grid-template-columns:18.75rem minmax(0,1fr)}.rside{grid-column:1/-1;position:static;max-height:none;overflow:visible}}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}.pb{grid-template-columns:1fr}.pb .fixit{grid-column:1;grid-row:auto}}
+</style>
+
+<style>
+.sev{display:inline-block;width:18px;text-align:center;border-radius:3px;font-weight:700;font-size:.72rem;color:#f5f3ed;background:#8c8a80}.sev.E{background:#a8623a}.sev.W{background:#c2924a}
+.mapw{background:#fff;border:1px solid var(--line);border-radius:6px;position:relative}
+.mapw canvas{display:block;width:100%;height:520px}
+#mapRo{font-size:.78rem;color:var(--mut);min-height:1.3em;margin:4px 2px 0;font-variant-numeric:tabular-nums}
+#tH td,#tH th{text-align:left}
+</style>
+<div class="top"><h1>ZMAP checker</h1>
+ <div class="bar"><span style="opacity:.85;font-size:.8rem">Export</span>
+  <button id="bAll" disabled title="One corrected file per loaded file, with the corrections ticked">All corrected files</button>
+  <button id="bCsv" disabled title="Every problem of every file, one line each">Report (CSV)</button><span class="msg" id="exportMsg"></span>
+  <span class="tt" tabindex="0" data-tip="Everything runs in your browser: the files are read in memory and never uploaded. Each ZMAP+ grid is checked against the format as written by the common packages (header, column-major data, fixed-width fields, value count) and for geometry slips (half-cell extent, rows and columns swapped). Mechanical problems can be fixed in a downloaded copy; grid values are never changed unless you tick the null-marker correction.">?</span></div>
+ <a href="https://romaingiboreau.github.io/My_Website/tools/">← All tools</a></div>
+<div class="layout">
+<aside class="side">
+ <section class="panel"><h2>Files<i class="chev"></i></h2>
+  <div class="body"><div class="drop">Drop ZMAP+ files here or anywhere on the page</div>
+  <input type="file" id="file" accept=".zmap,.zmp,.dat,.grd,.txt,.asc,text/*" multiple hidden>
+  <div class="row"><button class="pri" id="bOpen">Add files…</button><button id="bExample">Example</button><button id="bClear" title="Remove every file">Clear</button></div>
+  <ul class="flist" id="flist"></ul></div></section>
+ <section class="panel collapsed"><h2>Corrections<span class="tt" tabindex="0" data-tip="What the corrected file changes. They apply to the downloaded copy only; the loaded file is untouched. You can also tick or untick a correction directly on a problem. The number is how many problems of the selected file each correction solves.">?</span><i class="chev"></i></h2>
+  <div class="body"><div id="fixes"></div>
+  <div class="note">Geometry (half-cell extent, swapped rows and columns) and the Z sign are reported, never changed.</div></div></section>
+<div id="vbox" class="vbox"></div>
+</aside>
+<main id="main"></main>
+<aside id="rside" class="rside" aria-label="Problems"></aside></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let banT=null;function banner(m,err){let b=$('banner');if(!b){b=document.createElement('div');b.id='banner';b.setAttribute('role','status');document.body.appendChild(b);b.style.cssText='position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:60;pointer-events:none;border-radius:6px;padding:7px 14px;font-size:.84rem;box-shadow:0 4px 14px rgba(0,0,0,.25);color:#f5f3ed;max-width:80%'}
+  b.textContent=m;b.style.background=err?'#a8623a':'#232220';b.style.display='block';clearTimeout(banT);banT=setTimeout(()=>{b.style.display='none'},err?9000:3500)}
+const CP1252=(()=>{const d=new TextDecoder('windows-1252'),m=new Map();for(let b=0;b<256;b++)m.set(d.decode(new Uint8Array([b])),b);return m})();
+function encode(text,enc){if(enc!=='windows-1252')return new TextEncoder().encode(text);const o=new Uint8Array(text.length);for(let i=0;i<text.length;i++){const b=CP1252.get(text[i]);o[i]=b==null?63:b}return o}
+// download-begin
+function download(name,data,mime){const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type:mime||'text/plain;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+// download-end
+
+const T={'file.read':'The file could not be read','file.notzmap':'This is not a ZMAP+ file','file.nongrid':'ZMAP+ file, but not a grid','file.bom':'Invisible byte-order mark at the start','file.eol':'Old Mac line endings','file.tabs':'Tab characters','hdr.comment':'Comment line without “!”','file.nonascii':'Special characters (°, µ, accents…)','file.utf16':'File encoded in UTF-16',
+ 'hdr.gridcase':'Grid keyword in lower case','hdr.at':'Header markers “@” missing or extra','hdr.l1':'First header line malformed','hdr.l2':'Second header line malformed','hdr.emptyfield':'Empty header field written “,,”','hdr.nullblank':'Null value given only as text','hdr.width':'Invalid field width','hdr.decimals':'Decimals not smaller than the field width','hdr.startcol':'Unusual start column','hdr.l3':'Grid size and extent line malformed','hdr.size':'Invalid number of rows or columns','hdr.extent':'Extent inverted or empty','hdr.l4':'Fourth header line missing or malformed','hdr.l4values':'Fourth header line not zero','hdr.inner':'Blank or extra lines inside the header','hdr.rms':'Roxar RMS line after the header',
+ 'data.count':'Number of values does not match the grid size','data.comma':'Comma used as decimal separator','data.nonnumeric':'Text in the data','data.overflow':'Value too large to be a number','data.perline':'Too many values on a line','data.breaks':'Line breaks do not follow the columns','data.width':'Fixed-width layout broken','data.nodecimal':'Values without a decimal point','data.nulltext':'Null nodes written differently','data.nulls':'Other null markers than the declared one','data.allnull':'Empty grid','data.inner':'Blank or comment lines inside the data','data.touching':'Values touching each other','hdr.trailcomma':'Trailing comma in the header','data.nullshare':'Mostly null grid','data.constant':'Constant grid',
+ 'geo.halfcell':'Extent probably given at the cell edges','geo.swapped':'Rows and columns probably swapped','geo.aniso':'Cells are not square','plaus.zsign':'Check the Z sign',
+ 'batch.name':'Same grid name in several files','batch.geometry':'Grids with different geometry'};
+const GRP={E:'Blocking',W:'To review',I:'For information'};
+
+const S={files:[],sel:-1,tab:'map',fixes:new Set(ZMAP.FIXES.filter(f=>f.defaultOn).map(f=>f.id)),batch:[],target:null};
+const cur=()=>S.files[S.sel];
+function written(x){const k=[...S.fixes].sort().join();if(x._wk!==k){x._w=ZMAP.write(x.z,[...S.fixes],x.f);x._wk=k}return x._w}
+function addText(name,text,enc,extra){
+  let z,f;try{z=ZMAP.parse(text,name);f=ZMAP.check(z)}catch(e){z={name,at:[],lines:[],tok:[],values:new Float64Array(0)};f=[{sev:'E',rule:'file.read',line:null,msg:e.message,fix:null}]}
+  if(extra)f.unshift(extra);
+  S.files.push({name,z,f,enc,v:ZMAP.verdict(f)})}
+async function readFiles(list){
+  const fs=[...list];if(!fs.length)return;const n0=S.files.length;
+  for(const file of fs){try{const buf=new Uint8Array(await file.arrayBuffer());let text,enc='utf-8',extra=null;
+      if((buf[0]===0xFF&&buf[1]===0xFE)||(buf[0]===0xFE&&buf[1]===0xFF)){text=new TextDecoder(buf[0]===0xFF?'utf-16le':'utf-16be').decode(buf);
+        extra={sev:'W',rule:'file.utf16',line:null,msg:'The file is UTF-16 (two bytes per character); readers expect ASCII. The corrected file is written as UTF-8.',fix:null}}
+      else try{text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(buf)}catch(e){text=new TextDecoder('windows-1252').decode(buf);enc='windows-1252'}
+      addText(file.name,text,enc,extra)}catch(e){banner(`${file.name}: ${e.message}`,true)}}
+  S.sel=n0<S.files.length?n0:S.sel;refresh()}
+$('bOpen').onclick=()=>$('file').click();$('file').onchange=e=>{readFiles(e.target.files);e.target.value=''};
+$('bClear').onclick=()=>{S.files=[];S.sel=-1;refresh()};
+addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('dragging')});
+addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('dragging')});
+addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('dragging');readFiles(e.dataTransfer.files)});
+
+function refresh(){
+  S.batch=S.files.length>1?ZMAP.checkBatch(S.files.map(x=>x.z)):[];
+  ['bAll','bCsv'].forEach(id=>$(id).disabled=!S.files.length);
+  if(S.sel>=S.files.length)S.sel=S.files.length-1;
+  drawList();drawFixes();drawMain()}
+function drawList(){
+  $('flist').innerHTML=S.files.map((x,i)=>{const n=x.f.filter(f=>f.sev!=='I').length;
+    return `<li tabindex="0" data-i="${i}" class="${i===S.sel?'sel':''}" title="${esc(x.name)}"><span class="st ${x.v}"></span><span class="nm">${esc(x.name)}</span><small>${x.v==='pass'?'ready':n+' to fix'}</small><button data-rm="${i}" aria-label="Remove ${esc(x.name)}">✕</button></li>`}).join('');
+  $('flist').querySelectorAll('li').forEach(li=>{const go=()=>{S.sel=+li.dataset.i;S.target=null;drawList();drawFixes();drawMain()};li.onclick=e=>{if(e.target.dataset.rm!=null){S.files.splice(+e.target.dataset.rm,1);if(S.sel>=+e.target.dataset.rm)S.sel--;if(S.sel<0&&S.files.length)S.sel=0;refresh();return}go()};li.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}}})}
+function drawFixes(){const fl=cur()?cur().f:[];
+  $('fixes').innerHTML=ZMAP.FIXES.map(x=>{const n=fl.filter(f=>f.fix===x.id).length;
+    return `<label class="fx"><input type="checkbox" data-id="${x.id}" ${S.fixes.has(x.id)?'checked':''}><span>${esc(x.label)}</span><small>${n||''}</small></label>`}).join('');
+  $('fixes').querySelectorAll('input').forEach(i=>i.onchange=()=>setFix(i.dataset.id,i.checked))}
+function setFix(id,on){on?S.fixes.add(id):S.fixes.delete(id);drawFixes();drawMain(true)}
+
+const ICON={pass:'<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="none" stroke="currentColor" stroke-width="3"/><path d="M12 20.5l5.5 5.5L29 14" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+ warn:'<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4L37 34H3z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M20 15v9" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><circle cx="20" cy="29" r="2" fill="currentColor"/></svg>',
+ fail:'<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="none" stroke="currentColor" stroke-width="3"/><path d="M13.5 13.5l13 13M26.5 13.5l-13 13" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg>'};
+const N=ZMAP.fmtN;
+function drawMain(keep){
+  const x=cur();
+  if(!x){$('vbox').innerHTML='';$('rside').innerHTML='';const m=$('main');m.innerHTML='';m.appendChild(RGM.startCard({title:'Is this ZMAP grid ready to load?',
+    lead:'Drop the ZMAP+ grids you received. Each one is checked against the format, gets a clear verdict and the list of problems with their line, and a corrected copy when the problems are mechanical.',
+    drop:'Drop ZMAP+ files here',note:'several at once is fine — nothing is uploaded',choose:'file',examples:exList(),
+    blocks:[['Header','The two “@” markers, grid keyword, nodes per line, field width, null value, rows, columns and extent.'],['Data','Value count, column-by-column line breaks, fixed-width fields, text or commas in numbers, other null markers.'],['Geometry','Extent given at the cell edges (half-cell shift), rows and columns swapped, non-square cells.'],['Across files','Same grid name twice, grids that do not share the same geometry.']]}));return}
+  const f=x.f,z=x.z,cnt=s=>f.filter(y=>y.sev===s).length,E=cnt('E'),Wn=cnt('W');
+  const fixable=f.filter(y=>y.fix&&S.fixes.has(y.fix)).length,log=z.at.length?written(x).log:[];
+  const title={pass:'Ready to load',warn:`Loads, with ${Wn} point${Wn>1?'s':''} to review`,fail:`Will not load cleanly: ${E} blocking problem${E>1?'s':''}`}[x.v];
+  const sub=x.v==='pass'?'No problem found by the checks.':(fixable?`${fixable} problem${fixable>1?'s are':' is'} fixed automatically in the corrected file.`:'Nothing here can be fixed automatically: see the details below.');
+  let nn=0;for(let k=0;k<z.tok.length;k++)if(ZMAP.isNull(z,z.values[k]))nn++;
+  const facts=[['Grid',z.label||'—'],['Rows × columns',z.l3ok?`${z.nrows} × ${z.ncols}`:'—'],['Spacing',z.l3ok?`${N(z.dx)} × ${N(z.dy)}`:'—'],['X',z.l3ok?`${N(z.xmin)} – ${N(z.xmax)}`:'—'],['Y',z.l3ok?`${N(z.ymin)} – ${N(z.ymax)}`:'—'],['Null',z.nullText||'—'],['Null nodes',z.tok.length?Math.round(100*nn/z.tok.length)+' %':'—']];
+  let hv=`<section class="verdict ${x.v}" aria-live="polite">${ICON[x.v]}<h2>${esc(title)}</h2><div class="sub">${esc(x.name)} — ${esc(sub)}</div>
+    <div class="act"><button class="pri" id="bOne" ${z.at.length?'':'disabled'}>Download corrected file</button><a id="aChanges" tabindex="0">${log.length?log.length+' change'+(log.length>1?'s':'')+' — see them':'no change needed'}</a></div>
+    <dl class="facts">${facts.map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></section>`;
+  const bt=S.batch.filter(b=>b.file.split(', ').includes(x.name));
+  if(bt.length)hv+=`<section class="across"><h3>Across the loaded files</h3>${bt.map(b=>`<p><span class="sev ${b.sev}">${b.sev}</span> <b>${esc(T[b.rule]||b.rule)}</b> — ${esc(b.msg)}</p>`).join('')}</section>`;
+  let h='';
+  for(const s of ['E','W','I']){const it=f.filter(y=>y.sev===s).sort((a,b)=>(a.line||0)-(b.line||0));if(!it.length)continue;
+    h+=`<section class="grp"><h3>${GRP[s]}<span class="c">${it.length}</span></h3>`+it.map(y=>`<div class="pb ${s}"><b>${esc(T[y.rule]||y.rule)}</b><p>${esc(y.msg)}</p>
+      <div class="meta">${y.line?`<a data-line="${y.line}" tabindex="0">line ${y.line}</a>`:''}<span>${esc(y.rule)}</span></div>
+      ${y.fix?`<label class="fixit ${S.fixes.has(y.fix)?'':'off'}"><input type="checkbox" data-fix="${y.fix}" ${S.fixes.has(y.fix)?'checked':''}>Fix in the corrected file</label>`:''}</div>`).join('')+'</section>'}
+  if(!f.length)hv+='<div class="allgood">Every check passed. You can load this grid as it is.</div>';
+  const hp=h;h=`<section class="det" id="det"><div class="tabs" role="tablist">${[['map','Map'],['header','Header'],['text','File text'],['changes','Changes']].map(([k,n])=>`<button role="tab" data-tab="${k}" class="${S.tab===k?'on':''}">${n}</button>`).join('')}</div>
+    <div class="pane" data-p="map"><div class="mapw"><canvas id="cvM"></canvas></div><div id="mapRo">Move over the map to read the values.</div></div>
+    <div class="pane" data-p="header"><div class="tw" id="tH" style="max-height:440px"></div></div>
+    <div class="pane" data-p="text"><div class="srcbar">Go to line <input type="number" id="goLine" min="1"> <span style="color:var(--mut)">Lines with a problem are shaded.</span></div><pre class="src" id="src"></pre></div>
+    <div class="pane" data-p="changes"><pre class="log" id="log"></pre></div></section>`;
+  const y0=keep?scrollY:null;$('vbox').innerHTML=hv;$('rside').innerHTML=hp;$('main').innerHTML=h;if(y0!=null)scrollTo(0,y0);
+  $('bOne').onclick=()=>{if(exportOne(x))$('exportMsg').textContent='Saved '+fixedName(x.name)};
+  $('aChanges').onclick=()=>openTab('changes');$('aChanges').onkeydown=e=>{if(e.key==='Enter')openTab('changes')};
+  document.querySelectorAll('#rside [data-fix]').forEach(c=>c.onchange=()=>setFix(c.dataset.fix,c.checked));
+  document.querySelectorAll('#rside [data-line]').forEach(a=>{const go=()=>{S.target=+a.dataset.line;openTab('text')};a.onclick=go;a.onkeydown=e=>{if(e.key==='Enter')go()}});
+  $('det').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>openTab(b.dataset.tab,true));
+  $('goLine').onchange=e=>{S.target=+e.target.value;drawSource()};
+  openTab(S.tab,false,true)}
+function openTab(t,noScroll,silent){S.tab=t;const d=$('det');if(!d)return;
+  d.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('on',b.dataset.tab===t);b.setAttribute('aria-selected',b.dataset.tab===t)});
+  d.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.dataset.p===t));
+  if(t==='map')drawMap();if(t==='header')drawHeader();if(t==='text')drawSource();if(t==='changes')drawLog();
+  if(!silent&&!noScroll)d.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})}
+function drawHeader(){const x=cur();if(!x||!$('tH'))return;const z=x.z;if(!z.at.length){$('tH').innerHTML='<div class="empty">No ZMAP+ header.</div>';return}
+  const t2=z.hdr.l2?z.hdr.l2.tok:[],rows=[['Grid name',z.label,z.hdr.l1.line],['Type',z.type,z.hdr.l1.line],['Nodes per line',z.hdr.l1.tok[2],z.hdr.l1.line],
+    ['Field width',t2[0],z.hdr.l2&&z.hdr.l2.line],['Null value',t2[1],z.hdr.l2&&z.hdr.l2.line],['Null text',t2[2],z.hdr.l2&&z.hdr.l2.line],['Decimals',t2[3],z.hdr.l2&&z.hdr.l2.line],['Start column',t2[4],z.hdr.l2&&z.hdr.l2.line],
+    ['Rows',z.nrows,z.hdr.l3&&z.hdr.l3.line],['Columns',z.ncols,z.hdr.l3&&z.hdr.l3.line],['X min',z.xmin,z.hdr.l3&&z.hdr.l3.line],['X max',z.xmax,z.hdr.l3&&z.hdr.l3.line],['Y min',z.ymin,z.hdr.l3&&z.hdr.l3.line],['Y max',z.ymax,z.hdr.l3&&z.hdr.l3.line],
+    ['Fourth line',z.hdr.l4?z.hdr.l4.tok.join(', '):'missing',z.hdr.l4&&z.hdr.l4.line],['Node spacing (dx, dy)',z.l3ok?`${N(z.dx)}, ${N(z.dy)}`:'—',null],['Comments',(z.comments||[]).filter(Boolean).join(' | ')||'—',null]];
+  $('tH').innerHTML='<table><thead><tr><th>Field</th><th>Value</th><th>Line</th></tr></thead><tbody>'+rows.map(r=>`<tr><td>${r[0]}</td><td>${esc(r[1]==null||r[1]===''?'—':r[1])}</td><td>${r[2]||''}</td></tr>`).join('')+'</tbody></table>'}
+function drawLog(){const x=cur();if(!x||!$('log'))return;if(!x.z.at.length){$('log').textContent='Not a ZMAP+ file: nothing to write.';return}
+  const {log}=written(x);$('log').textContent=log.length?log.join('\n'):'No change: the corrected file is the same as the original (apart from Windows line endings).'}
+function drawSource(){const x=cur(),el=$('src');if(!x||!el)return;const L=x.z.lines||[];
+  const mark=new Map();for(const f of x.f)if(f.line&&!mark.has(f.line))mark.set(f.line,f.sev);
+  const tgt=S.target||1,a=Math.max(0,tgt-60),b=Math.min(L.length,a+400);
+  el.innerHTML=(a>0?`<span class="ln"><i>…</i>${a} line(s) above</span>`:'')+L.slice(a,b).map((t,k)=>{const n=a+k+1;return `<span class="ln ${mark.get(n)||''} ${n===S.target?'tgt':''}" id="L${n}"><i>${n}</i>${esc(t)||' '}</span>`}).join('')+(b<L.length?`<span class="ln"><i>…</i>${L.length-b} more line(s)</span>`:'');
+  const t=$('L'+tgt);if(t&&S.target)el.scrollTop=t.offsetTop-el.clientHeight/3}
+
+// ---- map: one pixel per node (nearest-neighbour scaled), sequential colour ramp, nulls transparent
+// sequential one hue (OKLCH h 250, L 0.77 -> 0.30), light = low z, dark = high z; validated (monotone, adjacent dL >= 0.06, light end 2.06:1 on white, so low values stay distinct from the blank null nodes)
+const RAMP=['#8db9e6','#75a4d4','#5d8fc2','#457bb0','#2c679f','#0d538d','#054071','#032f55'].map(h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)));
+function ramp(t){t=Math.max(0,Math.min(1,t))*(RAMP.length-1);const i=Math.min(RAMP.length-2,Math.floor(t)),f=t-i,a=RAMP[i],b=RAMP[i+1];return [a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f]}
+function drawMap(){const x=cur(),cv=$('cvM');if(!x||!cv)return;const z=x.z,r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1;
+  cv.width=r.width*dpr;cv.height=r.height*dpr;const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle='#fff';g.fillRect(0,0,r.width,r.height);
+  g.font='12px Inter,system-ui,sans-serif';g.fillStyle='#5c5a52';
+  const nr=z.nrows,nc=z.ncols;
+  if(!z.l3ok||!(nr>=2&&nc>=2)||!(z.xmax>z.xmin&&z.ymax>z.ymin)||z.tok.length<nr*nc){g.fillText(z.at.length?'The grid cannot be drawn: size or value count is wrong (see the problems).':'Not a ZMAP+ grid.',16,26);cv.onmousemove=null;return}
+  let mn=Infinity,mx=-Infinity;for(let k=0;k<nr*nc;k++){const v=z.values[k];if(ZMAP.isNull(z,v))continue;if(v<mn)mn=v;if(v>mx)mx=v}
+  if(!isFinite(mn)){g.fillText('Every node is null.',16,26);return}if(mn===mx){mn-=1;mx+=1}
+  const img=new ImageData(nc,nr);for(let c=0;c<nc;c++)for(let rr=0;rr<nr;rr++){const v=z.values[c*nr+rr],o=(rr*nc+c)*4;if(ZMAP.isNull(z,v))continue;const col=ramp((v-mn)/(mx-mn));img.data[o]=col[0];img.data[o+1]=col[1];img.data[o+2]=col[2];img.data[o+3]=255}
+  const off=document.createElement('canvas');off.width=nc;off.height=nr;off.getContext('2d').putImageData(img,0,0);
+  // keep the map aspect: x and y in the same units
+  const L=70,R=90,T=16,B=40,aw=r.width-L-R,ah=r.height-T-B,ex=z.xmax-z.xmin,ey=z.ymax-z.ymin,s=Math.min(aw/ex,ah/ey),w=ex*s,hh=ey*s,x0=L+(aw-w)/2,y0=T+(ah-hh)/2;
+  g.imageSmoothingEnabled=false;
+  // nodes sit on the cell centres: the image spans half a cell beyond the extent
+  const hx=w/(nc-1)/2,hy=hh/(nr-1)/2;g.save();g.beginPath();g.rect(x0-hx,y0-hy,w+2*hx,hh+2*hy);g.clip();g.drawImage(off,x0-hx,y0-hy,w+2*hx,hh+2*hy);g.restore();
+  g.strokeStyle='#5c5a52';g.strokeRect(x0-hx+.5,y0-hy+.5,w+2*hx,hh+2*hy);
+  g.fillStyle='#5c5a52';g.textAlign='center';for(let k=0;k<=4;k++){const xv=z.xmin+ex*k/4;g.fillText(N(+xv.toPrecision(7)),x0+w*k/4,y0+hh+hy+16)}
+  g.textAlign='right';for(let k=0;k<=4;k++){const yv=z.ymax-ey*k/4;g.fillText(N(+yv.toPrecision(7)),x0-hx-6,y0+hh*k/4+4)}
+  // colour bar
+  const bx=r.width-R+28,by=T+10,bh=Math.min(260,ah-20);for(let i=0;i<bh;i++){const c=ramp(1-i/bh);g.fillStyle=`rgb(${c[0]|0},${c[1]|0},${c[2]|0})`;g.fillRect(bx,by+i,14,1)}
+  g.strokeStyle='#c9c4b6';g.strokeRect(bx+.5,by+.5,14,bh);g.fillStyle='#5c5a52';g.textAlign='left';g.fillText(N(+mx.toPrecision(5)),bx+18,by+8);g.fillText(N(+mn.toPrecision(5)),bx+18,by+bh);
+  cv.onmousemove=e=>{const q=cv.getBoundingClientRect(),px=e.clientX-q.left,py=e.clientY-q.top,c=Math.round((px-x0)/w*(nc-1)),rr=Math.round((py-y0)/hh*(nr-1));
+    if(c<0||c>=nc||rr<0||rr>=nr){$('mapRo').textContent='Move over the map to read the values.';return}
+    const v=z.values[c*nr+rr];$('mapRo').textContent=`x ${N(z.xmin+c*z.dx)}   y ${N(z.ymax-rr*z.dy)}   row ${rr+1}, column ${c+1}   z ${ZMAP.isNull(z,v)?'null':N(+v.toPrecision(7))}`};
+  cv.onmouseleave=()=>{$('mapRo').textContent='Move over the map to read the values.'}}
+addEventListener('resize',()=>{if(S.tab==='map')drawMap()});
+
+const fixedName=n=>n.replace(/(\.\w+)?$/,'_checked.zmap');
+function exportOne(x){if(!x.z.at.length){banner(`${x.name}: not a ZMAP+ file, nothing to write.`,true);return false}
+  download(fixedName(x.name),encode(written(x).text,x.enc),'text/plain');return true}
+$('bAll').onclick=async()=>{let n=0;for(const x of S.files){if(exportOne(x))n++;await new Promise(r=>setTimeout(r,350))}$('exportMsg').textContent=`Saved ${n} file(s)`};
+$('bCsv').onclick=()=>{// cells starting with = + - @ are prefixed so a spreadsheet does not run them as formulas
+  const q=s=>{s=String(s==null?'':s);if(/^[=+\-@\t\r]/.test(s))s="'"+s;return /[",\n;]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+  const L=['file,severity,line,rule,problem,details,correction,corrected_in_download',[ '(note)','','','','Statement','Rules follow the format as the checker reads it; compared with real files from two writers only (Geosoft Oasis montaj, USGS OFR 2003-230), not from every package. A listed problem may still load and a pass may still fail in your software. Pre-check only.','',''].map(q).join(',')];
+  for(const x of S.files)for(const f of x.f)L.push([x.name,GRP[f.sev],f.line||'',f.rule,T[f.rule]||'',f.msg,f.fix||'',f.fix&&S.fixes.has(f.fix)?'yes':''].map(q).join(','));
+  for(const b of S.batch)L.push([b.file,GRP[b.sev],'',b.rule,T[b.rule]||'',b.msg,'',''].map(q).join(','));
+  download('zmap_check_report.csv','﻿'+L.join('\r\n'),'text/csv;charset=utf-8');$('exportMsg').textContent='Saved zmap_check_report.csv'};
+
+// ---- example: a clean time grid and a depth grid with defects (rows/columns swapped, ",,", other null marker)
+function zfile(o){const nr=o.nr,nc=o.nc,L=[];
+  for(let c=0;c<nc;c++){const col=[];for(let r=0;r<nr;r++){const xx=c/(nc-1),yy=1-r/(nr-1);let v=o.f(xx,yy);if(o.hole&&Math.hypot(xx-.75,yy-.3)<.12)v=null;col.push(v==null?o.nullTok:v.toFixed(7))}
+    for(let i=0;i<nr;i+=o.npl)L.push(col.slice(i,i+o.npl).map(s=>s.padStart(15)).join(''))}
+  return `!\n! ${o.name} - synthetic example\n!\n@${o.name}, GRID, ${o.npl}\n${o.l2}\n${o.hdrRows}, ${o.hdrCols}, ${o.x0}, ${o.x1}, ${o.y0}, ${o.y1}\n0.0, 0.0, 0.0\n@\n${L.join('\n')}\n`}
+function exampleGrids(){
+  const dome=(a,b)=>(x,y)=>a-b*Math.exp(-((x-.45)**2+(y-.55)**2)/.08)-120*x+(Math.sin(9*x)+Math.cos(7*y))*6;
+  const t1=zfile({name:'TOP_RESERVOIR_TWT',nr:41,nc:61,npl:5,nullTok:'1.0000000E+30',l2:'15, 1.0000000E+30, , 7, 1',hdrRows:41,hdrCols:61,x0:'450000.0',x1:'456000.0',y0:'6780000.0',y1:'6784000.0',f:dome(2350,180),hole:true});
+  let t2=zfile({name:'TOP_RESERVOIR_DEPTH',nr:41,nc:61,npl:5,nullTok:'1.0000000E+30',l2:'15,1.0000000E+30,,7,1',hdrRows:61,hdrCols:41,x0:'450000.0',x1:'456000.0',y0:'6780000.0',y1:'6784000.0',f:dome(2480,210),hole:true});
+  t2=t2.replace(/(\n\s+\d+\.\d+)(\s+\d+\.\d+)/,'$1       -99999.0');   // a node written with another null marker
+  t2=t2.replace('GRID','grid');                                      // grid keyword in lower case
+  t2='﻿'+t2.replace('0.0, 0.0, 0.0\n@','0.0,\t0.0, 0.0\n@');    // byte-order mark and a tab in the header
+  return{t1,t2}}
+// default: the depth grid with several defects comes first (so it is the one shown), the clean time grid second
+function example(){const g=exampleGrids();
+  S.files=[];S.sel=0;addText('top_reservoir_depth.zmap',g.t2,'utf-8');addText('top_reservoir_twt.zmap',g.t1,'utf-8');S.sel=0;refresh();
+  banner('Example: two synthetic grids; the depth grid has deliberate defects (the time grid is clean).')}
+function exampleClean(){const g=exampleGrids();
+  S.files=[];S.sel=0;addText('top_reservoir_twt.zmap',g.t1,'utf-8');refresh();
+  banner('Example: one synthetic grid that follows the format; nothing to fix.')}
+RGM.examples('bExample',exList());
+function exList(){return[
+  {label:'Grids with defects',desc:'Two grids of one fictitious reservoir top (time and depth); the depth grid has a swapped row/column count, a byte-order mark, a tab, a lower-case keyword, empty header fields and a node with another null marker',run:example},
+  {label:'Clean grid',desc:'One synthetic grid that follows the format: shows what a pass looks like',run:exampleClean}]}
+
+document.querySelectorAll('.panel h2').forEach(h=>h.addEventListener('click',e=>{if(e.target.closest('.tt'))return;h.parentElement.classList.toggle('collapsed')}));
+refresh();
+if(location.hash==='#example')example();  // shareable link to the example
+window.DG={S,refresh,addText};
+</script>
+
+<script id="tt-fix">
+// Hints ("?"): placed below (or above, when the window is too short below) their "?", inside the window, never cut by the scrolling sidebar.
+(function(){
+  function place(t){
+    var r=t.getBoundingClientRect(),vw=document.documentElement.clientWidth,vh=window.innerHeight,cs=getComputedStyle(t,'::after');
+    var px=(parseFloat(cs.paddingLeft)||0)+(parseFloat(cs.paddingRight)||0),py=(parseFloat(cs.paddingTop)||0)+(parseFloat(cs.paddingBottom)||0);
+    var w=Math.min(300,vw-16),x=r.right+6-w;if(x<8)x=Math.max(8,r.left-6);if(x+w>vw-8)x=Math.max(8,vw-8-w);
+    var s=t.style;s.setProperty('--ttx',x+'px');s.setProperty('--ttw',(w-px)+'px');s.setProperty('--tty',(r.bottom+6)+'px');t.classList.add('ttfix');
+    var h=parseFloat(getComputedStyle(t,'::after').height)+py;if(!(h>0))h=vh*0.4;
+    if(r.bottom+6+h>vh-8){var y=r.top-6-h;if(y<8)y=Math.max(8,vh-8-h);s.setProperty('--tty',y+'px')}
+  }
+  function on(e){var t=e.target&&e.target.closest?e.target.closest('.tt'):null;if(t)place(t)}
+  document.addEventListener('mouseover',on);document.addEventListener('focusin',on);
+  document.addEventListener('scroll',function(){var a=document.querySelectorAll('.tt.ttfix');for(var i=0;i<a.length;i++)if(a[i].matches(':hover,:focus'))place(a[i])},true);
+})();
+</script>
+<script id="rgm-js">
+/* rgm: shared "Method & sources" panel for the tool pages. Data object D = {what, method:[html], sources:[[item,source,status]], validation:[html], limits:[html]} */
+(function(D){
+  const css=`
+.rgm-btn{font:inherit;font-size:.8rem;border:1px solid rgba(245,243,237,.55);background:transparent;color:#f5f3ed;border-radius:4px;padding:.2rem .6rem;cursor:pointer;margin-left:8px}
+.rgm-btn:hover,.rgm-btn.on{background:#f5f3ed;color:#4a5a4e;border-color:#f5f3ed}
+#rgm{position:fixed;left:0;right:0;bottom:0;top:56px;overflow:auto;background:var(--bg,#eeece6);color:var(--fg,#232220);z-index:40;display:none;font:14px/1.5 Inter,system-ui,sans-serif}
+#rgm.on{display:block}
+#rgm .rgdoc{max-width:1000px;margin:0 auto;padding:18px 18px 70px}
+#rgm h2{font:600 1.15rem "Space Grotesk",Inter,sans-serif;margin:26px 0 8px}
+#rgm h2:first-child{margin-top:4px}
+#rgm p{max-width:82ch;margin:6px 0}
+#rgm ul{max-width:82ch;margin:6px 0 6px 20px;padding:0}
+#rgm li{margin:4px 0}
+#rgm table{width:100%;border-collapse:collapse;background:var(--card,#f5f3ed);border:1px solid var(--line,#c9c4b6);font-size:.84rem;margin:8px 0 14px}
+#rgm th,#rgm td{text-align:left;vertical-align:top;padding:6px 9px;white-space:normal;border-bottom:1px solid var(--line,#c9c4b6)}
+#rgm th{background:var(--alt,#e2ded3);position:static}
+#rgm td.rgst{white-space:normal;width:12em;min-width:9em}
+#rgm .rgchip{display:inline-block;padding:0 7px;border-radius:9px;font-size:.72rem;font-weight:600;background:#e3dfd2;color:#5c5a52}
+#rgm .rgchip.ok{background:rgba(74,90,78,.2);color:#3a4a3e}
+#rgm .rgchip.warn{background:rgba(168,98,58,.2);color:#8a4e2c}
+#rgm .rgleg{color:var(--mut,#5c5a52);font-size:.78rem;max-width:90ch}
+@media(max-width:700px){#rgm table{display:block;overflow-x:auto}}`;
+  const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
+  const chip=s=>{const l=String(s).toLowerCase(),c=l.startsWith('published')?'ok':(/^(supplied|memory)|not retrieved|to add|to complete|to verify/.test(l)?'warn':'');return `<span class="rgchip ${c}">${s}</span>`};
+  let h='<div class="rgdoc">';
+  h+=`<h2>What it does</h2><p>${D.what}</p>`;
+  if(D.method&&D.method.length)h+='<h2>Method</h2><ul>'+D.method.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  if(D.sources&&D.sources.length){h+='<h2>Sources and status</h2><table><thead><tr><th>Item</th><th>Source</th><th>Status</th></tr></thead><tbody>'+D.sources.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td class="rgst">${chip(r[2])}</td></tr>`).join('')+'</tbody></table>';
+    h+='<p class="rgleg">Status tags: <b>published (read)</b> the content for the number or method concerned was read in the publication or standard; <b>published (metadata verified)</b> the reference exists and its citation (authors, year, title, journal, volume, pages) was checked in Crossref or another scholarly metadata service, but its content was not re-read; <b>to verify</b> a citation that could not be verified, with what is missing; <b>published (second hand)</b> as reported by a secondary page; <b>figure</b> values read off a published figure, not from a table; <b>supplied</b> numbers supplied by the site author, not checked against the paper; <b>derived</b> own derivation from a mass balance or first principles; <b>memory</b> written from memory, not checked; <b>existence confirmed</b> the reference exists (title, year), its content was not read; <b>classical</b> standard method, reference still to add; <b>on the page</b> the rule or default is shown and editable in the tool itself. A reference is listed only when its existence was confirmed; when only the record is known, the details are left out rather than guessed.</p>'}
+  /*checked*/h+='<h2>Compared with measurements?</h2><p>Not applicable. This tool reads, draws or ranks what you give it: there is no prediction to compare.</p>';if(D.validation&&D.validation.length)h+='<h2>Checks of the code</h2><ul>'+D.validation.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  if(D.limits&&D.limits.length)h+='<h2>Limits and not implemented</h2><ul>'+D.limits.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  h+=`<p class="rgleg">Last updated ${D.date||'12 October 2026'}.</p></div>`;
+  const box=document.createElement('div');box.id='rgm';box.innerHTML=h;document.body.appendChild(box);
+  const top=document.querySelector('.top'),btn=document.createElement('button');btn.type='button';btn.className='rgm-btn';btn.textContent='Method & sources';
+  const bar=top&&top.querySelector('.bar'),back=top&&Array.from(top.children).find(e=>e.tagName==='A');
+  if(bar)bar.appendChild(btn);else if(top)top.insertBefore(btn,back||null);else{btn.style.cssText='position:fixed;right:10px;top:10px;z-index:50;background:#4a5a4e';document.body.appendChild(btn)}
+  function set(on){box.classList.toggle('on',on);btn.classList.toggle('on',on);btn.textContent=on?'← Back to the tool':'Method & sources';
+    if(on){const r=top?top.getBoundingClientRect():{bottom:0};box.style.top=Math.max(0,Math.round(r.bottom))+'px';box.scrollTop=0}}
+  btn.onclick=()=>set(!box.classList.contains('on'));
+  // ---- Tools menu: switch between the tool pages without going back to the site
+  (function(){
+    const CAT=[['Workflow canvas',[['Workflow canvas','workflow']]],['0 · Prepare the data',[['LAS checker','las-checker'],['LAS merge','las-merge'],['Log predictor','logpred'],['ZMAP checker','zmap-checker'],['Plot digitizer','digitizer'],['Continuous map digitizer','mapdigitizer'],['Discrete map digitizer','discretemap'],['Well-log digitizer','logdigitizer']]],['1 · Stratigraphic and depositional framework',[['Log correlation (DTW)','logcorr'],['Lithology from well logs','lithology'],['Petrophysics from LAS','petrophysics'],['Multimineral solver','multimineral'],['TR cycles','tr-cycles'],['Forward stratigraphic model','fsm'],['GDE map generator','gdemap3']]],['2 · Map the play',[['Map interpolation','gridding'],['Facies mapping','facies'],['Variogram','variogram'],['Grid attributes','gridattr']]],['3 · Source rock and charge',[['Rock-Eval QC','rockeval'],['Source rock potential','source'],['TOC from well logs','toclog'],['Biomarkers','biomarkers'],['Chromatogram','chromatogram'],['Gas isotopes','gasiso'],['Ternary diagram','ternary'],['PVT fluid behaviour','pvt']]],['4 · Burial, heat and timing',[['BHT correction','bht'],['Compaction fit','compaction'],['Burial history (1D)','burial'],['Sandstone diagenesis','diagenesis'],['Source rock kinetics','kinetics'],['Thermal maturity','maturity'],['Petroleum system events','psec']]],['5 · Prospect: volumes and risk',[['Distribution fitting','distfit'],['Fault seal','faultseal'],['Contact and well POS','wellpos'],['Gas volumetrics','gasvol'],['Oil volumetrics','risking#oil-volumes'],['Prospect risking','risking'],['POS map','posmap'],['Traps and drainage areas','drainage'],['CO2 storage capacity','co2'],['Geothermal doublet','geothermal']]],['6 · Portfolio and decision',[['Portfolio consolidation','portfolio'],['Decision tree & VOI','voi'],['Fiscal regimes','fiscal'],['MCDA AHP','mcda-ahp'],['MCDA PROMETHEE','mcda-promethee'],['Field development screening','fdp'],['Decline curve analysis','dca']]],['7 · Utilities',[['Colour-blind check','cvd'],['Convex & concave hulls','hull'],['Clustering','clustering']]]];
+    const top=document.querySelector('.top');if(!top)return;
+    const cur=(location.pathname.replace(/\/index\.html$/,'/').split('/').filter(Boolean).pop()||'');
+    const st=document.createElement('style');st.textContent=`
+.rgnav{position:relative;display:inline-block}
+.rgnav>button{font:inherit;font-size:.8rem;border:1px solid rgba(245,243,237,.55);background:transparent;color:#f5f3ed;border-radius:4px;padding:.2rem .6rem;cursor:pointer}
+.rgnav>button:hover,.rgnav>button[aria-expanded=true]{background:#f5f3ed;color:#4a5a4e;border-color:#f5f3ed}
+.rgnav .rgmenu{display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:80;background:#f5f3ed;color:#232220;border:1px solid #c9c4b6;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.22);padding:12px 14px;width:max-content;max-width:min(92vw,760px);font:13px/1.4 Inter,system-ui,sans-serif;columns:2 230px;column-gap:22px}
+.rgnav.on .rgmenu{display:block}
+.rgnav .rgmenu h3{font:600 .72rem Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:#5c5a52;margin:0 0 4px;break-after:avoid}
+.rgnav .rgmenu div{break-inside:avoid;margin-bottom:12px}
+.rgnav .rgmenu a{display:block;color:#232220;text-decoration:none;border:0;opacity:1;font-size:.84rem;padding:3px 6px;border-radius:4px}
+.rgnav .rgmenu a:hover{background:#e2ded3}
+.rgnav .rgmenu a.cur{background:rgba(74,90,78,.18);font-weight:600}
+.rgnav .rgmenu a.home{margin-bottom:10px;border-bottom:1px solid #c9c4b6;border-radius:0;column-span:all}
+@media(max-width:700px){.rgnav{position:static}.rgnav .rgmenu{position:fixed;left:8px;right:8px;top:56px;width:auto;max-width:none;columns:1;max-height:calc(100vh - 70px);overflow:auto}}`;
+    document.head.appendChild(st);
+    const w=document.createElement('span');w.className='rgnav';
+    const b=document.createElement('button');b.type='button';b.textContent='Tools ▾';b.setAttribute('aria-haspopup','true');b.setAttribute('aria-expanded','false');
+    const m=document.createElement('nav');m.className='rgmenu';m.setAttribute('aria-label','Tools');
+    m.innerHTML='<a class="home" href="../">← Back to the site</a>'+CAT.map(([c,l])=>'<div><h3>'+c+'</h3>'+l.map(([n,s])=>'<a href="../'+s.replace(/(#.*)?$/,'/$1')+'"'+(s===cur?' class="cur" aria-current="page"':'')+'>'+n+'</a>').join('')+'</div>').join('');
+    w.appendChild(b);w.appendChild(m);
+    const h1=top.querySelector('h1');if(h1&&h1.nextSibling)top.insertBefore(w,h1.nextSibling);else top.appendChild(w);
+    const set=on=>{w.classList.toggle('on',on);b.setAttribute('aria-expanded',on?'true':'false')};
+    b.onclick=e=>{e.stopPropagation();set(!w.classList.contains('on'))};
+    document.addEventListener('click',e=>{if(!w.contains(e.target))set(false)});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&w.classList.contains('on')){set(false);b.focus()}});
+  })();
+
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&box.classList.contains('on'))set(false)});
+  window.addEventListener('resize',()=>{if(box.classList.contains('on'))set(true)});
+})
+({"what":"Runs entirely in your browser: the files are read in memory and never uploaded. Quality control of transmitted ZMAP+ grid files before loading them in an interpretation package: a file that follows the format passes with nothing to do; otherwise every problem is listed with its line, and the mechanical ones can be fixed in a downloaded copy.","method":["Format as read here: “!” comment lines, then a header between two “@” markers — “@name, GRID, nodes per line”; “field width, null value, null text, decimals, start column”; “rows, columns, xmin, xmax, ymin, ymax” (rows first); “0.0, 0.0, 0.0”; “@”. Data column by column from the upper-left node (ymax) downwards, columns left to right, each column starting on a new line, at most “nodes per line” values per line, fixed-width fields.","Node spacing: dx = (xmax − xmin)/(columns − 1), dy = (ymax − ymin)/(rows − 1). When this spacing is not round (a multiple of 0.01) but the extent divided by the number of cells is, the extent is probably given at the cell edges (GDAL default, “pixel is area”) and node-based readers shift the grid by half a cell; when swapping rows and columns gives a round spacing, the two numbers are probably swapped. Both are reported, never changed.","Checks, by severity: E = import fails or data is wrong (not ZMAP+, non-grid ZMAP+ file, missing or extra “@”, malformed header lines, invalid size or extent, wrong value count, text or comma decimals, too many values on a line, empty grid); W = non-conforming, imports with risk (BOM, tabs, lower-case GRID, “,,”, null only as text, missing fourth line, blank lines in the header, line breaks not following the columns, fixed width broken, values without decimal point, other null markers, half-cell or swapped geometry); I = worth a look (fourth line not zero, null written differently, non-square cells, mostly null or constant grid, depth grid with positive values).","Fixes, applied to the downloaded copy only: byte-order mark, line endings, tabs, header rewritten in the standard form, data rewritten column by column at the declared nodes per line with right-justified fixed-width fields (values copied as text, field widened when a value does not fit). Replacing other null markers by the header null changes values and is off by default."],"sources":[["Header layout (“!” comments, header between two “@” lines, grid type, nodes per line, field width, null value, null text, decimals, start column), column-major order from the upper-left node, column line breaks, implied decimals","ZMAP+ is a de-facto vendor ASCII grid format: it has no scientific publication and no standard. The layout is the one implemented by the page's reader, checked against the synthetic examples of scripts/zmap_check_test.mjs and against the real files of USGS Open-File Report 2003-230 (next row). Informal description: <a href=\"https://lists.osgeo.org/pipermail/gdal-dev/2011-June/029173.html\">D. M. Baker, gdal-dev mailing list, 27 June 2011</a>, a post by a practitioner, not a scientific source; it agrees with the header layout, the rows-first third line, the zero fourth line and the column-major order. Open-source readers (GDAL, zmapio, resqpy) read the same layout","de-facto format (no publication)"],["Real test files: five ZMAP grids (NStopo, NSLCU, NSshublik, NSbasement, NSLCU-Shublik; 208 rows × 435 columns, written by Geosoft Oasis montaj) and, for NStopo and NSLCU-Shublik, the matching Geosoft .gxf and .xyz files","Saltus, R.W., and Bird, K.J., 2003, Digital depth horizon compilations of the Alaskan North Slope and adjacent Arctic regions: U.S. Geological Survey Open-File Report 2003-230 (version 1.1), <a href=\"https://doi.org/10.3133/ofr03230\">doi:10.3133/ofr03230</a>; data files at <a href=\"https://pubs.usgs.gov/of/2003/ofr-03-230/DATA/\">pubs.usgs.gov/of/2003/ofr-03-230/DATA</a>. Public-domain data; the report text was not read, only its record and the data files","published (metadata verified); data files read"],["Tolerances of the reader: 3/5/6 header tokens, “,,” dropped, width < 40, start column 1, fixed-width slicing; a trailing comma on a header line (written by Oasis montaj in the USGS files) is information only","Choices of the page's reader, matching what other readers accept (the GDAL, zmapio and resqpy header parsers were read: all ignore a trailing comma); no publication","de-facto format (no publication)"],["Rows first on the third line; extent given at the outer nodes (node registration); data column by column from the upper-left node","USGS OFR 2003-230: on all five grids rows-first gives the 3000 m spacing, and every NStopo node matches the .xyz point at the same position (within its 1 m rounding) and the .gxf grid (within 0.0005), with the upper-left node first; rows first and column order also in <a href=\"https://lists.osgeo.org/pipermail/gdal-dev/2011-June/029173.html\">D. M. Baker, gdal-dev mailing list, 27 June 2011</a>. Baker's own short example gives its extent at the cell edges instead (the checker flags it as a half-cell extent)","published (read)"],["Node spacing dx = (xmax - xmin)/(columns - 1), dy likewise; extent given at cell edges (“pixel is area”) versus nodes: half-cell shift detected, never corrected","Geometry derived on the page (grid nodes versus cell edges)","derived"],["Non-grid ZMAP+ types (CNTR, DATA, FALT, VERT, TEXT)","Recognised by name only; no publication","de-facto format (no publication)"],["Z sign convention: a depth-named grid with positive values is flagged for the user to check","Convention differs between software packages; hint written by the site author (earlier second-hand software-documentation source removed)","on the page (no publication)"],["Petrel's exact export header and its import error messages","No public documentation found; vendor documents are not used as sources in any case","not retrieved"],["Meaning of the fourth header line","Undocumented in every public source consulted; zeros in the USGS OFR 2003-230 files and in Baker 2011, non-zero first values in two headers seen online","not retrieved"]],"validation":["Self-check script (scripts/zmap_check_test.mjs): a clean grid with one line per column and one with wrapped columns pass with no error or warning; one broken variant per rule; round trips of the writer (each fix resolves its problems, values identical, no fix = identical file, the loaded file is never modified); a 1000 × 1000 grid.","Report export (CSV): every problem of every loaded file, one line each, starting with a note line that repeats the statement shown above the results (rules compared with real files from two writers only). Additional synthetic header variants (CRLF and CR-only line endings, 3 or 6 fields on the second line, missing grid keyword, no comment lines, null written 1.0E30, trailing blank lines) are in the self-check.","Real files: the five USGS OFR 2003-230 grids (one writer, Geosoft Oasis montaj, 2003) pass, with one information note each (trailing commas on header lines 3 and 4, earlier a warning, downgraded after this comparison); the default corrections leave them byte-identical. NStopo was cross-checked node by node against its .xyz (90 480 points, all nodes, rounded to 1 m) and .gxf files, NSLCU-Shublik against its .gxf: same size, node positions, orientation (first value = upper-left node) and values. None of these grids has null nodes, so null handling was not compared with real files. A trimmed excerpt of NStopo is in the self-check.","Real files, second writer (2 December 2026): 222 grids supplied by the site author, all with the same header layout (header “25,3.00000001E38,&lt;tab&gt;,7,1”, 5 nodes per line, fourth line 0.0, 0.0, 0.0), plus 3 grids from another writer. No error on any of the 225 files. Warnings and notes found, each checked by hand: 33 class grids (lithology codes) written as integers without a decimal point (data.nodecimal, correct: a reader applying the 7 implied decimals would scale them); 19 of them fill the area outside the data with 2147483646, a value that was not on the list of null-like markers and is now (data.nulls warning on those 19 files); one constant grid; positive depth values; non-square cells, half-cell extent and broken line breaks on the 3 grids from the other writer. These files are not published and not in the self-check; the self-check has a synthetic grid with the same header layout.","Because ZMAP+ has no published specification, there is no reference implementation to compare against; GDAL itself was not run against the page."],"limits":["Grids only: ZMAP+ point, line, fault and contour files are recognised but not checked.","Rotated grids do not exist in ZMAP+; a rotated surface must be resampled before export.","The coordinate system is not stored in ZMAP+ and cannot be checked.","“Round spacing” means a multiple of 0.01: grids in degrees with odd spacings may miss the half-cell and swapped-axis hints.","No scientific source exists for the ZMAP+ rules: they describe the format as the page's reader understands it, and a transmitted file may legitimately differ.","Real files from two writers only (Geosoft Oasis montaj, USGS OFR 2003-230; files with nulls) and 3 grids from a third: exports labelled Landmark or RMS were not compared, and the meaning of the fourth header line is still unknown (0.0, 0.0, 0.0 in every real file seen)."],"date":"2 December 2026"});
+</script>
+<p id="build-stamp" style="margin:0;padding:14px 12px 18px;text-align:center;font:11px/1.4 system-ui,sans-serif;color:#8a867b;letter-spacing:.02em">Last updated <time datetime="2026-12-26T16:01:04Z">2026-12-26 16:01 UTC</time><span id="build-size"></span> · <a href="../privacy/" style="color:inherit">Privacy</a></p><style>@media print{#build-stamp{display:none}}</style><script>(function(){var t=document.querySelector('#build-stamp time');if(!t)return;var d=new Date(t.getAttribute('datetime'));if(isNaN(d))return;try{t.textContent=d.toLocaleString(undefined,{year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}catch(e){}})();(function(){var s=document.getElementById('build-size');if(!s||!window.fetch)return;fetch('../' + 'site-size.json').then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.bytes>0)s.textContent=' \u00b7 '+(j.bytes/1e6).toFixed(1)+' MB'}).catch(function(){})})()</script></body></html>

@@ -1,0 +1,623 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-jSDlgPXl5EvDd7C64oa3QCYxXKhWygaEPtR8O4Ge74Y=' 'sha256-n/DdEdXb4briorqt4Vfdwe3kDmqzNnte6VxDeT+DkaA=' 'sha256-YoQ2oS4UXyKhR//pZuUGFzoSrQLKOwIrr45NTW6hxuc='; worker-src 'self' blob:; object-src 'none'; base-uri 'self'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Writing workshop — plot Gantt, character graph, story map</title>
+<link rel="canonical" href="https://RomainGiboreau.github.io/My_Website/writing/">
+<meta name="description" content="Writing workshop for novels: plot Gantt chart, cast matrix, character relationship graph and story map, with automatic consistency checks (deaths, dates, ages, travel speeds, contradicting facts). Runs in your browser, nothing is uploaded.">
+<link rel="stylesheet" href="../stylesheets/fonts.css">
+<link rel="stylesheet" href="../stylesheets/tool.css">
+<style>
+:root{--bg:#eeece6;--card:#f5f3ed;--alt:#e2ded3;--fg:#232220;--mut:#5c5a52;--line:#c9c4b6;--acc:#4a5a4e;--acc2:#a8623a}
+html{color-scheme:light only}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,sans-serif}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;margin:0}
+.top{background:var(--acc);color:#f5f3ed;display:flex;gap:6px 24px;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:12px 18px}
+.top h1{font-size:1.15rem;font-weight:700}
+.top a{color:#f5f3ed;opacity:.88;font-size:.85rem;text-decoration:none;border-bottom:1px solid rgba(245,243,237,.45)}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button,select,input[type=text],input[type=number],textarea{font:inherit;font-size:.85rem;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:4px;padding:.3rem .55rem}
+button{cursor:pointer;background:var(--card)}
+button:hover{border-color:var(--acc)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#f5f3ed}
+button.on{background:var(--alt);border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.top button{padding:.2rem .5rem;font-size:.8rem}
+.top .msg{color:#f5f3ed;opacity:.9;font-size:.78rem}
+main{padding:12px 16px 32px;max-width:1500px;margin:0 auto}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tabs .sep{width:1px;background:var(--line);margin:0 4px}
+.pane{display:none}.pane.on{display:block}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px;overflow:auto}
+.hint{color:var(--mut);font-size:.8rem;margin:2px 0 8px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 8px;font-size:.82rem}
+table{border-collapse:collapse;font-size:.8rem}
+table.el th,table.el td{padding:2px 3px;text-align:left;white-space:nowrap;border-bottom:1px solid var(--line)}
+table.el th{background:#d6d1c2;font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;position:sticky;top:0}
+table.el input[type=text]{width:130px;padding:.1rem .3rem}
+table.el input.w{width:240px}
+table.el input[type=number]{width:80px;padding:.1rem .3rem}
+table.el select{padding:.1rem .2rem;font-size:.78rem;max-width:190px}
+svg{display:block;max-width:100%;height:auto;font:11px Inter,sans-serif}
+svg text{fill:var(--fg)}
+.chk{list-style:none;margin:0;padding:0}
+.chk li{display:flex;gap:8px;align-items:baseline;padding:5px 4px;border-bottom:1px solid var(--line);font-size:.84rem}
+.chk li.dis{opacity:.5}
+.lv{flex:none;font-size:.7rem;font-weight:700;padding:0 7px;border-radius:9px;text-transform:uppercase}
+.lv.error{background:rgba(168,98,58,.28);color:#7a3a1c}.lv.warn{background:rgba(196,160,60,.3);color:#6b5410}.lv.info{background:#e3dfd2;color:var(--mut)}
+.chk button{margin-left:auto;padding:0 .4rem;font-size:.72rem;flex:none}
+.leg{display:flex;gap:4px 14px;flex-wrap:wrap;font-size:.76rem;color:var(--mut);margin-top:6px}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.empty{padding:36px 16px;text-align:center;color:var(--mut)}
+#tip{position:fixed;z-index:50;pointer-events:none;background:var(--fg);color:#f5f3ed;border-radius:6px;padding:5px 9px;font-size:.76rem;line-height:1.35;display:none;max-width:320px}
+textarea{width:100%;font:12px/1.35 ui-monospace,Menlo,Consolas,monospace;resize:vertical}
+.cell{cursor:pointer}
+</style></head><body>
+<div class="top"><h1>Writing workshop</h1>
+ <div class="bar">
+  <button id="bNew">New</button><button id="bEx" class="pri">Marine (example)</button>
+  <button id="bImp">Import JSON</button><button id="bExp">Export JSON</button>
+  <input type="file" id="fJson" accept=".json,application/json" hidden>
+  <span class="msg" id="msg"></span>
+  <a href="../novels/">Novels</a></div></div>
+<main>
+ <div class="tabs" id="tabs"></div>
+ <section class="pane" id="p-gantt"><div class="card"><p class="hint">Plot chronology, one bar per event in reading order. A bar that jumps left of the previous one is a flashback or a date error. Long empty periods are compressed (//).</p><div id="gantt"></div></div></section>
+ <section class="pane" id="p-cast"><div class="card"><p class="hint">Who is in which chapter. Click a cell: present, then named only, then absent. A line joins first and last appearance, a cross marks a death.</p><div id="cast"></div></div></section>
+ <section class="pane" id="p-graph"><div class="card"><div class="row"><label>State at <select id="gAt"></select></label><span class="hint" style="margin:0">Drag a node to arrange the graph. Relations have a start and an optional end chapter; dead characters are greyed.</span></div><div id="graph"></div></div></section>
+ <section class="pane" id="p-map"><div class="card"><div class="row"><label>Character <select id="mChar"></select></label><label>Up to chapter <select id="mUp"></select></label><span class="hint" style="margin:0">Arrows follow each character from event to event in date order; red dashed = faster than the speed limit allows.</span></div><div id="map"></div></div></section>
+ <section class="pane" id="p-checks"><div class="card"><div class="row"><label><input type="checkbox" id="showDis"> show dismissed</label></div><ul class="chk" id="checks"></ul></div></section>
+ <section class="pane" id="p-text"><div class="card"><p class="hint">Paste or load the novel as plain text. It is split at lines starting with Prologue, Chapitre, Chapter, Partie or Épilogue (everything after a line reading FIN is ignored) and attached to the chapters of the same title, or creates them. The text stays in this browser only.</p>
+  <div class="row"><input type="file" id="fTxt" accept=".txt,.md,text/plain"><button id="bSplit" class="pri">Split and attach</button><button id="bClrTxt">Remove all text</button></div>
+  <textarea id="txt" rows="8" placeholder="Paste the text here"></textarea><div id="txtStat" style="margin-top:8px"></div></div></section>
+ <section class="pane" id="p-read"><div class="card"><div class="row"><label>Chapter <select id="rCh"></select></label><button id="rPrev">&larr;</button><button id="rNext">&rarr;</button><button id="bEpub" class="pri">Export EPUB</button><label>Author <input type="text" id="rAu" style="width:160px"></label><label>Language <input type="text" id="rLg" style="width:50px"></label></div><p class="hint">Reads the text loaded in the Text tab. The EPUB contains every chapter that has text, in the order of the Chapters tab, and is built here, in your browser: nothing is uploaded.</p><div id="read" style="max-width:42em;margin:0 auto;font:16px/1.55 Georgia,serif"></div></div></section>
+ <section class="pane" id="p-project"><div class="card" id="proj"></div></section>
+ <div id="eds"></div>
+</main>
+<div id="tip"></div>
+
+<script id="writing-core">
+// SPDX-License-Identifier: MIT
+// Pure logic of the writing workshop: dates, mention detection, text splitting, consistency checks, example project.
+(function (root) {
+'use strict';
+const W = {};
+const DAY = 864e5;
+W.norm = s => String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const U = (y, m, d) => Date.UTC(y, m, d) / DAY;
+// Date text -> {a,b,y}: a..b is the interval (days since 1970-01-01) the date may cover.
+// "2025" year, "2025-08" month, "2025-08-14" day, "2025-08-14 09:17" instant, "2025-08-24/2025-08-31" range.
+W.parseDate = function (s) {
+  s = String(s == null ? '' : s).trim(); if (!s) return null;
+  if (s.includes('/')) { const [p, q] = s.split('/'), x = W.parseDate(p), z = W.parseDate(q); return x && z && x.a <= z.b ? { a: x.a, b: z.b, y: x.y } : null; }
+  const m = /^(-?\d{4})(?:-(\d{2})(?:-(\d{2})(?:[ T](\d{1,2}):(\d{2}))?)?)?$/.exec(s); if (!m) return null;
+  const y = +m[1], mo = m[2] ? +m[2] : 0, d = m[3] ? +m[3] : 0;
+  if (mo && (mo < 1 || mo > 12)) return null;
+  if (d && (d < 1 || d > new Date(Date.UTC(y, mo, 0)).getUTCDate())) return null;
+  if (!mo) return { a: U(y, 0, 1), b: U(y + 1, 0, 1), y };
+  if (!d) return { a: U(y, mo - 1, 1), b: U(y, mo, 1), y };
+  if (m[4] == null) return { a: U(y, mo - 1, d), b: U(y, mo - 1, d) + 1, y };
+  if (+m[4] > 23 || +m[5] > 59) return null;
+  const t = U(y, mo - 1, d) + (+m[4] + m[5] / 60) / 24; return { a: t, b: t, y };
+};
+W.fmtDay = t => new Date(t * DAY).toISOString().slice(0, 10);
+W.dist = function (p, q, space) {
+  if (space === 'plane') return Math.hypot(p.x - q.x, p.y - q.y);
+  const r = Math.PI / 180, dl = (q.y - p.y) * r, dn = (q.x - p.x) * r;   // x = longitude, y = latitude, degrees -> km
+  const h = Math.sin(dl / 2) ** 2 + Math.cos(p.y * r) * Math.cos(q.y * r) * Math.sin(dn / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
+};
+// Mentions of each character in a text: {charId: count}. Accents and case ignored, names matched as whole words,
+// a line-ending hyphen is joined (PDF text), phrases listed in `exclude` are removed first ("bleu marine" is not Marine).
+W.detectMentions = function (text, chars) {
+  const t0 = W.norm(String(text || '').replace(/-[ \t]*\r?\n[ \t]*/g, '-')), out = {};
+  for (const c of chars) {
+    let t = t0;
+    for (const x of c.exclude || []) if (x.trim()) t = t.split(W.norm(x.trim())).join(' ');
+    let n = 0;
+    for (const nm of [c.name, ...(c.aliases || [])]) {
+      const k = W.norm(nm).trim(); if (!k) continue;
+      const re = new RegExp('(?<![\\p{L}\\p{N}])' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}\\p{N}])', 'gu');
+      n += (t.match(re) || []).length;
+    }
+    out[c.id] = n;
+  }
+  return out;
+};
+W.splitText = function (text) {
+  const lines = String(text || '').split(/\r?\n/), parts = []; let cur = null;
+  const head = /^\s*(prologue|epilogue|épilogue|chapitre|chapter|partie|part)\b.{0,120}$/i;
+  for (const ln of lines) {
+    if (/^\s*(FIN|THE END)\s*$/.test(ln)) break;
+    if (head.test(ln)) { cur = { title: ln.trim(), lines: [] }; parts.push(cur); } else if (cur) cur.lines.push(ln);
+  }
+  return parts.map(p => ({ title: p.title, text: p.lines.join('\n').trim() }));
+};
+W.attachText = function (d, parts) {   // by normalised title, else new chapter
+  let made = 0, set = 0;
+  for (const p of parts) {
+    let c = d.chapters.find(c => W.norm(c.title).trim() === W.norm(p.title).trim());
+    if (!c) { c = { id: W.uid(d, 'c'), title: p.title, flashback: false, summary: '', cast: {}, text: '' }; d.chapters.push(c); made++; } else set++;
+    c.text = p.text;
+  }
+  return { made, set };
+};
+W.uid = function (d, p) { let i = 1; const all = new Set([...d.characters, ...d.chapters, ...d.places, ...d.events, ...d.relations, ...d.facts].map(x => x.id)); while (all.has(p + i)) i++; return p + i; };
+W.blank = () => ({ version: 1, title: 'Untitled novel', space: 'geo', maxAge: null, maxSpeed: 60, characters: [], chapters: [], places: [], events: [], relations: [], facts: [], dismissed: [] });
+
+// ---- consistency checks ----
+W.runChecks = function (d) {
+  const out = [], push = (level, code, msg, key) => out.push({ level, code, msg, key: code + ':' + key });
+  const chOrder = {}; d.chapters.forEach((c, i) => chOrder[c.id] = i);
+  const chn = id => { const c = d.chapters.find(c => c.id === id); return c ? c.title.replace(/\s[—-].*$/, '') : '?'; };
+  const ch = Object.fromEntries(d.characters.map(c => [c.id, c])), pl = Object.fromEntries(d.places.map(p => [p.id, p]));
+  const nm = id => ch[id] ? ch[id].name : '?';
+  // dangling references
+  for (const e of d.events) {
+    if (!(e.chapter in chOrder)) push('error', 'dangling', `Event "${e.label}" points to a missing chapter.`, e.id);
+    if (e.place && !pl[e.place]) push('error', 'dangling', `Event "${e.label}" points to a missing place.`, e.id);
+    for (const c of e.chars || []) if (!ch[c]) push('error', 'dangling', `Event "${e.label}" lists a missing character.`, e.id + c);
+    if (e.date && !W.parseDate(e.date)) push('warn', 'baddate', `Event "${e.label}": date "${e.date}" not understood (YYYY, YYYY-MM, YYYY-MM-DD, YYYY-MM-DD HH:MM or a/b range).`, e.id);
+  }
+  for (const r of d.relations) if (!ch[r.from] || !ch[r.to]) push('error', 'dangling', 'A relation points to a missing character.', r.id);
+  // shared names
+  const seen = {};
+  for (const c of d.characters) for (const n of [c.name, ...(c.aliases || [])]) {
+    const k = W.norm(n).trim(); if (!k) continue;
+    if (seen[k] && seen[k] !== c.id) push('warn', 'alias', `"${n}" names both ${nm(seen[k])} and ${c.name}.`, [seen[k], c.id].sort().join('|') + k); else seen[k] = c.id;
+  }
+  // presence after death (reading order)
+  for (const c of d.characters) if (c.diedChapter in chOrder)
+    d.chapters.forEach((k, i) => { if (i > chOrder[c.diedChapter] && k.cast && k.cast[c.id] === 'p') push('error', 'dead-present', `${c.name} dies in ${chn(c.diedChapter)} but is present in ${chn(k.id)}.`, c.id + k.id); });
+  // events against birth and death, ages (one finding per character, listing the events)
+  const late = {}, early = {};
+  for (const e of d.events) {
+    const t = W.parseDate(e.date); if (!t) continue;
+    for (const id of e.chars || []) {
+      const c = ch[id]; if (!c) continue;
+      const bd = W.parseDate(c.born), dd = W.parseDate(c.died);
+      if (dd && t.a > dd.b) (late[id] ||= []).push(e);
+      if (bd && t.b < bd.a) (early[id] ||= []).push(e);
+      if (bd && d.maxAge && t.y - bd.y > d.maxAge) push('warn', 'age', `${c.name} is ${t.y - bd.y} in "${e.label}" (${e.date}); the limit set for this world is ${d.maxAge}.`, id + e.id);
+    }
+  }
+  const list = es => es.slice(0, 3).map(e => `"${e.label}" (${e.date})`).join(', ') + (es.length > 3 ? ` and ${es.length - 3} more` : '');
+  for (const id in late) push('error', 'after-death', `${nm(id)} dies on ${ch[id].died} but appears in ${late[id].length} later event${late[id].length > 1 ? 's' : ''}: ${list(late[id])}.`, id);
+  for (const id in early) push('error', 'before-birth', `${nm(id)} is born in ${ch[id].born} but appears in ${early[id].length} earlier event${early[id].length > 1 ? 's' : ''}: ${list(early[id])}.`, id);
+  for (const c of d.characters) {
+    const bd = W.parseDate(c.born), dd = W.parseDate(c.died);
+    if (bd && dd && dd.b < bd.a) push('error', 'life', `${c.name} dies (${c.died}) before being born (${c.born}).`, c.id);
+    else if (bd && dd && d.maxAge && dd.y - bd.y > d.maxAge) push('warn', 'age', `${c.name} lives ${dd.y - bd.y} years (${c.born} to ${c.died}); the limit is ${d.maxAge}.`, c.id + 'life');
+  }
+  // chronology: a non-flashback chapter that sits wholly before material already told
+  let maxLo = null, maxCh = null;
+  d.chapters.forEach(k => {
+    const ts = d.events.filter(e => e.chapter === k.id).map(e => W.parseDate(e.date)).filter(Boolean); if (!ts.length) return;
+    const lo = Math.min(...ts.map(t => t.a)), hi = Math.max(...ts.map(t => t.b));
+    if (!k.flashback && maxLo != null && hi < maxLo) push('warn', 'chronology', `${chn(k.id)} only covers events up to ${W.fmtDay(hi - (hi % 1 ? 0 : 1))}, earlier than ${W.fmtDay(maxLo)} already told in ${chn(maxCh)}. Mark it as a flashback or fix a date.`, k.id);
+    if (maxLo == null || lo > maxLo) { maxLo = lo; maxCh = k.id; }
+  });
+  // travel speed
+  const lim = d.maxSpeed;
+  if (lim > 0) for (const c of d.characters) {
+    const es = d.events.filter(e => (e.chars || []).includes(c.id) && pl[e.place] && W.parseDate(e.date)).map(e => ({ e, t: W.parseDate(e.date), p: pl[e.place] })).sort((x, y) => x.t.a - y.t.a || x.t.b - y.t.b);
+    for (let i = 0; i + 1 < es.length; i++) {
+      const x = es[i], y = es[i + 1]; if (x.p.id === y.p.id) continue;
+      const gap = y.t.a - x.t.b, instant = x.t.a === x.t.b && y.t.a === y.t.b;
+      if (gap < 0 || (gap === 0 && !instant)) continue;
+      const km = W.dist(x.p, y.p, d.space), h = gap * 24;
+      if (km > 0.01 && (h === 0 || km / h > lim)) push('warn', 'speed', `${c.name}: ${x.p.name} to ${y.p.name} is ${km.toFixed(0)} km, with at most ${h.toFixed(1)} h between "${x.e.label}" and "${y.e.label}"${h ? ` (${(km / h).toFixed(0)} km/h, limit ${lim})` : ''}.`, c.id + x.e.id + y.e.id);
+    }
+  }
+  // contradicting facts
+  const g = {};
+  for (const f of d.facts) { if (f.ok) continue; (g[f.char + '|' + W.norm(f.attr).trim()] ||= []).push(f); }
+  for (const k in g) { const vs = new Set(g[k].map(f => W.norm(f.value).trim())); if (vs.size > 1) push('warn', 'fact', `${nm(g[k][0].char)}, "${g[k][0].attr}": ` + g[k].map(f => `"${f.value}" (${chn(f.chapter)})`).join(' vs ') + '.', k); }
+  // relations established before a character exists in the story
+  const first = {}; d.chapters.forEach((k, i) => { for (const id in k.cast || {}) if (!(id in first)) first[id] = i; });
+  for (const r of d.relations) if (r.since in chOrder) for (const id of [r.from, r.to]) if (id in first && first[id] > chOrder[r.since]) push('warn', 'relation', `Relation ${nm(r.from)} – ${nm(r.to)} starts in ${chn(r.since)}, before ${nm(id)} first appears (${chn(d.chapters[first[id]].id)}).`, r.id + id);
+  // text against cast
+  for (const k of d.chapters) if (k.text) {
+    const m = W.detectMentions(k.text, d.characters);
+    for (const c of d.characters) {
+      const st = (k.cast || {})[c.id];
+      if (m[c.id] && !st) push('info', 'unlisted', `${c.name} is named ${m[c.id]}× in ${chn(k.id)} but is not in its cast.`, c.id + k.id);
+      if (st === 'p' && !m[c.id]) push('info', 'unnamed', `${c.name} is marked present in ${chn(k.id)} but never named in the text.`, c.id + k.id);
+    }
+  }
+  // long absence between two appearances
+  for (const c of d.characters) {
+    const idx = d.chapters.map((k, i) => (k.cast || {})[c.id] === 'p' ? i : -1).filter(i => i >= 0);
+    for (let i = 0; i + 1 < idx.length; i++) if (idx[i + 1] - idx[i] > 4) push('info', 'gap', `${c.name} is absent for ${idx[i + 1] - idx[i] - 1} chapters between ${chn(d.chapters[idx[i]].id)} and ${chn(d.chapters[idx[i + 1]].id)}.`, c.id + d.chapters[idx[i]].id);
+  }
+  const dis = new Set(d.dismissed || []); out.forEach(o => o.dismissed = dis.has(o.key));
+  const rank = { error: 0, warn: 1, info: 2 }; out.sort((a, b) => rank[a.level] - rank[b.level]);
+  return out;
+};
+
+// Time axis that compresses empty stretches: returns f(day) -> position in [0,1] and the list of compressed breaks.
+W.timeScale = function (days, cap) {
+  const u = [...new Set(days)].sort((a, b) => a - b); if (u.length < 2) return { f: () => .5, breaks: [] };
+  const pos = [0], breaks = [];
+  for (let i = 1; i < u.length; i++) { const g = u[i] - u[i - 1], c = Math.min(g, cap); if (g > cap) breaks.push(i); pos.push(pos[i - 1] + c); }
+  const tot = pos[pos.length - 1] || 1;
+  return { f: t => { let i = u.findIndex(x => x >= t); if (i <= 0) return 0; const w = (t - u[i - 1]) / (u[i] - u[i - 1]); return (pos[i - 1] + w * (pos[i] - pos[i - 1])) / tot; }, breaks: breaks.map(i => (pos[i - 1] + pos[i]) / 2 / tot), u };
+};
+
+// ---- example: Marine (docs/novels/marine.pdf) ----
+// Read from the published PDF; places, dates and cast are my reading of it, not the author's reference.
+W.sample = function () {
+  const d = W.blank(); d.title = 'Marine (rewrite in progress)'; d.maxAge = 20; d.maxSpeed = 80;
+  const C = (id, name, role, extra) => d.characters.push(Object.assign({ id, name, aliases: [], exclude: [], role, born: '', died: '', diedChapter: '', notes: '' }, extra));
+  C('marine', 'Marine', 'protagonist', { aliases: ['la Bleue'], exclude: ['bleu marine'], born: '2010', died: '2025-07-14', diedChapter: 'c10', notes: 'Born "vers 2010" (note liminaire), 15 at the time of the facts. Title: dies on a 14th of July.' });
+  C('gaston', 'Gaston', 'grandfather, legend', { born: '1982' });
+  C('marcel', 'Marcel', 'father');
+  C('jacqueline', 'Jacqueline', 'mother');
+  C('jeanmarie', 'Jean-Marie', 'Orange Mécanique, loved by Marine', { died: '2025-08', diedChapter: 'c8' });
+  C('denise', 'Denise', 'pragmatic lieutenant');
+  C('moussa', 'Moussa', 'pigeon, silent witness');
+  C('jeanluc', 'Jean-Luc', 'gull orator, rival');
+  C('manu', 'Manu', 'gull, "Jupiter"');
+  C('jordan', 'Jordan', 'young disciple');
+  C('nicolas', 'Nicolas', 'ringed returner');
+  C('edouard', 'Édouard', 'balding, leaves for Le Havre');
+  C('olivier', 'Olivier', 'pigeon who denies his origins');
+  C('manuel', 'Manuel', 'pigeon turned gull');
+  C('sandrine', 'Sandrine', 'vegan gull');
+  C('gardien', 'le vieux gardien', 'narrator, Fort Boyard', { aliases: ['gardien', 'vieux gardien'] });
+  C('marion', 'Marion', 'successor');
+  const heads = ['Prologue — La quatrième pierre', 'Chapitre I — La tache bleue', 'Chapitre II — La légende de Gaston', 'Chapitre III — La vocation', 'Chapitre IV — La basse-cour', 'Chapitre V — La vraie guerre', 'Chapitre VI — Les Oranges Mécaniques', 'Chapitre VII — L’incident du TGV', 'Chapitre VIII — La mort de Jean-Marie', 'Chapitre IX — Ce que le vent apporta', 'Chapitre X — La folie ordinaire de Marine', 'Chapitre XI — Ce que le vieux gardien écrivit cette nuit-là', 'Épilogue — Marion'];
+  const cast = [
+    { marine: 'p', gardien: 'p' }, { marine: 'p' }, { marine: 'p', gaston: 'm', marcel: 'm', gardien: 'p' }, { marine: 'p', marcel: 'p', jacqueline: 'p' },
+    { marine: 'p', jordan: 'p', nicolas: 'p', edouard: 'p', jeanluc: 'p', manu: 'p', moussa: 'p', olivier: 'p', manuel: 'p', sandrine: 'p', denise: 'p' },
+    { marine: 'p', jeanluc: 'p', manu: 'p', moussa: 'p', denise: 'p', gardien: 'm' }, { marine: 'p', jeanmarie: 'p' }, { marine: 'p', jeanmarie: 'p', denise: 'p' },
+    { jeanmarie: 'p', denise: 'p', marine: 'p', jeanluc: 'p', moussa: 'p', gardien: 'p' }, { marine: 'p', gaston: 'm', jeanmarie: 'm', marcel: 'm' },
+    { marine: 'p', denise: 'p', jeanmarie: 'm', gardien: 'p' },
+    { gardien: 'p', marine: 'm', jeanluc: 'm', manu: 'm', nicolas: 'm', edouard: 'm', jordan: 'm', olivier: 'm', manuel: 'm', sandrine: 'm', moussa: 'm' },
+    { denise: 'p', moussa: 'p', marion: 'p', gardien: 'p' }];
+  heads.forEach((t, i) => d.chapters.push({ id: 'c' + i, title: t, flashback: false, summary: '', cast: cast[i], text: '' }));
+  const P = (id, name, y, x) => d.places.push({ id, name, x, y, notes: '' });   // x = longitude, y = latitude, approximate (to verify)
+  P('sg', 'Saint-Gilles-Croix-de-Vie', 46.69, -1.94); P('sjm', 'Saint-Jean-de-Monts', 46.79, -2.06); P('ch', 'Challans', 46.85, -1.88);
+  P('lr', 'La Rochelle, Vieux-Port', 46.155, -1.153); P('fb', 'Fort Boyard', 46.0, -1.213); P('ol', 'Île d’Oléron', 45.93, -1.3); P('re', 'Île de Ré', 46.2, -1.4); P('lh', 'Le Havre', 49.494, 0.108);
+  const E = (id, chapter, date, label, place, chars) => d.events.push({ id, chapter, date, label, place, chars });
+  E('e1', 'c2', '2003-07', 'Gaston overturns a cooler at the Super U (the "resistance")', 'sjm', ['gaston']);
+  E('e2', 'c7', '2025-07', 'Marine conceives the TGV operation', 'sg', ['marine']);
+  E('e3', 'c7', '2025-08-14', 'TGV 8531 stopped at Challans', 'ch', ['marine', 'jeanmarie', 'denise']);
+  E('e4', 'c8', '2025-08', 'Jean-Marie found dead; Moussa and his pigeons arrive at the port', 'lr', ['jeanmarie', 'denise']);
+  E('e5', 'c8', '2025-08', 'Marine hears Denise’s report on the fourth stone', 'sg', ['marine', 'denise', 'moussa', 'jeanluc']);
+  E('e6', 'c9', '2025-08-24/2025-08-31', 'The old gull from Oléron tells the truth about Gaston', 'sg', ['marine']);
+  E('e7', 'c10', '2025-08-14 09:17', 'Notebook: erratic flight', 'sg', ['marine']);
+  E('e8', 'c10', '2025-08-22 11:42', 'Notebook: head buried in the sand, Dunes beach', 'sg', ['marine']);
+  const R = (from, to, type, label, since) => d.relations.push({ id: 'r' + (d.relations.length + 1), from, to, type, label, since, until: '' });
+  R('marcel', 'marine', 'family', 'father', 'c3'); R('jacqueline', 'marine', 'family', 'mother', 'c3'); R('gaston', 'marine', 'family', 'grandfather', 'c2'); R('marcel', 'gaston', 'family', 'tells the legend', 'c2');
+  R('marine', 'jeanmarie', 'love', 'unspoken love', 'c6'); R('marine', 'denise', 'ally', 'lieutenant', 'c4'); R('marine', 'jordan', 'ally', 'disciple', 'c4'); R('marine', 'jeanluc', 'rival', 'mirror enemy', 'c5');
+  R('moussa', 'denise', 'ally', 'confidant', 'c4'); R('olivier', 'manuel', 'rival', 'hates him', 'c4'); R('olivier', 'marine', 'ally', 'tolerated by her', 'c4'); R('marine', 'moussa', 'rival', 'suspects him', 'c8');
+  R('gardien', 'marine', 'other', 'observes her', 'c0'); R('marion', 'marine', 'other', 'successor on the fourth stone', 'c12');
+  const F = (char, attr, value, chapter) => d.facts.push({ id: 'f' + (d.facts.length + 1), char, attr, value, chapter, ok: false });
+  F('moussa', 'arrival at the port', 'was there from the start', 'c4'); F('moussa', 'arrival at the port', 'arrives the day Jean-Marie dies', 'c8');
+  F('marine', 'age', '15', 'c0'); F('marion', 'age', '2', 'c12');
+  return d;
+};
+// ---- EPUB export (EPUB 3, stored ZIP, no dependency) ----
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+W.crc32 = function (u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+// files: [{name, data:string|Uint8Array}] -> Uint8Array of a ZIP with every entry stored (method 0), as EPUB requires for "mimetype".
+W.zipStore = function (files) {
+  const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+  const u16 = v => [v & 255, v >> 8 & 255], u32 = v => [v & 255, v >> 8 & 255, v >> 16 & 255, v >>> 24 & 255];
+  for (const f of files) {
+    const nm = enc.encode(f.name), data = typeof f.data === 'string' ? enc.encode(f.data) : f.data, crc = W.crc32(data);
+    const common = [...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nm.length), ...u16(0)];  // flag 0x0800 = UTF-8 names; time 0, date 1980-01-01
+    parts.push(new Uint8Array([0x50, 0x4b, 3, 4, ...common]), nm, data);
+    cen.push(new Uint8Array([0x50, 0x4b, 1, 2, ...u16(20), ...common.slice(0, 26), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)]), nm);
+    off += 30 + nm.length + data.length;
+  }
+  const cl = cen.reduce((a, b) => a + b.length, 0);
+  const end = new Uint8Array([0x50, 0x4b, 5, 6, 0, 0, 0, 0, ...u16(files.length), ...u16(files.length), ...u32(cl), ...u32(off), 0, 0]);
+  const all = [...parts, ...cen, end], out = new Uint8Array(all.reduce((a, b) => a + b.length, 0)); let o = 0;
+  for (const b of all) { out.set(b, o); o += b.length; } return out;
+};
+const X = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// Paragraphs: blank line separates, a single line break inside a paragraph is a PDF wrap and becomes a space.
+W.paragraphs = text => String(text || '').split(/\n\s*\n/).map(p => p.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean);
+// Chapters with text -> EPUB bytes. opts: {now: Date, lang, author}. Throws if no chapter has text.
+W.buildEpub = function (d, opts) {
+  opts = opts || {}; const lang = opts.lang || d.lang || 'fr', author = opts.author || d.author || '', now = (opts.now || new Date()).toISOString().replace(/\.\d+Z$/, 'Z');
+  const chs = d.chapters.filter(c => c.text && c.text.trim()); if (!chs.length) throw new Error('No chapter has text: load the novel in the Text tab first.');
+  let h = 5381; for (const ch of String(d.title) + chs.length) h = ((h << 5) + h + ch.charCodeAt(0)) >>> 0;
+  const uid = 'urn:uuid:00000000-0000-4000-8000-' + h.toString(16).padStart(12, '0');
+  const xml = '<?xml version="1.0" encoding="utf-8"?>\n';
+  const page = (title, body) => xml + `<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="${X(lang)}" xml:lang="${X(lang)}"><head><meta charset="utf-8"/><title>${X(title)}</title><link rel="stylesheet" type="text/css" href="style.css"/></head><body>${body}</body></html>`;
+  const files = [
+    { name: 'mimetype', data: 'application/epub+zip' },
+    { name: 'META-INF/container.xml', data: xml + '<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>' },
+    { name: 'OEBPS/style.css', data: 'body{font-family:serif;line-height:1.45;margin:5%}h1{font-size:1.4em;margin:1.5em 0 1em;text-align:center}p{margin:0;text-indent:1.4em;text-align:justify}h1+p,p.first{text-indent:0}' }];
+  chs.forEach((c, i) => files.push({ name: `OEBPS/ch${i + 1}.xhtml`, data: page(c.title, `<h1>${X(c.title)}</h1>` + W.paragraphs(c.text).map(p => `<p>${X(p)}</p>`).join('')) }));
+  files.push({ name: 'OEBPS/nav.xhtml', data: page(d.title, `<nav epub:type="toc" id="toc"><h1>${X(d.title)}</h1><ol>` + chs.map((c, i) => `<li><a href="ch${i + 1}.xhtml">${X(c.title)}</a></li>`).join('') + '</ol></nav>') });
+  files.push({ name: 'OEBPS/content.opf', data: xml + `<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bid" xml:lang="${X(lang)}"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="bid">${uid}</dc:identifier><dc:title>${X(d.title)}</dc:title><dc:language>${X(lang)}</dc:language>${author ? `<dc:creator>${X(author)}</dc:creator>` : ''}<meta property="dcterms:modified">${now}</meta></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="css" href="style.css" media-type="text/css"/>` + chs.map((c, i) => `<item id="ch${i + 1}" href="ch${i + 1}.xhtml" media-type="application/xhtml+xml"/>`).join('') + '</manifest><spine>' + chs.map((c, i) => `<itemref idref="ch${i + 1}"/>`).join('') + '</spine></package>' });
+  return W.zipStore(files);
+};
+// Fact suggestions from the text: "<Name> ... N ans/years old" within one sentence -> candidate age facts. Never added without the user's click.
+W.suggestFacts = function (d) {
+  const out = [], seen = new Set();
+  for (const c of d.chapters) {
+    if (!c.text) continue;
+    for (const s of c.text.replace(/\s*\n\s*/g, ' ').split(/(?<=[.!?…»])\s+/)) {
+      const m = /\b(\d{1,3})\s*(?:ans|years? old)\b/i.exec(s) || /\bâgée?\s+de\s+(\d{1,3})\b/i.exec(s); if (!m) continue;
+      const who = d.characters.filter(k => W.detectMentions(s, [k])[k.id] > 0);
+      if (who.length !== 1) continue;   // ambiguous or pronoun-only sentence: leave to the author
+      const key = c.id + who[0].id + m[1]; if (seen.has(key)) continue; seen.add(key);
+      out.push({ char: who[0].id, attr: 'age', value: m[1], chapter: c.id, sentence: s.trim().slice(0, 200) });
+    }
+  }
+  return out;
+};
+root.WRITING = W;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+
+<script id="writing-ui">
+// SPDX-License-Identifier: MIT
+(function () {
+'use strict';
+const W = window.WRITING, KEY = 'writing-workshop-v1';
+const PAL = ['#0072B2', '#D55E00', '#009E73', '#CC79A7', '#E69F00', '#56B4E9', '#8c564b', '#7f7f7f', '#4a5a4e', '#a8623a'];
+const $ = id => document.getElementById(id), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let D = W.blank(), tab = 'gantt', gpos = {}, checksCache = [];
+try { const s = localStorage.getItem(KEY); if (s) D = Object.assign(W.blank(), JSON.parse(s)); } catch (e) { /* private mode */ }
+const say = (t, err) => { $('msg').textContent = t; $('msg').style.color = err ? '#ffd2b8' : ''; };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) { say('Could not save in this browser (storage full or blocked). Export the JSON.', true); } };
+const chap = id => D.chapters.find(c => c.id === id), chr = id => D.characters.find(c => c.id === id), plc = id => D.places.find(p => p.id === id);
+const short = id => { const c = chap(id); return c ? c.title.replace(/\s[—-].*$/, '') : '?'; };
+const col = id => PAL[Math.max(0, D.characters.findIndex(c => c.id === id)) % PAL.length];
+const tip = $('tip');
+document.addEventListener('mousemove', e => { const t = e.target.closest && e.target.closest('[data-tip]'); if (!t) { tip.style.display = 'none'; return; } tip.textContent = t.getAttribute('data-tip'); tip.style.display = 'block'; tip.style.left = Math.min(e.clientX + 12, innerWidth - 330) + 'px'; tip.style.top = e.clientY + 14 + 'px'; });
+
+// ---- tabs ----
+const TABS = [['gantt', 'Gantt'], ['cast', 'Cast'], ['graph', 'Relations'], ['map', 'Map'], ['checks', 'Checks'], ['|'], ['characters', 'Characters'], ['chapters', 'Chapters'], ['places', 'Places'], ['events', 'Events'], ['relations', 'Relation list'], ['facts', 'Facts'], ['read', 'Read'], ['text', 'Text'], ['project', 'Project']];
+function drawTabs() {
+  const n = checksCache.filter(c => !c.dismissed && c.level !== 'info').length;
+  $('tabs').innerHTML = TABS.map(t => t[0] === '|' ? '<span class="sep"></span>' : `<button data-t="${t[0]}" class="${t[0] === tab ? 'on' : ''}">${t[1]}${t[0] === 'checks' && n ? ' (' + n + ')' : ''}</button>`).join('');
+}
+$('tabs').onclick = e => { const b = e.target.closest('button'); if (b) { tab = b.dataset.t; render(); } };
+
+// ---- editors (generic tables) ----
+const SPEC = {
+  characters: { cols: [['name', 'Name', 't'], ['aliases', 'Aliases', 'l'], ['exclude', 'Not this (phrases)', 'l'], ['role', 'Role', 't'], ['born', 'Born', 's'], ['died', 'Died', 's'], ['diedChapter', 'Dies in', 'ch'], ['notes', 'Notes', 'w']], make: () => ({ name: 'New', aliases: [], exclude: [], role: '', born: '', died: '', diedChapter: '', notes: '' }), pre: 'k' },
+  chapters: { cols: [['title', 'Title', 'w'], ['flashback', 'Flashback', 'b'], ['summary', 'Summary', 'w']], make: () => ({ title: 'Chapter', flashback: false, summary: '', cast: {}, text: '' }), pre: 'c', order: true },
+  places: { cols: [['name', 'Name', 't'], ['x', 'x / lon', 'n'], ['y', 'y / lat', 'n'], ['notes', 'Notes', 'w']], make: () => ({ name: 'Place', x: 0, y: 0, notes: '' }), pre: 'p' },
+  events: { cols: [['chapter', 'Chapter', 'ch'], ['date', 'Date', 's'], ['label', 'What happens', 'w'], ['place', 'Place', 'pl'], ['chars', 'Who (names)', 'cn']], make: () => ({ chapter: (D.chapters[0] || {}).id || '', date: '', label: 'Event', place: '', chars: [] }), pre: 'e' },
+  relations: { cols: [['from', 'From', 'cc'], ['to', 'To', 'cc'], ['type', 'Type', 'ty'], ['label', 'Label', 't'], ['since', 'From chapter', 'ch'], ['until', 'Until chapter', 'ch']], make: () => ({ from: '', to: '', type: 'other', label: '', since: '', until: '' }), pre: 'r' },
+  facts: { cols: [['char', 'Character', 'cc'], ['attr', 'Attribute', 't'], ['value', 'Value', 't'], ['chapter', 'Stated in', 'ch'], ['ok', 'Intentional', 'b']], make: () => ({ char: '', attr: '', value: '', chapter: '', ok: false }), pre: 'f' }
+};
+const TYPES = { family: '#009E73', ally: '#0072B2', rival: '#D55E00', love: '#CC79A7', other: '#7f7f7f' };
+function editor(name) {
+  const S = SPEC[name], L = D[name];
+  const opts = (items, sel, blank) => (blank ? '<option value="">—</option>' : '') + items.map(([v, t]) => `<option value="${esc(v)}"${v === sel ? ' selected' : ''}>${esc(t)}</option>`).join('');
+  const chOpts = sel => opts(D.chapters.map(c => [c.id, short(c.id)]), sel, true), ccOpts = sel => opts(D.characters.map(c => [c.id, c.name]), sel, true);
+  const cell = (r, [k, , ty]) => {
+    const v = r[k], a = `data-k="${k}" data-ty="${ty}"`;
+    if (ty === 'b') return `<input type="checkbox" ${a}${v ? ' checked' : ''}>`;
+    if (ty === 'ch') return `<select ${a}>${chOpts(v)}</select>`;
+    if (ty === 'cc') return `<select ${a}>${ccOpts(v)}</select>`;
+    if (ty === 'pl') return `<select ${a}>${opts(D.places.map(p => [p.id, p.name]), v, true)}</select>`;
+    if (ty === 'ty') return `<select ${a}>${opts(Object.keys(TYPES).map(x => [x, x]), v)}</select>`;
+    if (ty === 'l') return `<input type="text" ${a} value="${esc((v || []).join(', '))}">`;
+    if (ty === 'cn') return `<input type="text" class="w" ${a} value="${esc((v || []).map(i => (chr(i) || {}).name).join(', '))}">`;
+    if (ty === 'n') return `<input type="number" step="any" ${a} value="${esc(v)}">`;
+    return `<input type="text" ${ty === 'w' ? 'class="w"' : ''} ${a} value="${esc(v)}">`;
+  };
+  return `<p class="hint">${name === 'places' ? (D.space === 'geo' ? 'x = longitude, y = latitude, in degrees (east and north positive).' : 'x, y in km on your own map.') : name === 'events' ? 'Dates: 2025, 2025-08, 2025-08-14, 2025-08-14 09:17 or a range 2025-08-24/2025-08-31. Names: separate with commas, aliases accepted.' : name === 'characters' ? 'Aliases and "not this" phrases drive name detection in the text ("bleu marine" is not Marine). Born and died use the same date forms.' : ''}</p>
+  <table class="el"><thead><tr>${S.order ? '<th></th>' : ''}${S.cols.map(c => `<th>${c[1]}</th>`).join('')}<th></th></tr></thead><tbody>${L.map(r => `<tr data-id="${esc(r.id)}">${S.order ? '<td><button data-op="up">↑</button><button data-op="dn">↓</button></td>' : ''}${S.cols.map(c => `<td>${cell(r, c)}</td>`).join('')}<td><button data-op="del" title="Delete">×</button></td></tr>`).join('')}</tbody></table>
+  <p><button data-op="add" class="pri">Add</button></p>`;
+}
+function bindEditor(name, root) {
+  const L = D[name], S = SPEC[name];
+  root.onchange = e => {
+    const tr = e.target.closest('tr'), el = e.target; if (!tr || !el.dataset.k) return;
+    const r = L.find(x => x.id === tr.dataset.id), ty = el.dataset.ty; let v;
+    if (ty === 'b') v = el.checked; else if (ty === 'n') v = +el.value || 0;
+    else if (ty === 'l') v = el.value.split(',').map(s => s.trim()).filter(Boolean);
+    else if (ty === 'cn') {
+      v = []; const bad = [];
+      for (const n of el.value.split(',').map(s => s.trim()).filter(Boolean)) { const c = D.characters.find(c => [c.name, ...c.aliases].some(a => W.norm(a) === W.norm(n))); if (c) v.push(c.id); else bad.push(n); }
+      if (bad.length) say('Unknown names ignored: ' + bad.join(', '), true);
+    } else v = el.value;
+    r[el.dataset.k] = v; touch(); if (ty === 'cn' || ty === 'l') render();
+  };
+  root.onclick = e => {
+    const b = e.target.closest('button[data-op]'); if (!b) return; const op = b.dataset.op, tr = b.closest('tr');
+    if (op === 'add') L.push(Object.assign({ id: W.uid(D, S.pre) }, S.make()));
+    else { const i = L.findIndex(x => x.id === tr.dataset.id); if (op === 'del') L.splice(i, 1); else { const j = i + (op === 'up' ? -1 : 1); if (j >= 0 && j < L.length) [L[i], L[j]] = [L[j], L[i]]; } }
+    touch(); render();
+  };
+}
+function touch() { save(); checksCache = W.runChecks(D); drawTabs(); }
+
+// ---- Gantt ----
+function gantt() {
+  const evs = []; D.chapters.forEach((c, ci) => D.events.filter(e => e.chapter === c.id).forEach(e => evs.push({ e, c, ci, t: W.parseDate(e.date) })));
+  const dated = evs.filter(x => x.t); if (!dated.length) return '<div class="empty">No dated event yet. Add events with a date in the Events tab, or load the Marine example.</div>';
+  const days = []; dated.forEach(x => days.push(x.t.a, x.t.b)); D.characters.forEach(c => { [c.born, c.died].forEach(s => { const t = W.parseDate(s); if (t) days.push(t.a, t.b); }); });
+  const sc = W.timeScale(days, 20), W0 = 1100, L = 250, R = 20, rowH = 20, top = 40;
+  const X = t => L + sc.f(t) * (W0 - L - R);
+  const rows = []; // characters with a dated span, then events
+  const spans = D.characters.map(c => { const ts = dated.filter(x => x.e.chars.includes(c.id)).map(x => x.t), b = W.parseDate(c.born), dd = W.parseDate(c.died); const a = [...ts.map(t => t.a), ...(b ? [b.a] : [])], z = [...ts.map(t => t.b), ...(dd ? [dd.b] : [])]; return a.length ? { c, a: Math.min(...a), z: Math.max(...z), dd } : null; }).filter(Boolean);
+  const H = top + (spans.length + evs.length + 3) * rowH + 20; let y = top, s = '';
+  // axis ticks: distinct boundary dates
+  const ticks = (sc.u || []).filter((_, i, a) => i === 0 || sc.f(a[i]) - sc.f(a[i - 1]) > .07 || i === a.length - 1);
+  s += ticks.map(t => `<line x1="${X(t)}" x2="${X(t)}" y1="${top - 6}" y2="${H - 14}" stroke="#e2ded3"/><text x="${X(t)}" y="${top - 12}" text-anchor="middle" font-size="9">${W.fmtDay(t)}</text>`).join('');
+  s += sc.breaks.map(b => `<text x="${X0(b)}" y="${top - 26}" text-anchor="middle" font-size="12" font-weight="700" fill="#a8623a">//</text>`).join('');
+  function X0(f) { return L + f * (W0 - L - R); }
+  s += `<text x="4" y="${y + 12}" font-weight="700">Characters (first to last dated appearance)</text>`; y += rowH;
+  for (const sp of spans) {
+    s += `<text x="${L - 6}" y="${y + 13}" text-anchor="end">${esc(sp.c.name)}</text><rect x="${X(sp.a)}" y="${y + 5}" width="${Math.max(3, X(sp.z) - X(sp.a))}" height="9" rx="3" fill="${col(sp.c.id)}" opacity=".55" data-tip="${esc(sp.c.name)}: ${W.fmtDay(sp.a)} to ${W.fmtDay(sp.z)}"/>`;
+    if (sp.dd) s += `<text x="${X(sp.dd.a)}" y="${y + 14}" text-anchor="middle" font-weight="700" fill="#232220" data-tip="${esc(sp.c.name)} dies ${esc(sp.c.died)}">✕</text>`;
+    y += rowH;
+  }
+  y += rowH * .5; s += `<text x="4" y="${y + 12}" font-weight="700">Events in reading order</text>`; y += rowH;
+  let prevLo = null;
+  for (const x of evs) {
+    const lbl = `${short(x.c.id)} · ${x.e.label}`;
+    s += `<text x="${L - 6}" y="${y + 13}" text-anchor="end">${esc(lbl.length > 38 ? lbl.slice(0, 37) + '…' : lbl)}</text>`;
+    if (x.t) {
+      const back = prevLo != null && x.t.b < prevLo && !x.c.flashback, w = Math.max(5, X(x.t.b) - X(x.t.a));
+      s += `<rect x="${X(x.t.a)}" y="${y + 3}" width="${w}" height="14" rx="3" fill="${x.c.flashback ? '#7f7f7f' : PAL[x.ci % PAL.length]}" ${back ? 'stroke="#a8623a" stroke-width="2"' : ''} data-tip="${esc(x.e.label)}&#10;${esc(x.e.date)}${x.e.chars.length ? ' — ' + esc(x.e.chars.map(i => (chr(i) || {}).name).join(', ')) : ''}${back ? ' — earlier than what was already told' : ''}"/>`;
+      if (prevLo == null || x.t.a > prevLo) prevLo = x.t.a;
+    } else s += `<text x="${L + 4}" y="${y + 13}" fill="#a8623a">no date</text>`;
+    y += rowH;
+  }
+  return `<svg viewBox="0 0 ${W0} ${H}" width="${W0}">${s}</svg><div class="leg"><span>Orange outline: earlier than events already told (not marked flashback)</span><span>Grey: flashback chapter</span><span>✕ death</span></div>`;
+}
+
+// ---- cast matrix ----
+function cast() {
+  if (!D.chapters.length || !D.characters.length) return '<div class="empty">Add characters and chapters first.</div>';
+  const cw = 34, L = 150, T = 60, rh = 22, Wd = L + D.chapters.length * cw + 10, H = T + D.characters.length * rh + 10;
+  let s = D.chapters.map((c, i) => `<text transform="translate(${L + i * cw + cw / 2},${T - 6}) rotate(-55)" font-size="10">${esc(short(c.id))}</text>`).join('');
+  D.characters.forEach((c, r) => {
+    const y = T + r * rh, idx = D.chapters.map((k, i) => (k.cast || {})[c.id] ? i : -1).filter(i => i >= 0);
+    s += `<text x="${L - 6}" y="${y + 15}" text-anchor="end">${esc(c.name)}</text>`;
+    if (idx.length > 1) s += `<line x1="${L + idx[0] * cw + cw / 2}" x2="${L + idx[idx.length - 1] * cw + cw / 2}" y1="${y + 11}" y2="${y + 11}" stroke="${col(c.id)}" stroke-width="2" opacity=".35"/>`;
+    D.chapters.forEach((k, i) => {
+      const st = (k.cast || {})[c.id], cx = L + i * cw + cw / 2, dead = c.diedChapter === k.id;
+      s += `<g class="cell" data-c="${esc(k.id)}" data-ch="${esc(c.id)}"><rect x="${L + i * cw}" y="${y}" width="${cw}" height="${rh}" fill="transparent" stroke="#eee"/>`;
+      if (st === 'p') s += `<circle cx="${cx}" cy="${y + 11}" r="7" fill="${col(c.id)}"/>`; else if (st === 'm') s += `<circle cx="${cx}" cy="${y + 11}" r="6" fill="none" stroke="${col(c.id)}" stroke-width="2"/>`;
+      if (dead) s += `<text x="${cx}" y="${y + 16}" text-anchor="middle" font-weight="700" font-size="14" fill="#232220">✕</text>`;
+      s += '</g>';
+    });
+  });
+  return `<svg viewBox="0 0 ${Wd} ${H}" width="${Wd}">${s}</svg><div class="leg"><span>● present</span><span>○ named only</span><span>✕ dies in this chapter</span></div>`;
+}
+
+// ---- relation graph ----
+function layoutGraph() {
+  const ids = D.characters.map(c => c.id); if (ids.every(i => gpos[i])) return;
+  const n = ids.length; ids.forEach((id, i) => { if (!gpos[id]) gpos[id] = { x: 450 + 260 * Math.cos(2 * Math.PI * i / n), y: 280 + 200 * Math.sin(2 * Math.PI * i / n), fixed: false }; });
+  const rel = D.relations.filter(r => gpos[r.from] && gpos[r.to]);
+  for (let it = 0; it < 400; it++) {
+    const f = {}; ids.forEach(i => f[i] = { x: 0, y: 0 });
+    for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) { const p = gpos[ids[a]], q = gpos[ids[b]]; let dx = p.x - q.x, dy = p.y - q.y, d2 = dx * dx + dy * dy + 1, k = 9000 / d2, d = Math.sqrt(d2); f[ids[a]].x += k * dx / d; f[ids[a]].y += k * dy / d; f[ids[b]].x -= k * dx / d; f[ids[b]].y -= k * dy / d; }
+    for (const r of rel) { const p = gpos[r.from], q = gpos[r.to], dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy) + .1, k = .02 * (d - 120); f[r.from].x += k * dx / d; f[r.from].y += k * dy / d; f[r.to].x -= k * dx / d; f[r.to].y -= k * dy / d; }
+    for (const i of ids) { const p = gpos[i]; p.x += f[i].x * .5 + (450 - p.x) * .003; p.y += f[i].y * .5 + (280 - p.y) * .003; p.x = Math.max(60, Math.min(840, p.x)); p.y = Math.max(30, Math.min(530, p.y)); }
+  }
+}
+function graph() {
+  if (!D.characters.length) return '<div class="empty">Add characters and relations first.</div>';
+  layoutGraph(); const at = $('gAt').value, ai = at === '' ? D.chapters.length : D.chapters.findIndex(c => c.id === at), oi = id => D.chapters.findIndex(c => c.id === id);
+  const act = r => at === '' || ((r.since === '' || oi(r.since) <= ai) && (r.until === '' || oi(r.until) > ai));
+  const isDead = c => at !== '' && c.diedChapter && oi(c.diedChapter) < ai;
+  const pres = c => D.chapters.filter(k => (k.cast || {})[c.id] === 'p').length;
+  let s = '';
+  for (const r of D.relations.filter(act)) { const p = gpos[r.from], q = gpos[r.to]; if (!p || !q) continue; s += `<g data-tip="${esc((chr(r.from) || {}).name)} → ${esc((chr(r.to) || {}).name)}: ${esc(r.type)}${r.label ? ' (' + esc(r.label) + ')' : ''}, from ${esc(short(r.since))}"><line x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}" stroke="${TYPES[r.type] || '#7f7f7f'}" stroke-width="2.4" opacity=".75"/><text x="${(p.x + q.x) / 2}" y="${(p.y + q.y) / 2 - 3}" text-anchor="middle" font-size="9" fill="#5c5a52">${esc(r.label)}</text></g>`; }
+  for (const c of D.characters) { const p = gpos[c.id], dead = isDead(c); s += `<g class="node" data-id="${esc(c.id)}" style="cursor:grab" data-tip="${esc(c.name)} — ${esc(c.role)}"><circle cx="${p.x}" cy="${p.y}" r="${8 + Math.min(14, pres(c) * 1.3)}" fill="${dead ? '#cfcbbf' : col(c.id)}" opacity="${dead ? .6 : .9}" stroke="#fff" stroke-width="2"/><text x="${p.x}" y="${p.y + 4}" text-anchor="middle" font-size="10" font-weight="600" fill="#fff" style="pointer-events:none">${esc(c.name.length > 11 ? c.name.slice(0, 10) + '…' : c.name)}</text></g>`; }
+  return `<svg id="gsvg" viewBox="0 0 900 560" width="900">${s}</svg><div class="leg">${Object.entries(TYPES).map(([k, v]) => `<span><i style="background:${v}"></i>${k}</span>`).join('')}<span>Node size = chapters present</span></div>`;
+}
+let drag = null;
+document.addEventListener('pointerdown', e => { const n = e.target.closest('.node'); if (n) { drag = n.dataset.id; e.preventDefault(); } });
+document.addEventListener('pointermove', e => { if (!drag) return; const svg = $('gsvg'); if (!svg) return; const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const q = pt.matrixTransform(svg.getScreenCTM().inverse()); gpos[drag].x = q.x; gpos[drag].y = q.y; $('graph').innerHTML = graph(); });
+document.addEventListener('pointerup', () => { drag = null; });
+
+// ---- map ----
+function mapView() {
+  const usedIds = new Set(D.events.filter(e => e.place && W.parseDate(e.date)).map(e => e.place)), ps = D.places.filter(p => usedIds.has(p.id) || !usedIds.size); if (ps.length < 1) return '<div class="empty">Add places and dated events with a place first. Only places used by a dated event are drawn.</div>';
+  const who = $('mChar').value, up = $('mUp').value, upi = up === '' ? D.chapters.length : D.chapters.findIndex(c => c.id === up);
+  const geo = D.space === 'geo', lat0 = geo ? ps.reduce((a, p) => a + p.y, 0) / ps.length : 0, kx = geo ? Math.cos(lat0 * Math.PI / 180) : 1;
+  let x0 = Math.min(...ps.map(p => p.x)), x1 = Math.max(...ps.map(p => p.x)), y0 = Math.min(...ps.map(p => p.y)), y1 = Math.max(...ps.map(p => p.y));
+  const sx = Math.max(1e-6, (x1 - x0) * kx), sy = Math.max(1e-6, y1 - y0), Wd = 900, Hh = 560, pad = 70, k = Math.min((Wd - 2 * pad) / sx, (Hh - 2 * pad) / sy);
+  const P = p => ({ x: pad + ((p.x - x0) * kx) * k + ((Wd - 2 * pad) - sx * k) / 2, y: Hh - pad - (p.y - y0) * k - ((Hh - 2 * pad) - sy * k) / 2 });
+  const kmPerUnit = geo ? 111.19 : 1; let s = '';
+  // scale bar
+  const pxPerKm = k / kmPerUnit, target = 120 / pxPerKm, nice = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].reduce((a, b) => Math.abs(b - target) < Math.abs(a - target) ? b : a), barPx = nice * pxPerKm;
+  s += `<line x1="20" x2="${20 + barPx}" y1="${Hh - 22}" y2="${Hh - 22}" stroke="#232220" stroke-width="3"/>`;
+  s += `<text x="20" y="${Hh - 28}" font-size="10">${nice} km</text>`;
+  // trips
+  const sel = D.characters.filter(c => who === '' || c.id === who);
+  for (const c of sel) {
+    const es = D.events.filter(e => e.chars.includes(c.id) && plc(e.place) && W.parseDate(e.date) && (up === '' || D.chapters.findIndex(k => k.id === e.chapter) <= upi)).map(e => ({ e, t: W.parseDate(e.date), p: plc(e.place) })).sort((a, b) => a.t.a - b.t.a);
+    for (let i = 0; i + 1 < es.length; i++) {
+      const a = es[i], b = es[i + 1]; if (a.p.id === b.p.id) continue;
+      const km = W.dist(a.p, b.p, D.space), h = (b.t.a - a.t.b) * 24, bad = D.maxSpeed > 0 && h >= 0 && (h === 0 ? km > .01 && a.t.a === a.t.b : km / h > D.maxSpeed), pa = P(a.p), pb = P(b.p), mx = (pa.x + pb.x) / 2, my = (pa.y + pb.y) / 2 - 18;
+      s += `<path d="M${pa.x},${pa.y} Q${mx},${my} ${pb.x},${pb.y}" fill="none" stroke="${bad ? '#c0392b' : col(c.id)}" stroke-width="2" ${bad ? 'stroke-dasharray="6 4"' : ''} marker-end="url(#ar)" opacity=".8" data-tip="${esc(c.name)}: ${esc(a.p.name)} → ${esc(b.p.name)}, ${km.toFixed(0)} km, ${h > 0 ? h.toFixed(1) + ' h available' : 'no time given'}"/>`;
+    }
+  }
+  for (const p of ps) { const q = P(p); s += `<circle cx="${q.x}" cy="${q.y}" r="5" fill="#232220"/><text x="${q.x + 8}" y="${q.y + 4}" font-size="11">${esc(p.name)}</text>`; }
+  return `<svg viewBox="0 0 ${Wd} ${Hh}" width="${Wd}" style="background:#f5f3ed;border:1px solid #c9c4b6;border-radius:6px"><defs><marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L8,4L0,8z" fill="#5c5a52"/></marker></defs>${s}</svg><div class="leg"><span>${geo ? 'Local equirectangular projection, north up. No coastline is drawn: places are points only.' : 'Plane coordinates in km.'}</span></div>`;
+}
+
+// ---- checks, text, project ----
+function checks() {
+  const show = $('showDis').checked, L = checksCache.filter(c => show || !c.dismissed);
+  $('checks').innerHTML = L.length ? L.map(c => `<li class="${c.dismissed ? 'dis' : ''}"><span class="lv ${c.level}">${c.level}</span><span>${esc(c.msg)}</span><button data-k="${esc(c.key)}">${c.dismissed ? 'restore' : 'dismiss'}</button></li>`).join('') : '<li style="padding:20px;color:#5c5a52">Nothing to report.</li>';
+}
+$('checks').onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k, s = new Set(D.dismissed); s.has(k) ? s.delete(k) : s.add(k); D.dismissed = [...s]; touch(); checks(); };
+$('showDis').onchange = checks;
+function textStat() {
+  const rows = D.chapters.map(c => { const m = c.text ? W.detectMentions(c.text, D.characters) : null; return `<tr><td>${esc(c.title)}</td><td>${c.text ? c.text.split(/\s+/).filter(Boolean).length : '—'}</td><td>${m ? esc(D.characters.filter(k => m[k.id]).map(k => k.name + ' ' + m[k.id]).join(', ')) : ''}</td></tr>`; }).join('');
+  $('txtStat').innerHTML = D.chapters.length ? `<table class="el"><thead><tr><th>Chapter</th><th>Words</th><th>Names found (count)</th></tr></thead><tbody>${rows}</tbody></table>` : '';
+}
+$('bSplit').onclick = () => {
+  const parts = W.splitText($('txt').value); if (!parts.length) { say('No chapter heading found.', true); return; }
+  const r = W.attachText(D, parts); touch(); render(); say(`${r.set} chapters updated, ${r.made} created.`);
+};
+$('fTxt').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { $('txt').value = t; say('File loaded, press Split and attach.'); }); };
+$('bClrTxt').onclick = () => { D.chapters.forEach(c => c.text = ''); touch(); render(); say('Text removed.'); };
+function suggest() {
+  const L = W.suggestFacts(D).filter(f => !D.facts.some(x => x.char === f.char && W.norm(x.attr) === 'age' && x.value === f.value && x.chapter === f.chapter));
+  $('sug').innerHTML = L.length ? '<table class="el"><tbody>' + L.map((f, i) => `<tr><td>${esc(chr(f.char).name)}</td><td>age ${esc(f.value)}</td><td>${esc(short(f.chapter))}</td><td style="white-space:normal;max-width:520px">${esc(f.sentence)}</td><td><button data-i="${i}">add</button></td></tr>`).join('') + '</tbody></table>' : '<p class="hint">Nothing new found (needs text in the Text tab and a name in the same sentence as the age).</p>';
+  $('sug').onclick = e => { const b = e.target.closest('button'); if (!b) return; const f = L[+b.dataset.i]; D.facts.push({ id: W.uid(D, 'f'), char: f.char, attr: 'age', value: f.value, chapter: f.chapter, ok: false }); touch(); render(); suggest(); };
+}
+let rIdx = 0;
+function readView() {
+  const cs = D.chapters.filter(c => c.text && c.text.trim());
+  $('rCh').innerHTML = cs.map((c, i) => `<option value="${i}">${esc(c.title)}</option>`).join(''); rIdx = Math.min(rIdx, Math.max(0, cs.length - 1)); $('rCh').value = rIdx;
+  $('rAu').value = D.author || ''; $('rLg').value = D.lang || 'fr';
+  $('read').innerHTML = cs.length ? `<h2 style="text-align:center;margin:1em 0">${esc(cs[rIdx].title)}</h2>` + W.paragraphs(cs[rIdx].text).map(p => `<p style="margin:0 0 .6em">${esc(p)}</p>`).join('') : '<div class="empty">No text yet. Load the novel in the Text tab.</div>';
+}
+$('rCh').onchange = () => { rIdx = +$('rCh').value; readView(); };
+$('rPrev').onclick = () => { rIdx = Math.max(0, rIdx - 1); readView(); }; $('rNext').onclick = () => { rIdx++; readView(); };
+$('rAu').onchange = () => { D.author = $('rAu').value; save(); }; $('rLg').onchange = () => { D.lang = $('rLg').value.trim() || 'fr'; save(); };
+$('bEpub').onclick = () => {
+  try { const u = W.buildEpub(D, { author: $('rAu').value, lang: $('rLg').value.trim() || 'fr' }), a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([u], { type: 'application/epub+zip' })); a.download = (D.title || 'novel').replace(/[^\w-]+/g, '_') + '.epub'; a.click(); say('EPUB exported.'); } catch (e) { say(e.message, true); }
+};
+function project() {
+  $('proj').innerHTML = `<div class="row"><label>Title <input type="text" id="pT" value="${esc(D.title)}" style="width:300px"></label></div>
+  <div class="row"><label>Space <select id="pS"><option value="geo"${D.space === 'geo' ? ' selected' : ''}>Real map (lat/lon)</option><option value="plane"${D.space === 'plane' ? ' selected' : ''}>Invented map (km)</option></select></label>
+  <label>Speed limit (km/h) <input type="number" id="pV" value="${esc(D.maxSpeed || 0)}" style="width:80px"></label><label>Maximum age in this world (years) <input type="number" id="pA" value="${esc(D.maxAge || '')}" style="width:80px"></label></div>
+  <p class="hint">Speed limit: fastest a character can move (0 turns the travel check off). Maximum age: flags any character older than this at an event.<br>Everything is stored in this browser (localStorage) and never uploaded. Export the JSON to keep a copy or move to another machine.</p>`;
+  $('proj').onchange = () => { D.title = $('pT').value; D.space = $('pS').value; D.maxSpeed = +$('pV').value || 0; D.maxAge = +$('pA').value || null; touch(); };
+}
+
+// ---- render ----
+function fillSelects() {
+  const chs = '<option value="">end</option>' + D.chapters.map(c => `<option value="${esc(c.id)}">${esc(short(c.id))}</option>`).join('');
+  const keep = (id, h) => { const v = $(id).value; $(id).innerHTML = h; $(id).value = v; };
+  keep('gAt', '<option value="">end of book</option>' + D.chapters.map(c => `<option value="${esc(c.id)}">${esc(c.title)}</option>`).join('')); keep('mUp', chs); keep('mChar', '<option value="">all characters</option>' + D.characters.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join(''));
+}
+$('gAt').onchange = () => $('graph').innerHTML = graph(); $('mUp').onchange = $('mChar').onchange = () => $('map').innerHTML = mapView();
+$('cast').onclick = e => {
+  const g = e.target.closest('.cell'); if (!g) return; const k = chap(g.dataset.c), id = g.dataset.ch; k.cast = k.cast || {};
+  const nx = { undefined: 'p', p: 'm', m: undefined }[k.cast[id]]; if (nx) k.cast[id] = nx; else delete k.cast[id]; touch(); $('cast').innerHTML = cast();
+};
+function render() {
+  drawTabs(); fillSelects();
+  const eds = ['characters', 'chapters', 'places', 'events', 'relations', 'facts'];
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === 'p-' + tab));
+  $('eds').innerHTML = '';
+  if (eds.includes(tab)) { $('eds').innerHTML = `<div class="card" id="ed">${editor(tab)}</div>`; bindEditor(tab, $('ed')); }
+  if (tab === 'facts') { $('eds').insertAdjacentHTML('beforeend', '<div class="card" style="margin-top:10px"><div class="row"><button id="bSug">Suggest facts from the text</button><span class="hint" style="margin:0">Finds sentences naming one character and an age ("15 ans"). Nothing is added until you click.</span></div><div id="sug"></div></div>'); $('bSug').onclick = suggest; }
+  if (tab === 'gantt') $('gantt').innerHTML = gantt(); if (tab === 'cast') $('cast').innerHTML = cast(); if (tab === 'graph') $('graph').innerHTML = graph();
+  if (tab === 'map') $('map').innerHTML = mapView(); if (tab === 'checks') checks(); if (tab === 'text') textStat(); if (tab === 'read') readView(); if (tab === 'project') project();
+}
+
+// ---- toolbar ----
+$('bNew').onclick = () => { if (D.characters.length + D.chapters.length && !confirm('Replace the current project with an empty one? Export it first if you want to keep it.')) return; D = W.blank(); gpos = {}; touch(); tab = 'characters'; render(); };
+$('bEx').onclick = () => { if (D.characters.length + D.chapters.length && !confirm('Replace the current project with the Marine example?')) return; D = W.sample(); gpos = {}; touch(); tab = 'gantt'; render(); say('Marine loaded: read from the published PDF, places and dates are my reading of it.'); };
+$('bExp').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(D, null, 1)], { type: 'application/json' })); a.download = (D.title || 'novel').replace(/[^\w-]+/g, '_') + '.json'; a.click(); };
+$('bImp').onclick = () => $('fJson').click();
+$('fJson').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { const j = JSON.parse(t); if (!Array.isArray(j.characters) || !Array.isArray(j.chapters)) throw 0; D = Object.assign(W.blank(), j); gpos = {}; touch(); render(); say('Imported.'); } catch (x) { say('Not a writing-workshop JSON file.', true); } }); };
+checksCache = W.runChecks(D); render();
+})();
+</script>
+<p id="build-stamp" style="margin:0;padding:14px 12px 18px;text-align:center;font:11px/1.4 system-ui,sans-serif;color:#8a867b;letter-spacing:.02em">Last updated <time datetime="2026-12-26T16:01:04Z">2026-12-26 16:01 UTC</time><span id="build-size"></span> · <a href="../privacy/" style="color:inherit">Privacy</a></p><style>@media print{#build-stamp{display:none}}</style><script>(function(){var t=document.querySelector('#build-stamp time');if(!t)return;var d=new Date(t.getAttribute('datetime'));if(isNaN(d))return;try{t.textContent=d.toLocaleString(undefined,{year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}catch(e){}})();(function(){var s=document.getElementById('build-size');if(!s||!window.fetch)return;fetch('../' + 'site-size.json').then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.bytes>0)s.textContent=' \u00b7 '+(j.bytes/1e6).toFixed(1)+' MB'}).catch(function(){})})()</script></body></html>
