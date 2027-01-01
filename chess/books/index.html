@@ -1,0 +1,270 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-Otr3i9ZJr5Z3WWUV1nOrFoRJ8+y5tNmLlFtUrRAcCGA=' 'sha256-daHtEjkvh5GquYlTqU2Jq9r8rqr8PVOyRPDRRHb9IdY='; worker-src 'self' blob:; object-src 'none'; base-uri 'self'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Books</title>
+<style>
+:root{--bg:#f5f3ed;--fg:#232220;--mut:#5c5a52;--acc:#4a5a4e;--line:#c9c4b6;--light:#e9e4d4;--dark:#8c9a86;--hi:#d9c25a}
+@media(prefers-color-scheme:dark){:root{--bg:#1d1e1c;--fg:#e8e5dc;--mut:#a9a699;--acc:#9bb5a0;--line:#3a3b37;--light:#cfc9b6;--dark:#6f7d69}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 Inter,system-ui,sans-serif;padding:16px}
+[hidden]{display:none!important}
+button,select,input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 10px}
+button{cursor:pointer}
+.go{background:var(--acc);color:var(--bg);border-color:var(--acc)}
+a{color:var(--mut)}
+#gate{max-width:440px;margin:12vh auto 0}
+#gate input{width:100%;margin-bottom:10px}
+#gate p{color:var(--mut)}
+#err{color:#b3402f}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+#game{flex:1;min-width:220px}
+main{display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap}
+#left{width:min(520px,100%,calc(100vh - 150px));min-width:280px}
+#board{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;border:1px solid var(--line)}
+#board button{padding:0;border:0;border-radius:0;position:relative;background:var(--light);aspect-ratio:1;min-width:0}
+#board button.d{background:var(--dark)}
+#board button.last{box-shadow:inset 0 0 0 100px color-mix(in srgb,var(--hi) 45%,transparent)}
+#board button.sel{box-shadow:inset 0 0 0 4px var(--hi)}
+#board img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#nav{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#status{margin:8px 0;min-height:1.5em;font-weight:600}
+#right{flex:1;min-width:280px;max-height:calc(100vh - 110px);overflow:auto;padding-right:6px}
+#right h2{font-size:1.05rem;margin:0 0 8px}
+#moves button{border:0;padding:0 4px;background:none;font-weight:600}
+#moves button.cur{background:var(--hi);color:#232220}
+#moves .c{color:var(--mut)}
+#moves .v{display:block;margin:4px 0 4px 6px;padding-left:10px;border-left:2px solid var(--line);font-size:.94em}
+#moves .v button{font-weight:400}
+</style></head><body>
+<form id="gate">
+<h1>Books</h1>
+<p>Enter the chess passphrase.</p>
+<input id="pw" type="password" autocomplete="off" aria-label="Chess passphrase" placeholder="Passphrase">
+<button class="go" type="submit">Open</button>
+<p id="err" role="alert"></p>
+<p><a href="../">← Chess</a></p>
+</form>
+<div id="app" hidden>
+<header>
+<a href="../">← Chess</a>
+<select id="book" aria-label="Book"></select>
+<select id="game" aria-label="Game"></select>
+<button id="prevg" type="button" title="Previous game">‹ Game</button>
+<button id="nextg" type="button" title="Next game">Game ›</button>
+<label><input id="solve" type="checkbox"> Hide moves</label>
+<button id="lock" type="button">Lock</button>
+</header>
+<main>
+<div id="left">
+<div id="board" role="group" aria-label="Chess board"></div>
+<div id="status" role="status"></div>
+<div id="nav">
+<button id="first" type="button" title="Start (Home)">|◀</button>
+<button id="back" type="button" title="Back (Left arrow)">◀</button>
+<button id="fwd" type="button" title="Forward (Right arrow)">▶</button>
+<button id="last" type="button" title="End (End)">▶|</button>
+<button id="flip" type="button">Flip</button>
+<button id="show" type="button">Show solution</button>
+</div>
+</div>
+<div id="right"><h2 id="title"></h2><div id="moves"></div></div>
+</main>
+</div>
+<script type="module">
+import { Chess } from '../sf/chess.mjs';
+import { headers, parseTree } from './pgn.mjs';
+
+// Data: AES-256-GCM files made by scripts/encrypt_chess_books.mjs. Their random key is in data/key.json, sealed with the
+// chess passphrase (PBKDF2-SHA256, 600000 iterations), so the passphrase is all a reader types. All text is set with textContent.
+const $ = id => document.getElementById(id);
+const store = s => ({ get: k => { try { return s().getItem(k); } catch { return null; } },
+  set: (k, v) => { try { s().setItem(k, v); } catch { /* private window */ } }, del: k => { try { s().removeItem(k); } catch { /* same */ } } });
+const ss = store(() => sessionStorage), ls = store(() => localStorage);
+const unb64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+
+let dataKey, books = [], games = [], heads = [], bookNo = 0, gameNo = 0, root, node, sel = null, flipped = false, solving = false, loading = 0;
+
+async function read(file) {
+  const r = await fetch('data/' + file, { cache: 'no-cache' });
+  if (!r.ok) throw new Error('missing ' + file);
+  const buf = new Uint8Array(await r.arrayBuffer());
+  const gz = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.subarray(0, 12) }, dataKey, buf.subarray(12));
+  return JSON.parse(await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+}
+
+async function unlock(pw) {
+  const r = await fetch('data/key.json', { cache: 'no-cache' });
+  if (!r.ok) throw new Error('missing key.json');
+  const K = await r.json();
+  const km = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+  const wrap = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: unb64(K.s), iterations: K.i, hash: 'SHA-256' }, km, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  const raw = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(K.n) }, wrap, unb64(K.c));   // throws on a wrong passphrase
+  dataKey = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+  books = (await read('index.bin')).books;
+  ss.set('li_pw', pw);
+}
+
+$('gate').onsubmit = async ev => {
+  ev.preventDefault();
+  const pw = $('pw').value;
+  if (!pw) { $('err').textContent = 'Enter the passphrase.'; return; }
+  $('err').textContent = 'Opening…';
+  try { await unlock(pw); await start(); } catch { $('err').textContent = 'Wrong passphrase.'; }
+};
+$('lock').onclick = () => { ['li_u', 'li_v', 'li_s', 'li_pw', 'li_t'].forEach(ss.del); location.reload(); };
+
+async function start() {
+  $('gate').hidden = true; $('app').hidden = false;
+  $('book').replaceChildren(...books.map((b, i) => new Option(`${b.title} (${b.n})`, i)));
+  const at = JSON.parse(ls.get('rg_books_at') || '[0,0]');   // positions only, never any text of a book
+  await loadBook(books[at[0]] ? at[0] : 0, at[1]);
+}
+
+async function loadBook(i, g = 0) {
+  const turn = ++loading;
+  $('status').textContent = 'Loading…';
+  const data = await read(books[i].file);
+  if (turn !== loading) return;
+  bookNo = i; $('book').value = i;
+  games = data.games; heads = games.map(headers);
+  const groups = [];
+  heads.forEach((h, j) => {
+    const parts = (h.ChapterName || h.White || '').split(' › ');
+    const chapter = parts.length > 1 ? parts.shift() : '';
+    if (!groups.length || groups.at(-1).label !== chapter) groups.push(Object.assign(document.createElement('optgroup'), { label: chapter }));
+    groups.at(-1).append(new Option(`${j + 1}. ${parts.join(' › ') || 'Game'}`, j));
+  });
+  $('game').replaceChildren(...groups);
+  loadGame(games[g] ? g : 0);
+}
+
+function loadGame(g) {
+  gameNo = g; $('game').value = g;
+  ls.set('rg_books_at', JSON.stringify([bookNo, g]));
+  ({ root } = parseTree(games[g], Chess));
+  node = root; sel = null;
+  solving = $('solve').checked = heads[g].Use === 'exercises' && root.children.length > 0;
+  flipped = root.fen.split(' ')[1] === 'b';
+  const h = heads[g];
+  $('title').textContent = (h.ChapterName || h.White || '') + (h.Result && h.Result !== '*' ? ` (${h.Result})` : '');
+  $('status').textContent = solving ? toMove() + ' Play the move on the board.' : toMove();
+  renderMoves(); renderBoard();
+}
+
+const toMove = () => (node.fen.split(' ')[1] === 'b' ? 'Black to move.' : 'White to move.');
+
+function renderBoard() {
+  const squares = [];
+  node.fen.split(' ')[0].split('/').forEach((row, r) => {
+    let f = 0;
+    for (const ch of row) {
+      if (/\d/.test(ch)) for (let k = 0; k < +ch; k++) squares.push({ r, f: f++, p: '' });
+      else squares.push({ r, f: f++, p: ch });
+    }
+  });
+  if (flipped) squares.reverse();
+  $('board').replaceChildren(...squares.map(({ r, f, p }) => {
+    const name = 'abcdefgh'[f] + (8 - r), b = document.createElement('button');
+    b.type = 'button';
+    b.className = [(r + f) % 2 ? 'd' : '', name === node.from || name === node.to ? 'last' : '', name === sel ? 'sel' : ''].join(' ').trim();
+    b.dataset.square = name;
+    const piece = p && (p === p.toUpperCase() ? 'w' : 'b') + p.toUpperCase();
+    b.setAttribute('aria-label', name + (piece ? ' ' + piece : ''));
+    if (piece) b.append(Object.assign(document.createElement('img'), { src: `../pieces/staunty/${piece}.svg`, alt: '' }));
+    b.onclick = () => click(name, p);
+    return b;
+  }));
+}
+
+// A click picks a piece, the next one its target. In exercise mode only the book's main move goes on.
+function click(name, piece) {
+  const turn = node.fen.split(' ')[1];
+  if (piece && (piece === piece.toUpperCase() ? 'w' : 'b') === turn) { sel = name; renderBoard(); return; }
+  if (!sel) return;
+  const from = sel; sel = null;
+  const next = solving ? node.children.slice(0, 1) : node.children;
+  const hit = next.find(c => c.from === from && c.to === name);
+  if (!solving) { if (hit) go(hit); else renderBoard(); return; }
+  if (!hit) { $('status').textContent = 'Not the book move. Try again.'; renderBoard(); return; }
+  node = hit;
+  if (node.children[0]?.from) node = node.children[0];   // the book's reply
+  const done = !node.children.length || !node.children[0].from;
+  if (done) { solving = false; $('solve').checked = false; }
+  $('status').textContent = done ? 'Correct. Solution shown.' : 'Correct. ' + toMove() + ' Continue.';
+  renderMoves(); renderBoard();
+}
+
+function go(n) {
+  node = n; sel = null;
+  $('status').textContent = toMove();
+  renderBoard(); mark();
+}
+
+const buttons = new Map();
+function mark() {
+  for (const b of buttons.values()) b.classList.remove('cur');
+  const b = buttons.get(node);
+  if (b) { b.classList.add('cur'); b.scrollIntoView({ block: 'nearest' }); }
+}
+const note = text => Object.assign(document.createElement('span'), { className: 'c', textContent: text + ' ' });
+
+function moveEl(n, forceNumber) {
+  const [, turn, , , , full] = n.parent.fen.split(' ');
+  const number = turn === 'w' ? `${full}.` : forceNumber ? `${full}...` : '';
+  const b = document.createElement('button');
+  b.type = 'button'; b.textContent = number + (n.san === '--' ? '…' : n.san) + n.nags;
+  b.onclick = () => go(n);
+  buttons.set(n, b);
+  return [...n.before.map(note), b, ' ', ...n.after.map(note)];
+}
+
+function renderLine(parent, box) {
+  let forceNumber = true;
+  while (parent.children.length) {
+    const [main, ...others] = parent.children;
+    box.append(...moveEl(main, forceNumber));
+    forceNumber = main.after.length > 0 || others.length > 0;
+    for (const alt of others) {
+      const v = Object.assign(document.createElement('span'), { className: 'v' });
+      v.append(...moveEl(alt, true));
+      renderLine(alt, v);
+      box.append(v);
+    }
+    parent = main;
+  }
+}
+
+function renderMoves() {
+  buttons.clear();
+  const box = $('moves');
+  box.replaceChildren();
+  $('show').hidden = !solving;
+  if (!solving) { box.append(...root.after.map(note)); renderLine(root, box); mark(); }
+  $('right').scrollTop = 0;
+}
+
+const step = n => { if (n && !solving) go(n); };
+$('first').onclick = () => step(root);
+$('back').onclick = () => step(node.parent);
+$('fwd').onclick = () => step(node.children[0]);
+$('last').onclick = () => { let n = node; while (n.children[0]) n = n.children[0]; step(n); };
+$('flip').onclick = () => { flipped = !flipped; renderBoard(); };
+$('show').onclick = () => { solving = false; $('solve').checked = false; go(node); renderMoves(); };
+$('solve').onchange = () => { solving = $('solve').checked; node = root; sel = null; $('status').textContent = toMove(); renderMoves(); renderBoard(); };
+$('book').onchange = () => loadBook(+$('book').value);
+$('game').onchange = () => loadGame(+$('game').value);
+$('prevg').onclick = () => gameNo > 0 && loadGame(gameNo - 1);
+$('nextg').onclick = () => gameNo < games.length - 1 && loadGame(gameNo + 1);
+document.addEventListener('keydown', e => {
+  if ($('app').hidden || /^(INPUT|SELECT)$/.test(e.target.tagName)) return;
+  const id = { ArrowLeft: 'back', ArrowRight: 'fwd', Home: 'first', End: 'last' }[e.key];
+  if (id) { e.preventDefault(); $(id).click(); }
+});
+
+(async () => {   // already unlocked on the chess page in this tab
+  const pw = ss.get('li_pw');
+  if (pw) { try { await unlock(pw); await start(); } catch { /* ask again */ } }
+})();
+</script><p id="build-stamp" style="margin:0;padding:14px 12px 18px;text-align:center;font:11px/1.4 system-ui,sans-serif;color:#8a867b;letter-spacing:.02em">Last updated <time datetime="2027-01-01T20:06:25Z">2027-01-01 20:06 UTC</time><span id="build-size"></span> · <a href="../../privacy/" style="color:inherit">Privacy</a></p><style>@media print{#build-stamp{display:none}}</style><script>(function(){var t=document.querySelector('#build-stamp time');if(!t)return;var d=new Date(t.getAttribute('datetime'));if(isNaN(d))return;try{t.textContent=d.toLocaleString(undefined,{year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}catch(e){}})();(function(){var s=document.getElementById('build-size');if(!s||!window.fetch)return;fetch('../../' + 'site-size.json').then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.bytes>0)s.textContent=' \u00b7 '+(j.bytes/1e6).toFixed(1)+' MB'}).catch(function(){})})()</script></body></html>
